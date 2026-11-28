@@ -265,7 +265,7 @@ function buildItems(platform: Platform, variant: Variant): ChecklistItem[] {
     { id: 'quirk-2', group: 'quirks', title: 'First mic tap asks permission', detail: 'The first time you use Voice Dictation, you’ll be asked to allow microphone access — say yes, or dictation won’t work.' },
     { id: 'fb-1', group: 'feedback', title: 'Use Pre-Release Tester → Feedback', detail: 'Housekeeping → Pre-Release Tester → Feedback, from the Main Screen.' },
     { id: 'fb-2', group: 'feedback', title: 'Pick a Subject', detail: 'Error, Something Awkward, Something Missing, or Other.' },
-    { id: 'fb-3', group: 'feedback', title: 'Say what happened and what you expected', detail: 'It goes straight to Jim by email, with a reply-to address back to you.' }
+    { id: 'fb-3', group: 'feedback', title: 'Say what happened and what you expected', detail: 'It goes straight to Jim by email, with a reply-to address back to you. Up to 3 screenshots can be attached.' }
   )
 
   if (platform === 'android') {
@@ -441,7 +441,19 @@ export default function TesterChecklistForm({ variant = 'tester' }: { variant?: 
                           aria-label={checked[it.id] ? 'Used' : 'Not yet used'}
                         />
                         <div>
-                          <span className="checktext">
+                          <span
+                            className="checktext"
+                            style={
+                              // Unchecked feature titles in brand blue (2026-11-28,
+                              // Jim) — Features worth trying, plus Subscriber
+                              // Features only for a Subscriber (a Free account
+                              // can't use those, so they stay plain).
+                              !checked[it.id] &&
+                              (group === 'features' || (group === 'subscriber' && tier === 'subscriber'))
+                                ? { color: 'var(--brand-blue)' }
+                                : undefined
+                            }
+                          >
                             {it.title}
                             {it.requiresSubscription && <span className="checkword"> — Subscriber feature</span>}
                           </span>

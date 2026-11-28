@@ -10753,3 +10753,12 @@ link is built only after the stack is proven on Add Contact.
   ToDos only flag when Due/Done Dates are shown (`todo_dates_enabled`).
   Calendar View left unchanged (it colors whole events). `npx tsc
   --noEmit`/`npm run lint` clean.
+- **Checklist: unchecked feature titles in brand blue; screenshot note
+  (2026-11-28), no migration.** Jim: color each unchecked item's title the
+  same blue as the "Features worth trying" heading. `TesterChecklistForm.tsx`
+  (both the tester and Features Usage variants) sets `color:
+  var(--brand-blue)` on an unchecked title in the features group, and in
+  the Subscriber Features group only for a Subscriber (a Free account's
+  Subscriber items stay plain); a used item reverts to normal ink. The
+  tester list's "Say what happened and what you expected" detail gained "Up
+  to 3 screenshots can be attached." `npx tsc --noEmit`/`npm run lint` clean.
