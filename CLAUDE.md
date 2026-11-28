@@ -10761,4 +10761,6 @@ link is built only after the stack is proven on Add Contact.
   the Subscriber Features group only for a Subscriber (a Free account's
   Subscriber items stay plain); a used item reverts to normal ink. The
   tester list's "Say what happened and what you expected" detail gained "Up
-  to 3 screenshots can be attached." `npx tsc --noEmit`/`npm run lint` clean.
+  to 3 screenshots can be attached." The Features Usage Checklist's own
+  "Send Feedback" row got the same sentence (same day). `npx tsc --noEmit`/`npm
+  run lint` clean.

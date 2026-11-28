@@ -244,7 +244,7 @@ function buildItems(platform: Platform, variant: Variant): ChecklistItem[] {
       id: 'fb-user',
       group: 'feedback',
       title: 'Send Feedback',
-      detail: 'Help → Feedback, from the Main Screen. It comes straight to us by email.',
+      detail: 'Help → Feedback, from the Main Screen. It comes straight to us by email. Up to 3 screenshots can be attached.',
     })
     return items
   }
