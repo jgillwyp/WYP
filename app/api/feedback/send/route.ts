@@ -32,7 +32,11 @@ export const runtime = 'nodejs'
  */
 
 const FEEDBACK_TO_ADDRESS = 'feedback@wouldyouplease.com'
-const SUBJECTS = ['Error', 'Something Awkward', 'Something Missing', 'Other']
+// Two senders (2026-11-28): the Pre-Release Tester dialog (source 'tester')
+// and the Help → Feedback dialog for normal users (source 'user'). Each has
+// its own Subject list; the email subject line says which one it came from.
+const TESTER_SUBJECTS = ['Error', 'Something Awkward', 'Something Missing', 'Other']
+const USER_SUBJECTS = ['Comment', 'Suggestion', 'Problem', 'Other']
 const MAX_IMAGES = 3
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024
 
@@ -66,14 +70,17 @@ function getSmtpTransport() {
 }
 
 export async function POST(request: Request) {
-  let body: { subject?: string; body?: string; images?: IncomingImage[] }
+  let body: { subject?: string; body?: string; images?: IncomingImage[]; source?: string }
   try {
     body = await request.json()
   } catch {
     return Response.json({ sent: false, reason: 'bad_request' }, { status: 400 })
   }
 
-  const subject = SUBJECTS.includes(body.subject ?? '') ? (body.subject as string) : 'Other'
+  const isUser = body.source === 'user'
+  const subjects = isUser ? USER_SUBJECTS : TESTER_SUBJECTS
+  const subject = subjects.includes(body.subject ?? '') ? (body.subject as string) : 'Other'
+  const label = isUser ? 'Feedback' : 'Tester Feedback'
   const message = (body.body ?? '').trim()
   if (!message) {
     return Response.json({ sent: false, reason: 'bad_request' }, { status: 400 })
@@ -113,10 +120,10 @@ export async function POST(request: Request) {
 
   try {
     await transporter.sendMail({
-      from: `"Would You Please Tester Feedback" <${EMAIL_FROM_ADDRESS}>`,
+      from: `"Would You Please ${label}" <${EMAIL_FROM_ADDRESS}>`,
       to: FEEDBACK_TO_ADDRESS,
       replyTo: testerEmail,
-      subject: `WYP Tester Feedback: ${subject} (from ${testerEmail})`,
+      subject: `WYP ${label}: ${subject} (from ${testerEmail})`,
       text: message,
       attachments: attachments.length > 0 ? attachments : undefined,
     })

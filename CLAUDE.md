@@ -10712,3 +10712,30 @@ link is built only after the stack is proven on Add Contact.
   "Subscribe won't charge you" quirk now explains Stripe test mode and the
   4242 4242 4242 4242 test card (the other card values can be made up).
   `npx tsc --noEmit`/`npm run lint` clean.
+- **Help gains a Features Usage Checklist and a normal-user Feedback dialog;
+  both checklists get a Subscriber Features section and tier-aware progress
+  (2026-11-28), no migration.** Jim's own doc ("Add a new version of the
+  checklist and a new version of Feedback"). New `/help/features-checklist`
+  renders `TesterChecklistForm.tsx` with `variant="user"`: Jim's own intro,
+  title "Features Usage Checklist", no Compare Free vs. Subscriber / Android
+  link row / Known quirks / Pre-Release feedback steps, plus one "Send
+  Feedback" row (checked by the same `feedback_sent` local mark). In both
+  variants Voice Dictation, Receipt Confirmation and Request Texting moved to
+  a new bottom "Subscriber Features" group, dropped "Try," and are left out
+  of a Free account's count (with a "See Subscription Features" link); the
+  progress line reads "Progress for a Free Account:"/"Progress for a
+  Subscriber:" from `profiles.tier` -- user list 11/14, tester list 14/17
+  (15/18 on Android). Tester intro reworded to Jim's text ("...A version of
+  this is provided to normal users under Help."). `MainScreen.tsx`'s single
+  Feedback dialog now has a `feedbackMode` (`tester`/`user`): Help ->
+  Feedback opens the user flavor (title "Feedback," Jim's intro, Subjects
+  Comment/Suggestion/Problem/Other defaulting to Comment, placeholder "Your
+  feedback..."). The tester dialog's intro (MainScreen and AboutForm) now
+  ends "...a Feedback version is available for normal users under Help."
+  `/api/feedback/send` accepts a `source` and validates each source's own
+  Subject list; email subjects read "WYP Feedback:" vs. "WYP Tester
+  Feedback:". `useFeedbackImages.ts`: Windows hint now "...so you can click
+  in the message text area and then just paste it (Ctrl+V)," and the button
+  there reads "Attach from file" (new `attachLabel`); the Mac hint was
+  corrected from Cmd+Shift+4 (saves a file) to Cmd+Ctrl+Shift+4 (copies to
+  the clipboard). `npx tsc --noEmit`/`npm run lint` clean.

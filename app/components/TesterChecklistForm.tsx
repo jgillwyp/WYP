@@ -7,7 +7,7 @@ import { Capacitor } from '@capacitor/core'
 import WypHeader from './WypHeader'
 import AppFooter from './AppFooter'
 import { isAndroidDevice, isIOSDevice, isMacOSDevice } from '@/lib/platform'
-import { supabase } from '@/lib/supabaseClient'
+import { supabase, getCurrentUser } from '@/lib/supabaseClient'
 import { readLocalChecklistMarks } from '@/lib/featureUsage'
 import type { LocalChecklistMark, TrackedFeature } from '@/lib/featureUsage'
 
@@ -45,9 +45,20 @@ import type { LocalChecklistMark, TrackedFeature } from '@/lib/featureUsage'
  * the browser. The old manual-checkmark localStorage key
  * (wyp.testerChecklistChecked) is no longer read: a hand-ticked box from
  * before this change can't be told apart from real usage.
+ *
+ * Two variants (2026-11-28) — Jim's "new version of the checklist" doc:
+ * 'tester' (this screen, Pre-Release Tester chip) and 'user' (the Features
+ * Usage Checklist, Housekeeping → Help, /help/features-checklist). The user
+ * variant drops the tester-only rows (Compare Free vs. Subscriber, the
+ * Android link-opening check, the Quirks group, the three Pre-Release
+ * Feedback steps) and adds one "Send Feedback" row instead. In both, the
+ * three Subscriber features sit under their own "Subscriber Features"
+ * heading at the bottom of the feature list, drop the word "Try," and are
+ * left out of a Free account's progress count.
  */
 
-type Group = 'start' | 'features' | 'quirks' | 'feedback'
+type Variant = 'tester' | 'user'
+type Group = 'start' | 'features' | 'subscriber' | 'quirks' | 'feedback'
 type Platform = 'android' | 'ios' | 'mac' | 'windows'
 
 type ChecklistItem = {
@@ -95,7 +106,7 @@ const FEATURE_ITEM_ID: Record<TrackedFeature, string> = {
 // localStorage markers instead. One sent Feedback covers all three "How to
 // report something" rows — they describe the steps of a single send.
 const LOCAL_MARK_ITEM_IDS: Record<LocalChecklistMark, string[]> = {
-  feedback_sent: ['fb-1', 'fb-2', 'fb-3'],
+  feedback_sent: ['fb-1', 'fb-2', 'fb-3', 'fb-user'],
   tier_toggled: ['feat-10'],
   link_opened_app: ['start-2'],
 }
@@ -124,8 +135,11 @@ const PLATFORM_TITLE: Record<Platform, string> = {
 // Per-platform intro sentences dropped entirely (2026-11-27) — Jim replaced
 // the whole intro with one platform-neutral paragraph; only the title above
 // still names the platform.
-const CHECKLIST_INTRO =
-  'Work through this at your own pace. To make this really easy, we keep track of what features you have used and mark them accordingly. This list can change in app updates, so please check back.'
+const CHECKLIST_INTRO: Record<Variant, string> = {
+  tester:
+    'Work through this at your own pace. To make this easy, we keep track of what features you have used and mark them accordingly. This list can change with app updates, so please check back. A version of this is provided to normal users under Help.',
+  user: 'See which Would You Please features you may not have used. We keep track and show that below. This list can change with app updates, so please check back.',
+}
 
 function detectPlatform(): Platform {
   if (Capacitor.isNativePlatform()) {
@@ -139,13 +153,14 @@ function detectPlatform(): Platform {
   return 'windows'
 }
 
-function buildItems(platform: Platform): ChecklistItem[] {
+function buildItems(platform: Platform, variant: Variant): ChecklistItem[] {
   // No "Sign in" item here (2026-10-26, owner-reported) — this screen is
   // RequireAuth-wrapped, so reaching it at all already means the tester is
   // signed in; walking them through signing in again would be redundant.
   const items: ChecklistItem[] = []
+  const tester = variant === 'tester'
 
-  if (platform === 'android') {
+  if (tester && platform === 'android') {
     items.push({
       id: 'start-2',
       group: 'start',
@@ -185,29 +200,6 @@ function buildItems(platform: Platform): ChecklistItem[] {
     },
     { id: 'feat-4', group: 'features', title: 'Add an Attachment', detail: 'A photo, PDF, or other file on a Request or ToDo.' },
     {
-      id: 'feat-5',
-      group: 'features',
-      title: 'Try Voice Dictation',
-      detail: 'Tap the microphone icon in a Description field and speak instead of typing.',
-      requiresSubscription: true,
-    },
-    {
-      id: 'feat-receipt',
-      group: 'features',
-      title: 'Try Receipt Confirmation',
-      detail:
-        "In Account Options → Requests (sent), turn on \"Show optional Receipt Confirmation,\" then check it on a new Request. Opening the Request's own link — from the email or a text — confirms receipt automatically.",
-      requiresSubscription: true,
-    },
-    {
-      id: 'feat-texting',
-      group: 'features',
-      title: 'Try Request Texting',
-      detail:
-        'On a Contact, choose Text instead of Email as the send method. Saving emails that Contact a link to approve text messaging — no real text goes out until they approve.',
-      requiresSubscription: true,
-    },
-    {
       id: 'feat-6',
       group: 'features',
       title: 'Set a Reminder',
@@ -222,6 +214,42 @@ function buildItems(platform: Platform): ChecklistItem[] {
       title: 'Print something',
       detail: 'All detail screens and lists can be printed. If you are not connected to a printer, select PDF to see the printout.',
     },
+    {
+      id: 'feat-5',
+      group: 'subscriber',
+      title: 'Voice Dictation',
+      detail: 'Tap the microphone icon in a Description field and speak instead of typing.',
+      requiresSubscription: true,
+    },
+    {
+      id: 'feat-receipt',
+      group: 'subscriber',
+      title: 'Receipt Confirmation',
+      detail:
+        "In Account Options → Requests (sent), turn on \"Show optional Receipt Confirmation,\" then check it on a new Request. Opening the Request's own link — from the email or a text — confirms receipt automatically.",
+      requiresSubscription: true,
+    },
+    {
+      id: 'feat-texting',
+      group: 'subscriber',
+      title: 'Request Texting',
+      detail:
+        'On a Contact, choose Text instead of Email as the send method. Saving emails that Contact a link to approve text messaging — no real text goes out until they approve.',
+      requiresSubscription: true,
+    }
+  )
+
+  if (!tester) {
+    items.push({
+      id: 'fb-user',
+      group: 'feedback',
+      title: 'Send Feedback',
+      detail: 'Help → Feedback, from the Main Screen. It comes straight to us by email.',
+    })
+    return items
+  }
+
+  items.push(
     {
       id: 'feat-10',
       group: 'features',
@@ -255,15 +283,20 @@ function buildItems(platform: Platform): ChecklistItem[] {
 const GROUP_LABEL: Record<Group, string> = {
   start: 'Before you start',
   features: 'Features worth trying',
+  subscriber: 'Subscriber Features',
   quirks: "Known quirks — not bugs",
   feedback: 'How to report something',
 }
 
-const GROUP_ORDER: Group[] = ['start', 'features', 'quirks', 'feedback']
+const GROUP_ORDER: Group[] = ['start', 'features', 'subscriber', 'quirks', 'feedback']
 
-export default function TesterChecklistForm() {
+export default function TesterChecklistForm({ variant = 'tester' }: { variant?: Variant }) {
   const router = useRouter()
   const [platform, setPlatform] = useState<Platform>('windows')
+  // The account's own tier, for the "Progress for a ..." label and for
+  // leaving Subscriber features out of a Free account's count. null until
+  // loaded.
+  const [tier, setTier] = useState<'free' | 'subscriber' | null>(null)
   // Item ids confirmed by real usage — the union of the account's own
   // feature_usage rows and this device's local markers (see the header
   // comment). There is no manual checking any more.
@@ -290,6 +323,16 @@ export default function TesterChecklistForm() {
   // always exists.
   useEffect(() => {
     let cancelled = false
+    async function loadTier() {
+      const { data: userData } = await getCurrentUser()
+      const uid = userData.user?.id
+      if (!uid) return
+      const { data } = await supabase.from('profiles').select('tier').eq('id', uid).maybeSingle()
+      if (cancelled) return
+      setTier(data?.tier === 'subscriber' ? 'subscriber' : 'free')
+    }
+    void loadTier()
+
     async function loadDetected() {
       const { data, error } = await supabase.rpc('get_my_feature_usage')
       if (cancelled || error || !Array.isArray(data)) return
@@ -307,9 +350,17 @@ export default function TesterChecklistForm() {
     }
   }, [])
 
-  const items = buildItems(platform)
-  const checkableTotal = items.filter((it) => it.group !== 'quirks').length
-  const checkableDone = items.filter((it) => it.group !== 'quirks' && checked[it.id]).length
+  const items = buildItems(platform, variant)
+  // Quirks are never counted; Subscriber features count only for a
+  // Subscriber (Jim, 2026-11-28: "do not include subscriber features in the
+  // Free Account Progress count").
+  const counted = items.filter(
+    (it) => it.group !== 'quirks' && (tier === 'subscriber' || it.group !== 'subscriber')
+  )
+  const checkableTotal = counted.length
+  const checkableDone = counted.filter((it) => checked[it.id]).length
+  const title = variant === 'user' ? 'Features Usage Checklist' : PLATFORM_TITLE[platform]
+  const feedbackLabel = variant === 'user' ? 'Feedback' : GROUP_LABEL.feedback
 
   return (
     <div className="frame-none">
@@ -317,7 +368,7 @@ export default function TesterChecklistForm() {
         <WypHeader />
 
         <div className="band">
-          <span className="glabel">{PLATFORM_TITLE[platform]}</span>
+          <span className="glabel">{title}</span>
           <button className="btn" type="button" onClick={() => router.back()}>
             Close
           </button>
@@ -326,15 +377,17 @@ export default function TesterChecklistForm() {
         <div className="scroll">
           <div style={{ padding: '14px var(--pad) 6px' }}>
             <p className="help-lead" style={{ marginBottom: 16 }}>
-              {CHECKLIST_INTRO}
+              {CHECKLIST_INTRO[variant]}
             </p>
 
-            <div className="metarow" style={{ marginBottom: 18 }}>
-              <b>Progress:</b>
-              <span>
-                {checkableDone} of {checkableTotal}
-              </span>
-            </div>
+            {tier !== null && (
+              <div className="metarow" style={{ marginBottom: 18 }}>
+                <b>{tier === 'subscriber' ? 'Progress for a Subscriber:' : 'Progress for a Free Account:'}</b>
+                <span>
+                  {checkableDone} of {checkableTotal}
+                </span>
+              </div>
+            )}
 
             {GROUP_ORDER.map((group) => {
               const rows = items.filter((it) => it.group === group)
@@ -351,8 +404,20 @@ export default function TesterChecklistForm() {
                       margin: '0 0 10px',
                     }}
                   >
-                    {GROUP_LABEL[group]}
+                    {group === 'feedback' ? feedbackLabel : GROUP_LABEL[group]}
                   </p>
+                  {group === 'subscriber' && tier === 'free' && (
+                    <p className="checknote" style={{ marginBottom: 10 }}>
+                      Not counted in your progress on a Free Account.{' '}
+                      <button
+                        type="button"
+                        className="linkbtn"
+                        onClick={() => router.push('/account/subscription')}
+                      >
+                        See Subscription Features
+                      </button>
+                    </p>
+                  )}
                   {group === 'quirks' && (
                     <p className="checknote" style={{ marginBottom: 10 }}>
                       These are expected — no need to report them.

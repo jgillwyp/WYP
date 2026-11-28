@@ -1266,6 +1266,10 @@ export default function MainScreen() {
   // Private Tester Feedback (2026-10-21) — see openFeedbackDialog's own
   // comment below.
   const [feedbackDialogOpen, setFeedbackDialogOpen] = useState(false)
+  // Two flavors of the same dialog (2026-11-28): 'tester' (Pre-Release
+  // Tester chip) and 'user' (Help → Feedback, for normal users) — they
+  // differ only in title, intro, Subject list, and placeholder.
+  const [feedbackMode, setFeedbackMode] = useState<'tester' | 'user'>('tester')
   const [feedbackEmail, setFeedbackEmail] = useState<string | null>(null)
   const [feedbackSubject, setFeedbackSubject] = useState('Error')
   const [feedbackBody, setFeedbackBody] = useState('')
@@ -2028,7 +2032,11 @@ export default function MainScreen() {
   // /api/feedback/send route — same forwarded-JWT posture as every other
   // owner-session email route, never trusting the client for the sender's
   // own address.
-  async function openFeedbackDialog() {
+  async function openFeedbackDialog(mode: 'tester' | 'user') {
+    if (mode !== feedbackMode) {
+      setFeedbackMode(mode)
+      setFeedbackSubject(mode === 'user' ? 'Comment' : 'Error')
+    }
     setFeedbackDialogOpen(true)
     setFeedbackSent(false)
     setFeedbackError(null)
@@ -2056,7 +2064,12 @@ export default function MainScreen() {
       const res = await fetch('/api/feedback/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
-        body: JSON.stringify({ subject: feedbackSubject, body: feedbackBody, images: feedbackImages.images }),
+        body: JSON.stringify({
+          subject: feedbackSubject,
+          body: feedbackBody,
+          images: feedbackImages.images,
+          source: feedbackMode,
+        }),
       })
       const json = (await res.json().catch(() => ({}))) as { sent?: boolean }
       if (json.sent) {
@@ -3164,6 +3177,33 @@ export default function MainScreen() {
                       <span className="hknote"> — Status, Reminders, Repeat, and Attachments</span>
                     </span>
                   </div>
+                  {/* Features Usage Checklist and Feedback (2026-11-28) — the
+                      normal-user versions of the Pre-Release Tester chip's
+                      own Checklist and Feedback. */}
+                  <div
+                    className="hkrow"
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => router.push('/help/features-checklist')}
+                    onKeyDown={(e) => { if (e.key === 'Enter') router.push('/help/features-checklist') }}
+                  >
+                    <span className="hktext">
+                      <span className="hktitle">Features Usage Checklist</span>
+                      <span className="hknote"> — see which features you haven&apos;t tried yet</span>
+                    </span>
+                  </div>
+                  <div
+                    className="hkrow"
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => openFeedbackDialog('user')}
+                    onKeyDown={(e) => { if (e.key === 'Enter') openFeedbackDialog('user') }}
+                  >
+                    <span className="hktext">
+                      <span className="hktitle">Feedback</span>
+                      <span className="hknote"> — send us comments and suggestions by email</span>
+                    </span>
+                  </div>
                 </div>
               </div>
             ) : hkTab === 'tester' ? (
@@ -3179,8 +3219,8 @@ export default function MainScreen() {
                     className="hkrow"
                     role="button"
                     tabIndex={0}
-                    onClick={() => openFeedbackDialog()}
-                    onKeyDown={(e) => { if (e.key === 'Enter') openFeedbackDialog() }}
+                    onClick={() => openFeedbackDialog('tester')}
+                    onKeyDown={(e) => { if (e.key === 'Enter') openFeedbackDialog('tester') }}
                   >
                     <span className="hktext">
                       <span className="hktitle">Feedback</span>
@@ -4230,12 +4270,13 @@ export default function MainScreen() {
           <div className="modal feedback-modal" role="dialog" aria-modal="true" aria-labelledby="feedback-dialog-title">
             <div className="modalhead">
               <p className="modal-title" id="feedback-dialog-title">
-                Pre-Release Tester Feedback
+                {feedbackMode === 'user' ? 'Feedback' : 'Pre-Release Tester Feedback'}
               </p>
             </div>
             <p className="subnote" style={{ marginTop: 10 }}>
-              This is a temporary feedback channel for the Pre-Release Testing period only — it won&rsquo;t be part of
-              the finished app.
+              {feedbackMode === 'user'
+                ? 'We are interested in your suggestions and comments. You can attach up to 3 screen images as described below.'
+                : 'This is a temporary feedback channel for the Pre-Release Testing period only — a Feedback version is available for normal users under Help.'}
             </p>
             <div className="metarow" style={{ marginTop: 10 }}>
               <b>From:</b>
@@ -4254,17 +4295,23 @@ export default function MainScreen() {
                 value={feedbackSubject}
                 onChange={(e) => setFeedbackSubject(e.target.value)}
               >
-                <option value="Error">Error</option>
-                <option value="Something Awkward">Something Awkward</option>
-                <option value="Something Missing">Something Missing</option>
-                <option value="Other">Other</option>
+                {(feedbackMode === 'user'
+                  ? ['Comment', 'Suggestion', 'Problem', 'Other']
+                  : ['Error', 'Something Awkward', 'Something Missing', 'Other']
+                ).map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
               </select>
             </div>
             <div className="fgroup" style={{ marginTop: 10 }}>
               <div className="descwrap">
                 <textarea
                   className="ftextarea ftextarea-plain"
-                  placeholder="What happened? What did you expect instead?"
+                  placeholder={
+                    feedbackMode === 'user' ? 'Your feedback…' : 'What happened? What did you expect instead?'
+                  }
                   aria-label="Feedback message"
                   style={{ minHeight: 168 }}
                   value={feedbackBody}
@@ -4292,7 +4339,7 @@ export default function MainScreen() {
                 className="btn-secondary"
                 onClick={() => feedbackFileInputRef.current?.click()}
               >
-                Attach Screenshot
+                {feedbackImages.attachLabel}
               </button>
               <input
                 ref={feedbackFileInputRef}

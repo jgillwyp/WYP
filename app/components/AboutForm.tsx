@@ -93,7 +93,12 @@ export default function AboutForm() {
       const res = await fetch('/api/feedback/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
-        body: JSON.stringify({ subject: feedbackSubject, body: feedbackBody, images: feedbackImages.images }),
+        body: JSON.stringify({
+          subject: feedbackSubject,
+          body: feedbackBody,
+          images: feedbackImages.images,
+          source: 'tester',
+        }),
       })
       const json = (await res.json().catch(() => ({}))) as { sent?: boolean }
       if (json.sent) {
@@ -194,8 +199,8 @@ export default function AboutForm() {
                 </p>
               </div>
               <p className="subnote" style={{ marginTop: 10 }}>
-                This is a temporary feedback channel for the private testing period only — it won&rsquo;t be part of
-                the finished app.
+                This is a temporary feedback channel for the Pre-Release Testing period only — a Feedback version is
+                available for normal users under Help.
               </p>
               <div className="metarow" style={{ marginTop: 10 }}>
                 <b>From:</b>
@@ -252,7 +257,7 @@ export default function AboutForm() {
                   className="btn-secondary"
                   onClick={() => feedbackFileInputRef.current?.click()}
                 >
-                  Attach Screenshot
+                  {feedbackImages.attachLabel}
                 </button>
                 <input
                   ref={feedbackFileInputRef}

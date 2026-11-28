@@ -57,9 +57,17 @@ function screenshotHint(): string {
     return 'On Android: press Power + Volume Down to capture the screen, then tap "Attach Screenshot" below and choose it from your Gallery.'
   }
   if (isMacOSDevice()) {
-    return 'On Mac: press Cmd+Shift+4 to capture an area — it copies to your clipboard, so you can just paste it (Cmd+V) into the message above.'
+    return 'On Mac: press Cmd+Ctrl+Shift+4 to capture an area — it copies to your clipboard, so you can click in the message text area and then just paste it (Cmd+V). A capture saved as a file can be added with "Attach Screenshot."'
   }
-  return 'On Windows: press Win+Shift+S to capture an area — it copies to your clipboard, so you can just paste it (Ctrl+V) into the message above.'
+  return 'On Windows: press Win+Shift+S to capture an area — it copies to your clipboard, so you can click in the message text area and then just paste it (Ctrl+V).'
+}
+
+// Windows wording (2026-11-28) — Jim: Attach Screenshot "does not seem to be
+// needed for Windows" (Win+Shift+S pastes straight in), so there the button
+// becomes "Attach from file" for an image that's already saved.
+function attachButtonLabel(): string {
+  if (isIOSDevice() || isAndroidDevice() || isMacOSDevice()) return 'Attach Screenshot'
+  return 'Attach from file'
 }
 
 // Deliberately returns no ref of its own (the hidden file input's trigger
@@ -72,6 +80,7 @@ export function useFeedbackImages() {
   const [images, setImages] = useState<FeedbackImage[]>([])
   const [error, setError] = useState<string | null>(null)
   const [hint] = useState(() => screenshotHint())
+  const [attachLabel] = useState(() => attachButtonLabel())
 
   async function addFile(file: File) {
     if (!file.type.startsWith('image/')) return
@@ -128,5 +137,5 @@ export function useFeedbackImages() {
     setError(null)
   }
 
-  return { images, error, hint, handlePaste, handleFileInputChange, removeImage, reset }
+  return { images, error, hint, attachLabel, handlePaste, handleFileInputChange, removeImage, reset }
 }
