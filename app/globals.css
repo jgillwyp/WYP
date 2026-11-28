@@ -5096,6 +5096,18 @@ body {
   font-weight: 500;
 }
 
+/* Done late (2026-11-28) — a printed Done Date that falls after the Due
+   Date reads red/bold, same rule as the on-screen .row.done .dn.late
+   (see lateDone.ts). */
+.prow .pdn.late {
+  color: var(--alert-red);
+  font-weight: 700;
+}
+.prow .pdn.late .ptime {
+  color: inherit;
+  font-weight: inherit;
+}
+
 /* Owner-reported, 2026-08-24: on a Done print row, the Dialog/Locations/
    Attachments section headings (.pdlghead/.patthead — "Dialog"/"Locations"/
    "Attachments") read grey but NOT bold, unlike each Dialog entry's own

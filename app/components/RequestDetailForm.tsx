@@ -14,6 +14,7 @@ import { supabase, getCurrentUser } from '@/lib/supabaseClient'
 import { isReminderEligible } from '@/lib/email'
 import { type RepeatRule, describeRepeat } from '@/lib/repeatRule'
 import { useSpeechDictation } from '@/lib/useSpeechDictation'
+import { isDoneLate } from '@/lib/lateDone'
 import { printWithExpandedWindow } from '@/lib/platform'
 import { isKeyboardDevice, scrollLookupFieldToTop, scrollActiveLookupFieldToTop } from '@/lib/lookupField'
 
@@ -1416,6 +1417,7 @@ export default function RequestDetailForm() {
               timeValue={form.doneTime}
               onTimeChange={(v) => set('doneTime', v)}
               timeEnabled={requestTimeEnabled}
+              dateClassExtra={isDoneLate(form.dueDate, form.doneDate) ? 'overdue-date' : ''}
             />
 
             {/* Un-archive-on-clear advisory (owner request, 2026-08-17) —
@@ -1911,7 +1913,7 @@ export default function RequestDetailForm() {
                       {formatMDYSlash(form.dueDate || null)}
                       {requestTimeEnabled && form.dueTime && <span className="ptime">{'  '}{formatTime12h(form.dueTime)}</span>}
                     </span>
-                    <span className="pdn">
+                    <span className={`pdn${isDoneLate(form.dueDate, form.doneDate) ? ' late' : ''}`}>
                       {formatMDYSlash(form.doneDate || null)}
                       {requestTimeEnabled && form.doneTime && <span className="ptime">{'  '}{formatTime12h(form.doneTime)}</span>}
                     </span>

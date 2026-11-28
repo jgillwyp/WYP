@@ -10739,3 +10739,17 @@ link is built only after the stack is proven on Add Contact.
   there reads "Attach from file" (new `attachLabel`); the Mac hint was
   corrected from Cmd+Shift+4 (saves a file) to Cmd+Ctrl+Shift+4 (copies to
   the clipboard). `npx tsc --noEmit`/`npm run lint` clean.
+- **Done late shows red app-wide (2026-11-28), no migration.** Jim: "The
+  Done Date when later than the Due Date should show as red text throughout
+  the app (including printed reports)." Previously only Main Screen's
+  Sent/Received rows did this (`.row.done .dn.late`). New shared
+  `app/src/lib/lateDone.ts` (`isDoneLate(due, done)`, calendar-date only,
+  same as Overdue) now drives: Main Screen ToDo rows; Archive Sent/Received/
+  ToDo rows; the Done Date field (`dateClassExtra='overdue-date'`) on
+  Request Detail, Response Detail, Request Response, ToDo Detail, and Create
+  ToDo; and every print report's Done column (Main Screen x3, Archive,
+  Request/Response/ToDo Detail single-item prints) via a new
+  `.prow .pdn.late` rule (a Done Time printed inside it inherits the red).
+  ToDos only flag when Due/Done Dates are shown (`todo_dates_enabled`).
+  Calendar View left unchanged (it colors whole events). `npx tsc
+  --noEmit`/`npm run lint` clean.

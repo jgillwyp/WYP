@@ -16,6 +16,7 @@ import { buildCalendarEventFields, buildIcsContent, cameFromCalendarLink, todayI
 import { isReminderEligible, type RecipientAccountStatus } from '@/lib/email'
 import { type RepeatRule, describeRepeat } from '@/lib/repeatRule'
 import { useSpeechDictation } from '@/lib/useSpeechDictation'
+import { isDoneLate } from '@/lib/lateDone'
 import { isAndroidDevice, isIOSDevice, printWithExpandedWindow } from '@/lib/platform'
 import NativeCalendar from '@/lib/nativeCalendar'
 
@@ -1295,6 +1296,7 @@ export default function RequestResponseForm() {
                 onTimeChange={setDoneTime}
                 timeEnabled={data.owner_request_time_enabled}
                 dateInputRef={doneDateRef}
+                dateClassExtra={isDoneLate(data.due_date, doneDate) ? 'overdue-date' : ''}
               />
             </div>
 

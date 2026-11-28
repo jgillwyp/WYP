@@ -17,6 +17,7 @@ import { isReminderEligible, hasStatsWorthyChange } from '@/lib/email'
 import { buildCalendarEventFields, buildIcsContent, type IcsAlarmOffset } from '@/lib/ics'
 import { type RepeatRule, describeRepeat } from '@/lib/repeatRule'
 import { useSpeechDictation } from '@/lib/useSpeechDictation'
+import { isDoneLate } from '@/lib/lateDone'
 import { printWithExpandedWindow } from '@/lib/platform'
 import { isKeyboardDevice, scrollLookupFieldToTop, scrollActiveLookupFieldToTop } from '@/lib/lookupField'
 import NativeCalendar from '@/lib/nativeCalendar'
@@ -1378,6 +1379,7 @@ export default function TodoDetailForm() {
                   onTimeChange={(v) => set('doneTime', v)}
                   timeEnabled={todoTimeEnabled}
                   dateInputRef={doneDateRef}
+                  dateClassExtra={isDoneLate(form.dueDate, form.doneDate) ? 'overdue-date' : ''}
                 />
               </>
             ) : (
@@ -1921,7 +1923,7 @@ export default function TodoDetailForm() {
                         {todoTimeEnabled && form.dueTime && <span className="ptime">{'  '}{formatTime12h(form.dueTime)}</span>}
                       </span>
                     )}
-                    <span className="pdn">
+                    <span className={`pdn${todoDatesEnabled && isDoneLate(form.dueDate, form.doneDate) ? ' late' : ''}`}>
                       {formatMDY(form.doneDate || null)}
                       {todoDatesEnabled && todoTimeEnabled && form.doneTime && (
                         <span className="ptime">{'  '}{formatTime12h(form.doneTime)}</span>

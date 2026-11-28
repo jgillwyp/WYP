@@ -13,6 +13,7 @@ import { printWithExpandedWindow } from '@/lib/platform'
 import { scrollLookupFieldToTop } from '@/lib/lookupField'
 import { useSpeechDictation } from '@/lib/useSpeechDictation'
 import { useFeedbackImages } from '@/lib/useFeedbackImages'
+import { isDoneLate } from '@/lib/lateDone'
 import { markLocalChecklistUsage } from '@/lib/featureUsage'
 import {
   isIOSDevice,
@@ -2842,7 +2843,9 @@ export default function MainScreen() {
                         <span className="pri">{t.priority ? PRIORITY_LABEL[t.priority] : ''}</span>
                         <span className="dt">{formatMDYFromTimestamp(t.created_at)}</span>
                         {todoDatesEnabled && <span className="due">{formatMDY(t.due_date)}</span>}
-                        <span className="dn">{formatMDY(t.done_date)}</span>
+                        <span className={`dn${todoDatesEnabled && isDoneLate(t.due_date, t.done_date) ? ' late' : ''}`}>
+                          {formatMDY(t.done_date)}
+                        </span>
                       </div>
                       <div className="r2">
                         {t.archived_at && <span className="archtag">Archived</span>}
@@ -3609,7 +3612,9 @@ export default function MainScreen() {
                             <span className="ptime">{'  '}{formatTime12h(r.due_time)}</span>
                           )}
                         </span>
-                        <span className="pdn">{formatMDY(r.done_date)}</span>
+                        <span className={`pdn${isDoneLate(r.due_date, r.done_date) ? ' late' : ''}`}>
+                          {formatMDY(r.done_date)}
+                        </span>
                       </div>
                       <div className="pr2">
                         <span className="pdesc">
@@ -3667,7 +3672,9 @@ export default function MainScreen() {
                             <span className="ptime">{'  '}{formatTime12h(r.due_time)}</span>
                           )}
                         </span>
-                        <span className="pdn">{formatMDY(r.done_date)}</span>
+                        <span className={`pdn${isDoneLate(r.due_date, r.done_date) ? ' late' : ''}`}>
+                          {formatMDY(r.done_date)}
+                        </span>
                       </div>
                       {/* No Category prefix here — PRD §2.3 withholds Category
                           from the recipient entirely; see categoryPrefix's own
@@ -3729,7 +3736,9 @@ export default function MainScreen() {
                         <span className="ppri">{t.priority ? PRIORITY_LABEL[t.priority] : ''}</span>
                         <span className="pdt">{formatMDYFromTimestamp(t.created_at)}</span>
                         {todoDatesEnabled && <span className="pdue">{formatMDY(t.due_date)}</span>}
-                        <span className="pdn">{formatMDY(t.done_date)}</span>
+                        <span className={`pdn${todoDatesEnabled && isDoneLate(t.due_date, t.done_date) ? ' late' : ''}`}>
+                          {formatMDY(t.done_date)}
+                        </span>
                       </div>
                       <div className="pr2">
                         <span className="pdesc">

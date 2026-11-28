@@ -8,6 +8,7 @@ import AppFooter from './AppFooter'
 import { supabase, getCurrentUser } from '@/lib/supabaseClient'
 import { type RepeatRule, describeRepeat } from '@/lib/repeatRule'
 import { printWithExpandedWindow } from '@/lib/platform'
+import { isDoneLate } from '@/lib/lateDone'
 import { isKeyboardDevice, scrollLookupFieldToTop, scrollActiveLookupFieldToTop } from '@/lib/lookupField'
 
 /**
@@ -1916,7 +1917,9 @@ export default function ArchiveForm() {
                             <span className="pri">{r.priLabel}</span>
                             <span className="dt">{r.date}</span>
                             {todoDatesEnabled && <span className="due">{r.due}</span>}
-                            <span className="dn">{r.doneDisp}</span>
+                            <span className={`dn${todoDatesEnabled && isDoneLate(r.dueISO, r.doneISO) ? ' late' : ''}`}>
+                              {r.doneDisp}
+                            </span>
                           </div>
                           <div className="r2">
                             {r.dialogCount > 0 && (
@@ -1944,7 +1947,7 @@ export default function ArchiveForm() {
                             <span className="nm">{r.name ?? '—'}</span>
                             <span className="dt">{r.date}</span>
                             <span className="due">{r.due}</span>
-                            <span className="dn">{r.doneDisp}</span>
+                            <span className={`dn${isDoneLate(r.dueISO, r.doneISO) ? ' late' : ''}`}>{r.doneDisp}</span>
                           </div>
                           <div className="r2">
                             {/* Receipt Confirmation icon — Sent and Received
@@ -2102,7 +2105,9 @@ export default function ArchiveForm() {
                           <span className="ppri">{r.priLabel}</span>
                           <span className="pdt">{r.date}</span>
                           {todoDatesEnabled && <span className="pdue">{r.due}</span>}
-                          <span className="pdn">{r.doneDisp}</span>
+                          <span className={`pdn${todoDatesEnabled && isDoneLate(r.dueISO, r.doneISO) ? ' late' : ''}`}>
+                            {r.doneDisp}
+                          </span>
                         </div>
                         <div className="pr2">
                           <span className="pdesc">{todoCategoriesEnabled && categoryPrefix(r.category)}{r.desc}</span>
@@ -2114,7 +2119,7 @@ export default function ArchiveForm() {
                           <span className="pnm">{r.name ?? '—'}</span>
                           <span className="pdt">{r.date}</span>
                           <span className="pdue">{r.due}</span>
-                          <span className="pdn">{r.doneDisp}</span>
+                          <span className={`pdn${isDoneLate(r.dueISO, r.doneISO) ? ' late' : ''}`}>{r.doneDisp}</span>
                         </div>
                         <div className="pr2">
                           <span className="pdesc">{currentType === 'sent' && sentCategoriesEnabled && categoryPrefix(r.category)}{r.desc}</span>

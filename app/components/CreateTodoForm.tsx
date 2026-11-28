@@ -24,6 +24,7 @@ import { isReminderEligible } from '@/lib/email'
 import { buildCalendarEventFields, buildIcsContent, type IcsAlarmOffset } from '@/lib/ics'
 import { type RepeatRule } from '@/lib/repeatRule'
 import { useSpeechDictation } from '@/lib/useSpeechDictation'
+import { isDoneLate } from '@/lib/lateDone'
 import { printWithExpandedWindow } from '@/lib/platform'
 import { isKeyboardDevice, scrollLookupFieldToTop, scrollActiveLookupFieldToTop } from '@/lib/lookupField'
 import NativeCalendar from '@/lib/nativeCalendar'
@@ -1623,6 +1624,7 @@ export default function CreateTodoForm() {
                     timeEnabled={todoTimeEnabled}
                     timeAlwaysExpanded
                     dateInputRef={doneDateRef}
+                    dateClassExtra={isDoneLate(form.dueDate, form.doneDate) ? 'overdue-date' : ''}
                   />
                 ) : (
                   <button
