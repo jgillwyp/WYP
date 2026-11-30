@@ -945,12 +945,19 @@ export default function CreateRequestForm() {
   // as Due Date, since there's no exact moment to count back from with
   // only a date. Contact is NOT required here either (corrected
   // 2026-11-20, same reasoning as "Day of" just above).
-  const minutesBeforePrereqsMissing = form.dueDate.trim() === '' || form.dueTime.trim() === ''
+  //
+  // Owner, 2026-11-30: enabled as soon as a Due Time is entered, whether or
+  // not a Due Date is yet — a missing Due Date is caught on Send
+  // (validate(), Due Date is required for every Request anyway). Same rule
+  // as Create ToDo.
+  const minutesBeforePrereqsMissing = form.dueTime.trim() === ''
   const minutesBeforeTooltip = minutesBeforePrereqsMissing
-    ? form.dueDate.trim() === ''
-      ? 'Please select Due Date before modifying the Reminder.'
-      : 'A Minutes-before Reminder needs a Due Time.'
+    ? 'A Minutes-before Reminder needs a Due Time.'
     : undefined
+
+  // "Day after" greys out until a Due Date is entered (owner, 2026-11-30) —
+  // it was always enabled, even with no Due Date at all.
+  const dayAfterPrereqsMissing = form.dueDate.trim() === ''
 
   // Reminders until Done banner (§6.41 PROPOSED, 2026-08-20; extended with a
   // third "Day of" checkbox 2026-08-22, then relabeled "Day after"
@@ -963,7 +970,12 @@ export default function CreateRequestForm() {
   function reminderBanner() {
     return (
       <div className="reminderbanner">
-        <p className="reminderbanner-title">Reminders until Done</p>
+        <p className="reminderbanner-title">
+          Reminders until Done
+          {form.dueDate.trim() === '' && (
+            <span className="reminderbanner-hint">(Due Date must be selected.)</span>
+          )}
+        </p>
         <div className="reminderbanner-items">
           <label
             className={`reminderitem${reminderDisabled ? ' reminderitem-disabled' : ''}`}
@@ -989,10 +1001,14 @@ export default function CreateRequestForm() {
             />
             <span>Day of</span>
           </label>
-          <label className="reminderitem">
+          <label
+            className={`reminderitem${dayAfterPrereqsMissing ? ' reminderitem-disabled' : ''}`}
+            title={dayAfterPrereqsMissing ? 'Please select Due Date before modifying the Reminder.' : undefined}
+          >
             <input
               type="checkbox"
               checked={form.overdueReminderEnabled}
+              disabled={dayAfterPrereqsMissing}
               onChange={(e) => set('overdueReminderEnabled', e.target.checked)}
             />
             <span>Day after</span>
@@ -1023,6 +1039,9 @@ export default function CreateRequestForm() {
               minutes before
             </span>
           </label>
+          {minutesBeforePrereqsMissing && (
+            <span className="reminderbanner-hint">(Due Time must be selected.)</span>
+          )}
         </div>
       </div>
     )
@@ -1870,7 +1889,7 @@ export default function CreateRequestForm() {
                 onSave={setRepeatRule}
                 onRemove={() => setRepeatRule(null)}
                 disabled={form.dueDate.trim() === ''}
-                disabledReason="Please select a Due Date before adding a Repeat."
+                disabledReason="Due Date must be selected."
                 tier={tier ?? undefined}
               />
             )}

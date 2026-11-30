@@ -10764,3 +10764,20 @@ link is built only after the stack is proven on Add Contact.
   to 3 screenshots can be attached." The Features Usage Checklist's own
   "Send Feedback" row got the same sentence (same day). `npx tsc --noEmit`/`npm
   run lint` clean.
+- **Create Request and Create ToDo: Reminders/Repeat grey-out rules made
+  identical, with inline explanations (2026-11-30), no migration.** Jim's
+  own mockup. Add Repeat's disabled reason shortened to "(Due Date must be
+  selected.)" on both screens. "Day after" now greys out until a Due Date
+  is entered (it was always enabled on Create Request). "(Due Date must be
+  selected.)" shows beside the "Reminders until Done" heading while Due
+  Date is empty (new `.reminderbanner-hint`, `globals.css`). "Minutes
+  before" is always shown on both screens, greyed with "(Due Time must be
+  selected.)" until a Due Time is entered, and enables on Due Time alone
+  even before a Due Date -- Create Request's Send already requires a Due
+  Date; Create ToDo's `validate()` now refuses Save with "Please select a
+  Due Date for the Minutes-before Reminder." in that case (Due Date is
+  optional on a ToDo). On Create ToDo this supersedes the 2026-11-25
+  hide-until-Due-Time rule; it also stays greyed while the ToDo Time option
+  is off. Both hints clear as soon as the Due Date/Due Time is entered.
+  Request Detail/ToDo Detail unchanged. `npx tsc --noEmit`/`npm run lint`
+  clean.

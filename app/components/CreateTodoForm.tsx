@@ -646,25 +646,33 @@ export default function CreateTodoForm() {
     ? 'Please select a Due Date before modifying the Reminder.'
     : undefined
 
-  const todoOverdueReminderDisabled = form.doneDate.trim() !== ''
-  const todoOverdueReminderTooltip = todoOverdueReminderDisabled
-    ? 'This ToDo is already marked Done.'
-    : undefined
+  // Also greyed until a Due Date is entered (owner, 2026-11-30, matching
+  // Create Request).
+  const todoOverdueReminderDisabled = todoReminderPrereqsMissing || form.doneDate.trim() !== ''
+  const todoOverdueReminderTooltip = todoReminderPrereqsMissing
+    ? 'Please select a Due Date before modifying the Reminder.'
+    : form.doneDate.trim() !== ''
+      ? 'This ToDo is already marked Done.'
+      : undefined
 
-  // "Minutes before" (migration 077/078, 2026-10-09) — needs Due Time as
-  // well as Due Date, since there's no exact moment to count back from
-  // with only a date.
-  const todoMinutesBeforePrereqsMissing = form.dueDate.trim() === '' || form.dueTime.trim() === ''
+  // "Minutes before" (migration 077/078, 2026-10-09). Owner, 2026-11-30:
+  // always shown (greyed) like Create Request, and enabled as soon as a Due
+  // Time is entered, whether or not a Due Date is yet — a missing Due Date
+  // is caught on Save (validate()).
+  const todoMinutesBeforePrereqsMissing = !todoTimeEnabled || form.dueTime.trim() === ''
   const todoMinutesBeforeTooltip = todoMinutesBeforePrereqsMissing
-    ? form.dueDate.trim() !== '' && form.dueTime.trim() === ''
-      ? 'A Minutes-before Reminder needs a Due Time.'
-      : 'Please select a Due Date before modifying the Reminder.'
+    ? 'A Minutes-before Reminder needs a Due Time.'
     : undefined
 
   function todoReminderBanner() {
     return (
       <div className="reminderbanner">
-        <p className="reminderbanner-title">Reminders until Done</p>
+        <p className="reminderbanner-title">
+          Reminders until Done
+          {form.dueDate.trim() === '' && (
+            <span className="reminderbanner-hint">(Due Date must be selected.)</span>
+          )}
+        </p>
         <div className="reminderbanner-items">
           <label
             className={`reminderitem${todoReminderDisabled ? ' reminderitem-disabled' : ''}`}
@@ -702,9 +710,9 @@ export default function CreateTodoForm() {
             />
             <span>Day after</span>
           </label>
-          {/* Hidden until a Due Time exists — same rule as ToDo Detail
-              (owner request, 2026-11-25). */}
-          {todoTimeEnabled && form.dueTime.trim() !== '' && (
+          {/* Always shown, greyed until a Due Time exists (owner,
+              2026-11-30 — supersedes the 2026-11-25 hide-until-Due-Time
+              rule on this screen, so Create ToDo matches Create Request). */}
           <label
             className={`reminderitem${todoMinutesBeforePrereqsMissing ? ' reminderitem-disabled' : ''}`}
             title={todoMinutesBeforeTooltip}
@@ -731,6 +739,8 @@ export default function CreateTodoForm() {
               minutes before
             </span>
           </label>
+          {todoMinutesBeforePrereqsMissing && (
+            <span className="reminderbanner-hint">(Due Time must be selected.)</span>
           )}
         </div>
       </div>
@@ -810,7 +820,20 @@ export default function CreateTodoForm() {
   function validate(): boolean {
     const hasDesc = form.description.trim() !== ''
     setDescInvalid(!hasDesc)
-    return hasDesc
+    if (!hasDesc) return false
+    // Minutes before can be checked once a Due Time exists, before a Due
+    // Date is entered (owner, 2026-11-30) — catch the missing Due Date here.
+    if (
+      todoDatesEnabled &&
+      todoRemindersEnabled &&
+      !todoMinutesBeforePrereqsMissing &&
+      form.reminderMinutesBeforeEnabled &&
+      form.dueDate.trim() === ''
+    ) {
+      setError('Please select a Due Date for the Minutes-before Reminder.')
+      return false
+    }
+    return true
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -1689,7 +1712,7 @@ export default function CreateTodoForm() {
                 onSave={setRepeatRule}
                 onRemove={() => setRepeatRule(null)}
                 disabled={form.dueDate.trim() === ''}
-                disabledReason="Please select a Due Date before adding a Repeat."
+                disabledReason="Due Date must be selected."
                 tier={tier ?? undefined}
               />
             )}
