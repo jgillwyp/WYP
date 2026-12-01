@@ -34,6 +34,7 @@ import {
 } from '@/lib/email'
 import { addDaysISO, hasLocalDateTimePassed, localDateISO, localHour } from '@/lib/cronTime'
 import { buildReminderSmsBody, confirmLinkFor, contactSmsNumber, sendSms, shortenSmsLink } from '@/lib/sms'
+import { type PushCategory, sendPushToUser, shortenForPush, wantsPush } from '@/lib/push'
 
 // nodemailer needs Node's net/tls — see send-request/route.ts's identical
 // comment.
@@ -203,6 +204,44 @@ type ProfileRow = {
   // getOwnerStorageStatus() reads; checked here too so a Repeat carry-
   // forward run doesn't silently ignore a lowered test cap.
   storage_limit_override_bytes: number | null
+  // Push notifications (2026-12-01, migration 108) — Profile "Reach me by"
+  // setting, and whether ToDo Categories are shown (for the push
+  // subtitle). See sendTodoNoticePush below.
+  notify_via: string | null
+  push_scope: string | null
+  todo_category_enabled: boolean | null
+}
+
+/** "2026-12-03" -> "12/03", for push titles. */
+function pushMonthDay(iso: string): string {
+  const [, m, d] = iso.split('-')
+  return `${m}/${d}`
+}
+
+/**
+ * ToDo Reminder/Overdue as a phone notification (2026-12-01, migration 108,
+ * docs/WYP_Notifications_Plan.md). Only when the owner chose App
+ * notifications on Profile; returns false otherwise, or when no device
+ * could be reached, so the caller sends the usual email instead. The
+ * Description is the body, so the notice makes sense without opening it.
+ */
+async function sendTodoNoticePush(
+  sb: SupabaseClient,
+  row: { id: string; owner_id: string; description: string; categories: { name: string } | null },
+  profile: ProfileRow | null,
+  category: PushCategory,
+  title: string
+): Promise<boolean> {
+  if (!wantsPush(profile, category)) return false
+  const categoryName = profile?.todo_category_enabled ? row.categories?.name : null
+  return sendPushToUser(sb, row.owner_id, {
+    category,
+    title,
+    subtitle: categoryName ? `ToDo · ${categoryName}` : 'ToDo',
+    body: shortenForPush(row.description),
+    path: `/todos/${row.id}`,
+    threadId: row.id,
+  })
 }
 
 type ContactInfo = {
@@ -335,7 +374,7 @@ async function handle(request: Request) {
   const { data: todoData, error: todoError } = await sb
     .from('requests')
     .select(
-      'id, owner_id, description, due_date, reminder_enabled, reminder_sent_at, reminder_day_of_enabled, reminder_day_of_sent_at, overdue_reminder_enabled, overdue_notified_at'
+      'id, owner_id, description, due_date, reminder_enabled, reminder_sent_at, reminder_day_of_enabled, reminder_day_of_sent_at, overdue_reminder_enabled, overdue_notified_at, categories(name)'
     )
     .is('contact_id', null)
     .is('done_date', null)
@@ -350,7 +389,7 @@ async function handle(request: Request) {
   }
 
   const requestRows = (reqData ?? []) as unknown as RequestRow[]
-  const todoRows = (todoData ?? []) as {
+  const todoRows = (todoData ?? []) as unknown as {
     id: string
     owner_id: string
     description: string
@@ -361,6 +400,7 @@ async function handle(request: Request) {
     reminder_day_of_sent_at: string | null
     overdue_reminder_enabled: boolean
     overdue_notified_at: string | null
+    categories: { name: string } | null
   }[]
 
   // --------------------------------------------------------------------
@@ -375,7 +415,7 @@ async function handle(request: Request) {
     const { data: profileData } = await sb
       .from('profiles')
       .select(
-        'id, display_name, time_zone, todo_dates_enabled, reminder_digest_enabled, request_reminders_enabled, todo_reminders_enabled, tier, subscription_storage_gb, storage_limit_override_bytes'
+        'id, display_name, time_zone, todo_dates_enabled, reminder_digest_enabled, request_reminders_enabled, todo_reminders_enabled, tier, subscription_storage_gb, storage_limit_override_bytes, notify_via, push_scope, todo_category_enabled'
       )
       .in('id', ownerIds)
     for (const p of (profileData ?? []) as ProfileRow[]) profileMap.set(p.id, p)
@@ -707,28 +747,32 @@ async function handle(request: Request) {
     const tomorrow = addDaysISO(localDateISO(zone, now), 1)
     if (row.due_date !== tomorrow || localHour(zone, now) !== MORNING_HOUR) continue
 
-    const ownerEmail = await getOwnerEmail(sb, row.owner_id)
-    if (!ownerEmail) {
-      counts.errors += 1
-      continue
+    // Push first (migration 108), email if not wanted or not reachable.
+    let sent = await sendTodoNoticePush(sb, row, profile, 'reminders', `Due tomorrow — ${pushMonthDay(row.due_date)}`)
+    if (!sent) {
+      const ownerEmail = await getOwnerEmail(sb, row.owner_id)
+      if (!ownerEmail) {
+        counts.errors += 1
+        continue
+      }
+      // remindersShown (2026-09-28) — see reminderNoticeLinkText's own
+      // comment in app/src/lib/email.ts; the ToDo-side equivalent toggle.
+      const fields = {
+        description: row.description,
+        dueDate: row.due_date,
+        link: `${siteUrl()}/todos/${row.id}`,
+        siteUrl: siteUrl(),
+        remindersShown: profile?.todo_reminders_enabled ?? false,
+      }
+      sent = await sendMail({
+        to: ownerEmail,
+        subject: buildTodoReminderEmailSubject(row.due_date),
+        html: buildTodoReminderEmailHtml(fields),
+        text: buildTodoReminderEmailText(fields),
+        fromName: 'Would You Please',
+        replyTo: null,
+      })
     }
-    // remindersShown (2026-09-28) — see reminderNoticeLinkText's own
-    // comment in app/src/lib/email.ts; the ToDo-side equivalent toggle.
-    const fields = {
-      description: row.description,
-      dueDate: row.due_date,
-      link: `${siteUrl()}/todos/${row.id}`,
-      siteUrl: siteUrl(),
-      remindersShown: profile?.todo_reminders_enabled ?? false,
-    }
-    const sent = await sendMail({
-      to: ownerEmail,
-      subject: buildTodoReminderEmailSubject(row.due_date),
-      html: buildTodoReminderEmailHtml(fields),
-      text: buildTodoReminderEmailText(fields),
-      fromName: 'Would You Please',
-      replyTo: null,
-    })
     if (sent) {
       await sb.from('requests').update({ reminder_sent_at: now.toISOString() }).eq('id', row.id)
       counts.todoReminders += 1
@@ -753,28 +797,32 @@ async function handle(request: Request) {
     const zone = profile.time_zone
     if (row.due_date !== localDateISO(zone, now) || localHour(zone, now) !== MORNING_HOUR) continue
 
-    const ownerEmail = await getOwnerEmail(sb, row.owner_id)
-    if (!ownerEmail) {
-      counts.errors += 1
-      continue
+    // Push first (migration 108), email if not wanted or not reachable.
+    let sent = await sendTodoNoticePush(sb, row, profile, 'reminders', 'Due today')
+    if (!sent) {
+      const ownerEmail = await getOwnerEmail(sb, row.owner_id)
+      if (!ownerEmail) {
+        counts.errors += 1
+        continue
+      }
+      // remindersShown (2026-09-28) — see reminderNoticeLinkText's own
+      // comment in app/src/lib/email.ts; the ToDo-side equivalent toggle.
+      const fields = {
+        description: row.description,
+        dueDate: row.due_date,
+        link: `${siteUrl()}/todos/${row.id}`,
+        siteUrl: siteUrl(),
+        remindersShown: profile?.todo_reminders_enabled ?? false,
+      }
+      sent = await sendMail({
+        to: ownerEmail,
+        subject: buildTodoDayOfEmailSubject(row.due_date),
+        html: buildTodoDayOfEmailHtml(fields),
+        text: buildTodoDayOfEmailText(fields),
+        fromName: 'Would You Please',
+        replyTo: null,
+      })
     }
-    // remindersShown (2026-09-28) — see reminderNoticeLinkText's own
-    // comment in app/src/lib/email.ts; the ToDo-side equivalent toggle.
-    const fields = {
-      description: row.description,
-      dueDate: row.due_date,
-      link: `${siteUrl()}/todos/${row.id}`,
-      siteUrl: siteUrl(),
-      remindersShown: profile?.todo_reminders_enabled ?? false,
-    }
-    const sent = await sendMail({
-      to: ownerEmail,
-      subject: buildTodoDayOfEmailSubject(row.due_date),
-      html: buildTodoDayOfEmailHtml(fields),
-      text: buildTodoDayOfEmailText(fields),
-      fromName: 'Would You Please',
-      replyTo: null,
-    })
     if (sent) {
       await sb.from('requests').update({ reminder_day_of_sent_at: now.toISOString() }).eq('id', row.id)
       counts.todoDayOfReminders += 1
@@ -804,28 +852,32 @@ async function handle(request: Request) {
     if (localHour(zone, now) !== OVERDUE_HOUR) continue
     if (localDateISO(zone, now) <= row.due_date) continue
 
-    const ownerEmail = await getOwnerEmail(sb, row.owner_id)
-    if (!ownerEmail) {
-      counts.errors += 1
-      continue
+    // Push first (migration 108), email if not wanted or not reachable.
+    let sent = await sendTodoNoticePush(sb, row, profile, 'overdue', `Overdue — was due ${pushMonthDay(row.due_date)}`)
+    if (!sent) {
+      const ownerEmail = await getOwnerEmail(sb, row.owner_id)
+      if (!ownerEmail) {
+        counts.errors += 1
+        continue
+      }
+      // remindersShown (2026-09-28) — see reminderNoticeLinkText's own
+      // comment in app/src/lib/email.ts; the ToDo-side equivalent toggle.
+      const fields = {
+        description: row.description,
+        dueDate: row.due_date,
+        link: `${siteUrl()}/todos/${row.id}`,
+        siteUrl: siteUrl(),
+        remindersShown: profile?.todo_reminders_enabled ?? false,
+      }
+      sent = await sendMail({
+        to: ownerEmail,
+        subject: buildTodoOverdueEmailSubject(row.due_date),
+        html: buildTodoOverdueEmailHtml(fields),
+        text: buildTodoOverdueEmailText(fields),
+        fromName: 'Would You Please',
+        replyTo: null,
+      })
     }
-    // remindersShown (2026-09-28) — see reminderNoticeLinkText's own
-    // comment in app/src/lib/email.ts; the ToDo-side equivalent toggle.
-    const fields = {
-      description: row.description,
-      dueDate: row.due_date,
-      link: `${siteUrl()}/todos/${row.id}`,
-      siteUrl: siteUrl(),
-      remindersShown: profile?.todo_reminders_enabled ?? false,
-    }
-    const sent = await sendMail({
-      to: ownerEmail,
-      subject: buildTodoOverdueEmailSubject(row.due_date),
-      html: buildTodoOverdueEmailHtml(fields),
-      text: buildTodoOverdueEmailText(fields),
-      fromName: 'Would You Please',
-      replyTo: null,
-    })
     if (sent) {
       await sb.from('requests').update({ overdue_notified_at: now.toISOString() }).eq('id', row.id)
       counts.todoDayAfterReminders += 1
@@ -996,7 +1048,7 @@ async function handle(request: Request) {
     const { data: moreProfiles } = await sb
       .from('profiles')
       .select(
-        'id, display_name, time_zone, todo_dates_enabled, reminder_digest_enabled, request_reminders_enabled, todo_reminders_enabled, tier, subscription_storage_gb, storage_limit_override_bytes'
+        'id, display_name, time_zone, todo_dates_enabled, reminder_digest_enabled, request_reminders_enabled, todo_reminders_enabled, tier, subscription_storage_gb, storage_limit_override_bytes, notify_via, push_scope, todo_category_enabled'
       )
       .in('id', Array.from(new Set(repeatOwnerIds)))
     for (const p of (moreProfiles ?? []) as ProfileRow[]) profileMap.set(p.id, p)

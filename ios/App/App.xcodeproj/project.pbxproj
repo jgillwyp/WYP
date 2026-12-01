@@ -10,6 +10,7 @@
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
 		4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */ = {isa = PBXBuildFile; productRef = 4D22ABE82AF431CB00220026 /* CapApp-SPM */; };
 		BB3333333333333333333333 /* CapacitorBrowser in Frameworks */ = {isa = PBXBuildFile; productRef = BB2222222222222222222222 /* CapacitorBrowser */; };
+		CC3333333333333333333333 /* CapacitorPushNotifications in Frameworks */ = {isa = PBXBuildFile; productRef = CC2222222222222222222222 /* CapacitorPushNotifications */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
 		504EC3081FED79650016851F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504EC3071FED79650016851F /* AppDelegate.swift */; };
 		504EC30D1FED79650016851F /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30B1FED79650016851F /* Main.storyboard */; };
@@ -50,6 +51,7 @@
 			files = (
 				4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */,
 				BB3333333333333333333333 /* CapacitorBrowser in Frameworks */,
+				CC3333333333333333333333 /* CapacitorPushNotifications in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -113,6 +115,7 @@
 			packageProductDependencies = (
 				4D22ABE82AF431CB00220026 /* CapApp-SPM */,
 				BB2222222222222222222222 /* CapacitorBrowser */,
+				CC2222222222222222222222 /* CapacitorPushNotifications */,
 			);
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
@@ -146,6 +149,7 @@
 			packageReferences = (
 				D4C12C0A2AAA248700AAC8A2 /* XCLocalSwiftPackageReference "CapApp-SPM" */,
 				BB1111111111111111111111 /* XCLocalSwiftPackageReference "CapacitorBrowser" */,
+				CC1111111111111111111111 /* XCLocalSwiftPackageReference "CapacitorPushNotifications" */,
 			);
 			productRefGroup = 504EC3051FED79650016851F /* Products */;
 			projectDirPath = "";
@@ -398,6 +402,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = "../../node_modules/@capacitor/browser";
 		};
+		CC1111111111111111111111 /* XCLocalSwiftPackageReference "CapacitorPushNotifications" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = "../../node_modules/@capacitor/push-notifications";
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -410,6 +418,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = BB1111111111111111111111 /* XCLocalSwiftPackageReference "CapacitorBrowser" */;
 			productName = CapacitorBrowser;
+		};
+		CC2222222222222222222222 /* CapacitorPushNotifications */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = CC1111111111111111111111 /* XCLocalSwiftPackageReference "CapacitorPushNotifications" */;
+			productName = CapacitorPushNotifications;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

@@ -13,6 +13,7 @@ import {
   buildTodoMinutesBeforeEmailText,
 } from '@/lib/email'
 import { dueMomentUtc } from '@/lib/cronTime'
+import { sendPushToUser, shortenForPush, wantsPush } from '@/lib/push'
 
 // nodemailer needs Node's net/tls — see app/api/cron/tick/route.ts's
 // identical comment.
@@ -109,6 +110,13 @@ function siteUrl(): string {
 
 type SupabaseClient = ReturnType<typeof getServiceRoleClient>
 
+/** "14:00:00" -> "2:00 PM", for push titles. */
+function pushTime12h(t: string): string {
+  const [hStr, mStr] = t.split(':')
+  const h = Number(hStr)
+  return `${h % 12 === 0 ? 12 : h % 12}:${mStr} ${h < 12 ? 'AM' : 'PM'}`
+}
+
 type ProfileRow = {
   id: string
   display_name: string | null
@@ -116,6 +124,10 @@ type ProfileRow = {
   todo_dates_enabled: boolean
   request_reminders_enabled: boolean
   todo_reminders_enabled: boolean
+  // Push notifications (2026-12-01, migration 108).
+  notify_via: string | null
+  push_scope: string | null
+  todo_category_enabled: boolean | null
 }
 
 type ContactInfo = { email: string; display_name: string | null; time_zone: string | null } | null
@@ -131,10 +143,11 @@ type CandidateRow = {
   receipt_confirmation_requested: boolean
   receipt_confirmed_at: string | null
   contacts: ContactInfo
+  categories: { name: string } | null
 }
 
 const CANDIDATE_SELECT =
-  'id, owner_id, contact_id, description, due_date, due_time, reminder_minutes_before_value, receipt_confirmation_requested, receipt_confirmed_at, contacts(email, display_name, time_zone)'
+  'id, owner_id, contact_id, description, due_date, due_time, reminder_minutes_before_value, receipt_confirmation_requested, receipt_confirmed_at, contacts(email, display_name, time_zone), categories(name)'
 
 async function handle(request: Request) {
   const authHeader = request.headers.get('authorization')
@@ -203,7 +216,7 @@ async function handle(request: Request) {
   if (ownerIds.length > 0) {
     const { data: profileData } = await sb
       .from('profiles')
-      .select('id, display_name, time_zone, todo_dates_enabled, request_reminders_enabled, todo_reminders_enabled')
+      .select('id, display_name, time_zone, todo_dates_enabled, request_reminders_enabled, todo_reminders_enabled, notify_via, push_scope, todo_category_enabled')
       .in('id', ownerIds)
     for (const p of (profileData ?? []) as ProfileRow[]) profileMap.set(p.id, p)
   }
@@ -272,7 +285,7 @@ async function handle(request: Request) {
   if (missingOwnerIds.length > 0) {
     const { data: moreProfiles } = await sb
       .from('profiles')
-      .select('id, display_name, time_zone, todo_dates_enabled, request_reminders_enabled, todo_reminders_enabled')
+      .select('id, display_name, time_zone, todo_dates_enabled, request_reminders_enabled, todo_reminders_enabled, notify_via, push_scope, todo_category_enabled')
       .in('id', missingOwnerIds)
     for (const p of (moreProfiles ?? []) as ProfileRow[]) profileMap.set(p.id, p)
   }
@@ -384,29 +397,45 @@ async function handle(request: Request) {
         counts.requestReminders += 1
       }
     } else {
-      // ToDo — sent to the owner's own account email, no Recipient.
-      const ownerEmail = await getOwnerEmail(sb, row.owner_id)
-      if (!ownerEmail) {
-        counts.errors += 1
-        continue
+      // ToDo — to the owner: a phone notification if they chose App
+      // notifications on Profile (migration 108), otherwise (or if no
+      // device could be reached) their own account email.
+      let sent = false
+      if (wantsPush(profile, 'reminders')) {
+        const categoryName = profile?.todo_category_enabled ? row.categories?.name : null
+        sent = await sendPushToUser(sb, row.owner_id, {
+          category: 'reminders',
+          title: `Due at ${pushTime12h(row.due_time)}`,
+          subtitle: categoryName ? `ToDo · ${categoryName}` : 'ToDo',
+          body: shortenForPush(row.description),
+          path: `/todos/${row.id}`,
+          threadId: row.id,
+        })
       }
-      const fields = {
-        description: row.description,
-        dueDate: row.due_date,
-        dueTime: row.due_time,
-        minutesBefore: minutes,
-        link: `${siteUrl()}/todos/${row.id}`,
-        siteUrl: siteUrl(),
-        remindersShown: profile?.todo_reminders_enabled ?? false,
+      if (!sent) {
+        const ownerEmail = await getOwnerEmail(sb, row.owner_id)
+        if (!ownerEmail) {
+          counts.errors += 1
+          continue
+        }
+        const fields = {
+          description: row.description,
+          dueDate: row.due_date,
+          dueTime: row.due_time,
+          minutesBefore: minutes,
+          link: `${siteUrl()}/todos/${row.id}`,
+          siteUrl: siteUrl(),
+          remindersShown: profile?.todo_reminders_enabled ?? false,
+        }
+        sent = await sendMail({
+          to: ownerEmail,
+          subject: buildTodoMinutesBeforeEmailSubject(row.due_date, row.due_time),
+          html: buildTodoMinutesBeforeEmailHtml(fields),
+          text: buildTodoMinutesBeforeEmailText(fields),
+          fromName: 'Would You Please',
+          replyTo: null,
+        })
       }
-      const sent = await sendMail({
-        to: ownerEmail,
-        subject: buildTodoMinutesBeforeEmailSubject(row.due_date, row.due_time),
-        html: buildTodoMinutesBeforeEmailHtml(fields),
-        text: buildTodoMinutesBeforeEmailText(fields),
-        fromName: 'Would You Please',
-        replyTo: null,
-      })
       if (sent) {
         await sb.from('requests').update({ reminder_minutes_before_sent_at: now.toISOString() }).eq('id', row.id)
         await sb.from('reminder_minutes_before_queue').update({ sent_at: now.toISOString() }).eq('request_id', row.id)

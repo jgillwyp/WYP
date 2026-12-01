@@ -42,6 +42,13 @@ const config: CapacitorConfig = {
   ios: {
     contentInset: 'automatic',
   },
+  plugins: {
+    // Push notifications (2026-12-01): show a notification even while the
+    // app is open on iPhone (otherwise iOS hides it in the foreground).
+    PushNotifications: {
+      presentationOptions: ['badge', 'sound', 'alert'],
+    },
+  },
 }
 
 export default config

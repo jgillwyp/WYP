@@ -2508,6 +2508,43 @@ body {
   color: var(--ink-soft);
 }
 
+/* Profile "Reminders and Notifications" (2026-12-01) — PROPOSED §6.50, see
+   design/screens/WYP_profile_palette1.html and design/README.md. A section
+   heading, a stacked .sendrow (chips, then an optional second chip pair under
+   a hairline, then the caption), for App notifications: Reminders / All. */
+.fsection {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--brand-blue);
+  margin: 20px 2px 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+}
+.sendrow.stacked {
+  display: block;
+  padding: 8px 10px;
+}
+.sendrow.stacked .chippair {
+  flex-wrap: wrap;
+}
+.sendrow.stacked .gatenote {
+  margin-top: 7px;
+}
+.subchoice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(31, 41, 51, 0.1);
+}
+.sublabel {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
 /* ============================================================================
    PHONE FIELD — country-code selector + number (§6.10 phone variant)
    The selector is visual only right now; it opens no picker. See CLAUDE.md

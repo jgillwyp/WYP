@@ -188,6 +188,11 @@ export default function PrivacyPolicyPage() {
             its own speech-to-text service; we only ever receive the resulting text.</li>
           <li><b>Twilio</b> — used only if you have approved receiving text messages from a Would
             You Please user; delivers and receives SMS messages on our behalf.</li>
+          <li><b>Apple Push Notification service and Google Firebase Cloud Messaging</b> — used
+            only if you choose App notifications on your Profile in the installed Would You Please
+            app; they deliver those notifications to your phone. A notification contains a
+            Reminder&apos;s description and due date, and your phone&apos;s own notification settings
+            control whether and how it appears.</li>
         </ul>
         <div className="note">
           We do not currently use any advertising network or third-party tracking or analytics

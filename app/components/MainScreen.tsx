@@ -23,6 +23,7 @@ import {
   isStandaloneDisplay,
 } from '@/lib/platform'
 import { type RepeatRule, describeRepeat } from '@/lib/repeatRule'
+import { unregisterThisDevice } from '@/lib/pushNotifications'
 
 /**
  * Main Screen (§6.7) — converted from
@@ -2021,6 +2022,9 @@ export default function MainScreen() {
 
   async function handleLogOut() {
     setSigningOut(true)
+    // Stop this phone getting the account's notifications (migration 108);
+    // must run while still signed in.
+    await unregisterThisDevice()
     await supabase.auth.signOut()
     router.replace('/login')
   }

@@ -6,6 +6,8 @@ import { App as CapacitorApp } from '@capacitor/app'
 
 import { APP_VERSION } from '@/version'
 import { markLocalChecklistUsage } from '@/lib/featureUsage'
+import { installPushListeners, syncPushRegistration } from '@/lib/pushNotifications'
+import { supabase } from '@/lib/supabaseClient'
 
 // BeforeInstallPromptEvent isn't part of TypeScript's DOM lib — it's a
 // Chromium-only extension, not a web standard — so its shape is declared
@@ -205,6 +207,31 @@ export default function PWAProvider({ children }: { children: React.ReactNode })
 
     return () => {
       listenerPromise.then((handle) => handle.remove())
+    }
+  }, [])
+
+  // Push notifications (2026-12-01, migration 108). Installs the tap
+  // handler (same-origin navigation to the item, like appUrlOpen above)
+  // and reports this device's token and notification permission on launch,
+  // whenever the app returns to the foreground, and on sign-in — so the
+  // server learns when someone turns notifications off in Settings.
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return
+
+    installPushListeners((path) => {
+      window.location.href = path
+    }).then(() => syncPushRegistration())
+
+    const appState = CapacitorApp.addListener('appStateChange', ({ isActive }) => {
+      if (isActive) syncPushRegistration()
+    })
+    const { data: auth } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_IN') syncPushRegistration()
+    })
+
+    return () => {
+      appState.then((handle) => handle.remove())
+      auth.subscription.unsubscribe()
     }
   }, [])
 

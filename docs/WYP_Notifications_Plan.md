@@ -1,6 +1,37 @@
 # WYP Notifications Plan — push notifications and the Profile screen
 
-Drafted 2026-12-01. Status: **Profile screen built (step 1); push not started.**
+Drafted 2026-12-01. Status: **Profile screen built (step 1); push code
+written for ToDo Reminders and Overdue (step 2), waiting on Apple/Firebase
+setup and migration 108.**
+
+## Push, as built 2026-12-01
+
+- **Native:** `@capacitor/push-notifications` 8.1.3. Android declares
+  `POST_NOTIFICATIONS`; the Firebase Gradle plugin turns on automatically
+  once `android/app/google-services.json` exists. iPhone: `aps-environment`
+  entitlement, AppDelegate forwards the device token, and
+  `MainViewController.swift` registers the plugin explicitly (same as the
+  Browser plugin); the package is linked in `project.pbxproj`.
+  `capacitor.config.ts` shows notifications while the app is open.
+- **Migration 108:** `device_tokens` (written through
+  `register_device_token()` / `unregister_device_token()`), and
+  `profiles.notify_via` / `push_scope`.
+- **App:** `app/src/lib/pushNotifications.ts`. Creates the six Android
+  categories, registers the device and reports its permission on launch,
+  foreground and sign-in, opens the item when a notification is tapped
+  (via `PWAProvider.tsx`), and removes the device on Log Out.
+- **Profile:** "Reach me by" Email / App notifications, "Notify me about"
+  Reminders / All, and a "This device" line. Installed app only.
+- **Server:** `app/src/lib/push.ts` sends to Apple (APNs, HTTP/2, .p8 key)
+  and Google (FCM HTTP v1, service account) with no extra packages, deletes
+  dead tokens, and only uses devices that reported "allowed" in the last 14
+  days. ToDo Day before / Day of / Day after (`cron/tick`) and Minutes before
+  (`cron/minutes-before`) try push first, then email.
+- **Not yet:** Reminders for Requests sent to you (the Recipient is matched
+  to an account by email), the other four categories, the Mark Done button,
+  and iPhone's per-category settings check.
+- **Env vars:** `APNS_KEY_P8`, `APNS_KEY_ID`, `APNS_TEAM_ID`,
+  `FCM_SERVICE_ACCOUNT_JSON` (optional `APNS_BUNDLE_ID`).
 
 Builds on item 3 ("Push notifications") of
 `docs/WYP_Capacitor_Native_App_Strategy.md`. That document explains why push

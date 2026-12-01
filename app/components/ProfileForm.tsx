@@ -8,6 +8,7 @@ import AppFooter from './AppFooter'
 import { supabase, getCurrentUser } from '@/lib/supabaseClient'
 import { detectBrowserTimeZone, getAllTimeZones } from '@/lib/timeZones'
 import { isKeyboardDevice, scrollLookupFieldToTop, scrollActiveLookupFieldToTop } from '@/lib/lookupField'
+import { type PushPermission, getPushPermission, isPushCapable, requestPushPermission } from '@/lib/pushNotifications'
 
 /**
  * Profile (2026-12-01) — converted from design/screens/WYP_profile_palette1.html.
@@ -18,11 +19,13 @@ import { isKeyboardDevice, scrollLookupFieldToTop, scrollActiveLookupFieldToTop 
  * Last Name, Display Name and Time Zone. All four already have UPDATE
  * grants to authenticated (Week 1 + migration 013), so no migration.
  *
- * The mockup's "Reminders and Notifications" section (Email / App
- * notifications, Reminders / All) is deliberately NOT built here — it ships
- * with push notifications (docs/WYP_Notifications_Plan.md, step 3), and
- * only inside the installed app. A setting that changes nothing would be
- * misleading.
+ * "Reminders and Notifications" (2026-12-01, migration 108,
+ * docs/WYP_Notifications_Plan.md) — Reach me by: Email / App notifications,
+ * and for App notifications, Notify me about: Reminders / All. Shown only
+ * inside the installed app (push needs it). Choosing App notifications asks
+ * the phone for permission first; if refused, the choice stays Email. The
+ * "This device" line reports the phone's own setting, since the app can't
+ * ask twice — the person has to turn it back on in Settings.
  *
  * Save stays disabled until something actually changes (same dirty-check
  * idea as Request/ToDo Detail), then saves and returns to wherever the
@@ -35,9 +38,25 @@ type ProfileState = {
   lastName: string
   displayName: string
   timeZone: string
+  notifyVia: 'email' | 'push'
+  pushScope: 'reminders' | 'all'
 }
 
-const emptyState: ProfileState = { firstName: '', lastName: '', displayName: '', timeZone: '' }
+const emptyState: ProfileState = {
+  firstName: '',
+  lastName: '',
+  displayName: '',
+  timeZone: '',
+  notifyVia: 'email',
+  pushScope: 'reminders',
+}
+
+const REACH_NOTE = {
+  email: 'Reminders and everything else come by email.',
+  reminders: 'Reminders (including Overdue notices) come as notifications on this phone. Everything else comes by email.',
+  all: 'Reminders and everything else come as notifications on this phone.',
+}
+const PUSH_TAIL = ' If the app can\x27t be reached, we use email. Your phone\x27s own notification settings control how they appear.'
 
 export default function ProfileForm() {
   const router = useRouter()
@@ -63,6 +82,35 @@ export default function ProfileForm() {
   // State, not a ref: it's read during render.
   const [initial, setInitial] = useState<ProfileState | null>(null)
 
+  // Installed app only; decided after mount so the server render and the
+  // first client render match.
+  const [pushCapable, setPushCapable] = useState(false)
+  const [devicePermission, setDevicePermission] = useState<PushPermission | null>(null)
+  const [askingPermission, setAskingPermission] = useState(false)
+
+  useEffect(() => {
+    if (!isPushCapable()) return
+    let cancelled = false
+    getPushPermission().then((perm) => {
+      if (cancelled) return
+      setPushCapable(true)
+      setDevicePermission(perm)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  async function chooseAppNotifications() {
+    if (form.notifyVia === 'push') return
+    setAskingPermission(true)
+    let perm = await getPushPermission()
+    if (perm === 'prompt') perm = await requestPushPermission()
+    setDevicePermission(perm)
+    setAskingPermission(false)
+    if (perm === 'granted') set('notifyVia', 'push')
+  }
+
   useEffect(() => {
     let cancelled = false
 
@@ -78,7 +126,7 @@ export default function ProfileForm() {
 
       const { data, error: profileError } = await supabase
         .from('profiles')
-        .select('first_name, last_name, display_name, time_zone')
+        .select('first_name, last_name, display_name, time_zone, notify_via, push_scope')
         .eq('id', userData.user.id)
         .single()
       if (cancelled) return
@@ -94,6 +142,8 @@ export default function ProfileForm() {
         lastName: (data.last_name as string | null) ?? '',
         displayName: (data.display_name as string | null) ?? '',
         timeZone: storedZone ?? detectBrowserTimeZone(),
+        notifyVia: data.notify_via === 'push' ? 'push' : 'email',
+        pushScope: data.push_scope === 'all' ? 'all' : 'reminders',
       }
       // Snapshot what is actually stored, so a browser-detected fallback
       // zone (no stored zone yet) counts as a change worth saving.
@@ -131,7 +181,9 @@ export default function ProfileForm() {
     (form.firstName.trim() !== initial.firstName.trim() ||
       form.lastName.trim() !== initial.lastName.trim() ||
       form.displayName.trim() !== initial.displayName.trim() ||
-      (selectedTimeZone ?? form.timeZone) !== initial.timeZone)
+      (selectedTimeZone ?? form.timeZone) !== initial.timeZone ||
+      form.notifyVia !== initial.notifyVia ||
+      form.pushScope !== initial.pushScope)
 
   // Same footer-hiding behavior as Add Contact's Time Zone field.
   const footerHidden = isKeyboardDevice() && showTimeZoneResults
@@ -173,6 +225,8 @@ export default function ProfileForm() {
         last_name: form.lastName.trim(),
         display_name: form.displayName.trim(),
         time_zone: selectedTimeZone,
+        notify_via: form.notifyVia,
+        push_scope: form.pushScope,
       })
       .eq('id', userData.user.id)
       .select('id')
@@ -351,6 +405,75 @@ export default function ProfileForm() {
                 <div className="lockrow">
                   <span>Your ToDo Reminders are sent by this time zone.</span>
                 </div>
+
+                {pushCapable && (
+                  <>
+                    <div className="fsection">Reminders and Notifications</div>
+                    <div className="fgroup">
+                      <span className="flabel" id="reach-label">
+                        Reach me by
+                      </span>
+                      <div className="sendrow stacked">
+                        <div className="chippair" role="radiogroup" aria-labelledby="reach-label">
+                          <button
+                            className={`chip${form.notifyVia === 'email' ? ' selected' : ''}`}
+                            type="button"
+                            aria-pressed={form.notifyVia === 'email'}
+                            onClick={() => set('notifyVia', 'email')}
+                          >
+                            Email
+                          </button>
+                          <button
+                            className={`chip${form.notifyVia === 'push' ? ' selected' : ''}`}
+                            type="button"
+                            aria-pressed={form.notifyVia === 'push'}
+                            disabled={askingPermission}
+                            onClick={chooseAppNotifications}
+                          >
+                            App notifications
+                          </button>
+                        </div>
+                        {form.notifyVia === 'push' && (
+                          <div className="subchoice">
+                            <span className="sublabel" id="scope-label">
+                              Notify me about
+                            </span>
+                            <div className="chippair" role="radiogroup" aria-labelledby="scope-label">
+                              <button
+                                className={`chip${form.pushScope === 'reminders' ? ' selected' : ''}`}
+                                type="button"
+                                aria-pressed={form.pushScope === 'reminders'}
+                                onClick={() => set('pushScope', 'reminders')}
+                              >
+                                Reminders
+                              </button>
+                              <button
+                                className={`chip${form.pushScope === 'all' ? ' selected' : ''}`}
+                                type="button"
+                                aria-pressed={form.pushScope === 'all'}
+                                onClick={() => set('pushScope', 'all')}
+                              >
+                                All
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                        <div className="gatenote">
+                          {form.notifyVia === 'push' ? REACH_NOTE[form.pushScope] + PUSH_TAIL : REACH_NOTE.email}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="lockrow">
+                      <span>
+                        {devicePermission === 'granted'
+                          ? 'This device: notifications are allowed.'
+                          : devicePermission === 'denied'
+                            ? 'This device: notifications are turned off for Would You Please, so Reminders come by email. To turn them on, open the phone’s Settings, then Notifications, then Would You Please.'
+                            : 'This device: choosing App notifications will ask to allow notifications.'}
+                      </span>
+                    </div>
+                  </>
+                )}
 
                 {error && (
                   <p className="ferror" role="alert" style={{ marginTop: 10 }}>

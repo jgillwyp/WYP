@@ -617,7 +617,7 @@ grant execute on function public.mark_sms_consent_notified(text) to anon, authen
 -- signed-in Recipient mint their own durable /r/[token] response link, so
 -- Response Detail's own "Add to Calendar" can embed a link that works from
 -- ANY browser, not just one already signed into the matching account.
--- DRAFTED, NOT YET CONFIRMED RUN.
+-- CONFIRMED RUN by Jim, 2026-12-01.
 --
 -- Owner-reported, reproducing a limitation flagged (not fixed) in an
 -- earlier session: Response Detail's Add to Calendar embedded
@@ -700,7 +700,7 @@ grant execute on function public.issue_request_link_as_recipient(uuid) to authen
 -- toggles for Requests (sent) and ToDos, Stage 1 of Jim's own "Features
 -- Exposure" design (the per-Request/ToDo Features checkbox band it leads
 -- up to is a later stage, UI-only, no further migration needed for it).
--- DRAFTED, NOT YET CONFIRMED RUN.
+-- CONFIRMED RUN by Jim, 2026-12-01.
 --
 -- profiles.request_repeat_enabled / todo_repeat_enabled -- whether
 -- RepeatControl (the Add Repeat band) is offered at all on Create Request/
@@ -2004,7 +2004,7 @@ $$;
 
 -- ============================================================================
 -- Migration 099 (2026-11-16) -- reverts migration 098's auto-grant.
--- DRAFTED, NOT YET CONFIRMED RUN.
+-- CONFIRMED RUN by Jim, 2026-12-01.
 --
 -- Same-day reversal: migration 098 auto-granted tier = 'subscriber' to
 -- every new signup during the open trial window. Scoping "how will an
@@ -2796,4 +2796,132 @@ comment on column public.profiles.billing_postal_code is
 --   select column_name from information_schema.columns
 --   where table_schema = 'public' and table_name = 'profiles'
 --     and column_name like 'billing_%';   -- expect 3 rows
+-- ============================================================================
+
+-- ============================================================================
+-- Migration 108 (2026-12-01) -- push notifications: device tokens and the
+-- Profile "Reach me by" setting. docs/WYP_Notifications_Plan.md, step 2.
+-- CONFIRMED RUN by Jim, 2026-12-01.
+--
+-- device_tokens: one row per installed-app device (iPhone APNs token or
+-- Android FCM token). Written only through the two SECURITY DEFINER
+-- functions below, because a token can move between accounts on a shared
+-- phone (person A logs out, person B signs in): register_device_token
+-- reassigns the row to the caller, which an owner-only UPDATE policy could
+-- never do. The owner can still read and delete their own rows directly.
+-- permission is the phone's own notification setting as last reported by
+-- the app ('granted', 'denied', 'prompt'); last_seen_at is when the app last
+-- reported in. The server only pushes to rows that are 'granted' and seen
+-- within ~14 days, and falls back to email otherwise (Apple and Google
+-- accept pushes even when notifications are turned off, so this report is
+-- the only way to know).
+--
+-- New table, so explicit grants (CLAUDE.md, Supabase change effective
+-- 2026-10-30).
+-- ============================================================================
+
+create table if not exists public.device_tokens (
+  id bigserial primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  platform text not null check (platform in ('ios', 'android')),
+  token text not null unique,
+  permission text not null default 'prompt'
+    check (permission in ('granted', 'denied', 'prompt')),
+  apns_environment text check (apns_environment in ('production', 'sandbox')),
+  created_at timestamptz not null default now(),
+  last_seen_at timestamptz not null default now()
+);
+
+create index if not exists device_tokens_user_id_idx on public.device_tokens (user_id);
+
+alter table public.device_tokens enable row level security;
+
+create policy "device_tokens: select own" on public.device_tokens
+  for select to authenticated using (user_id = auth.uid());
+create policy "device_tokens: insert own" on public.device_tokens
+  for insert to authenticated with check (user_id = auth.uid());
+create policy "device_tokens: update own" on public.device_tokens
+  for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+create policy "device_tokens: delete own" on public.device_tokens
+  for delete to authenticated using (user_id = auth.uid());
+
+-- Reads and deletes directly; inserts/updates only through the functions.
+grant select, delete on public.device_tokens to authenticated;
+grant select, insert, update, delete on public.device_tokens to service_role;
+grant usage, select on sequence public.device_tokens_id_seq to service_role;
+
+create or replace function public.register_device_token(
+  p_platform text,
+  p_token text,
+  p_permission text
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'Not signed in.';
+  end if;
+  if p_platform not in ('ios', 'android')
+     or p_permission not in ('granted', 'denied', 'prompt')
+     or coalesce(length(p_token), 0) < 10 then
+    raise exception 'Invalid device registration.';
+  end if;
+
+  insert into public.device_tokens (user_id, platform, token, permission, last_seen_at)
+  values (auth.uid(), p_platform, p_token, p_permission, now())
+  on conflict (token) do update
+    set user_id = auth.uid(),
+        platform = excluded.platform,
+        permission = excluded.permission,
+        last_seen_at = now(),
+        -- A different account on the same phone: forget the old APNs
+        -- environment guess along with the old owner.
+        apns_environment = case
+          when public.device_tokens.user_id = auth.uid() then public.device_tokens.apns_environment
+          else null
+        end;
+end;
+$$;
+
+create or replace function public.unregister_device_token(p_token text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is null then
+    return;
+  end if;
+  delete from public.device_tokens where token = p_token and user_id = auth.uid();
+end;
+$$;
+
+revoke all on function public.register_device_token(text, text, text) from public;
+revoke all on function public.unregister_device_token(text) from public;
+grant execute on function public.register_device_token(text, text, text) to authenticated;
+grant execute on function public.unregister_device_token(text) to authenticated;
+
+-- Profile "Reach me by" (Email / App notifications) and, for App
+-- notifications, "Notify me about" (Reminders / All). Reminders includes
+-- the Overdue "Day after" notice.
+alter table public.profiles
+  add column if not exists notify_via text not null default 'email'
+    check (notify_via in ('email', 'push')),
+  add column if not exists push_scope text not null default 'reminders'
+    check (push_scope in ('reminders', 'all'));
+
+grant update (notify_via, push_scope) on public.profiles to authenticated;
+
+-- Verify:
+--   select column_name, data_type from information_schema.columns
+--   where table_schema = 'public' and table_name = 'device_tokens';  -- 8 rows
+--   select column_name from information_schema.columns
+--   where table_schema = 'public' and table_name = 'profiles'
+--     and column_name in ('notify_via', 'push_scope');               -- 2 rows
+--   select proname from pg_proc
+--   where proname in ('register_device_token', 'unregister_device_token'); -- 2 rows
 -- ============================================================================

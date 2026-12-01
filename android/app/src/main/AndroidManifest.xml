@@ -74,6 +74,12 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Push notifications (2026-12-01, docs/WYP_Notifications_Plan.md).
+         Android 13+ (API 33) requires this runtime permission before any
+         notification can show; @capacitor/push-notifications'
+         requestPermissions() asks for it, but only if it's declared here. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <!-- Voice dictation (2026-10-21, owner-reported — the mic button
          blinked red and returned to normal without ever listening,
          then stopped responding at all). Capacitor's own default

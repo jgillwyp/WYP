@@ -6,6 +6,9 @@ import Capacitor
 // CapacitorBrowser` can never resolve ("No such module 'CapacitorBrowser'")
 // even once the product itself links correctly.
 import BrowserPlugin
+// Same product-vs-module split: product "CapacitorPushNotifications" wraps
+// the module "PushNotificationsPlugin".
+import PushNotificationsPlugin
 
 /// Registers this app's local custom plugins (not npm packages) —
 /// NativePrintPlugin.swift and NativeCalendarPlugin.swift, both added
@@ -49,6 +52,10 @@ class MainViewController: CAPBridgeViewController {
         // custom plugins already use, rather than continue chasing why its
         // own auto-discovery isn't working in this project.
         bridge?.registerPluginInstance(CAPBrowserPlugin())
+
+        // 2026-12-01, push notifications -- registered explicitly for the
+        // same reason as CAPBrowserPlugin above.
+        bridge?.registerPluginInstance(PushNotificationsPlugin())
 
         // 2026-11-10, owner debugging the Stripe/Safari hand-off -- since
         // iOS 16.4, WKWebView content is only reachable from Safari's own

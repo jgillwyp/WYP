@@ -10847,3 +10847,38 @@ link is built only after the stack is proven on Add Contact.
   `profiles.phone`/`notify_by` (columns left in place). Removed from its
   mockup, `WYP_create_free_account_palette1.html`, too (the now-unused
   `.phone-row`/`.ccode`/chip CSS left in its `<style>`).
+- **Push notifications, step 2: ToDo Reminders and Overdue — migration 108
+  confirmed run by Jim, 2026-12-01.** Full write-up in the "Push, as built"
+  section of `docs/WYP_Notifications_Plan.md`. `@capacitor/push-notifications`
+  8.1.3 added; Android `POST_NOTIFICATIONS` permission (Firebase Gradle
+  plugin activates once `android/app/google-services.json` exists); iPhone
+  `aps-environment` entitlement (`development`; Xcode re-signs for
+  distribution), AppDelegate forwards the device token, plugin registered
+  explicitly in `MainViewController.swift` like `CAPBrowserPlugin`
+  (module is `PushNotificationsPlugin`, product `CapacitorPushNotifications`),
+  package hand-linked in `project.pbxproj` (`CC1111…`/`CC2222…`/`CC3333…`
+  ids). `capacitor.config.ts` shows notifications in the foreground on
+  iPhone. Migration 108: `device_tokens` (owner select/delete; writes only
+  via `register_device_token()`, which reassigns a token to the caller on a
+  shared phone, and `unregister_device_token()`), plus
+  `profiles.notify_via` (email/push) and `push_scope` (reminders/all).
+  `app/src/lib/pushNotifications.ts` (client): six Android channels,
+  register + report permission on launch/foreground/`SIGNED_IN`
+  (`PWAProvider.tsx`), tap opens `data.path`, Log Out unregisters first
+  (`MainScreen.tsx`). `app/src/lib/push.ts` (server): APNs over HTTP/2 with
+  an ES256 .p8 JWT (production first, sandbox on `BadDeviceToken`,
+  remembered in `apns_environment`) and FCM HTTP v1 with a service-account
+  RS256 JWT — no new npm packages; only devices with permission `granted`
+  seen in 14 days; dead tokens deleted; `wantsPush()` applies Reach me by
+  and Reminders/All. `cron/tick` Phases A2/A2b/A3 and `cron/minutes-before`'s
+  ToDo branch try push first ("Due tomorrow — MM/DD", "Due today", "Overdue
+  — was due MM/DD", "Due at 2:00 PM"; subtitle "ToDo · Category"; body =
+  Description to 180 chars), else email. Profile gains "Reminders and
+  Notifications" (installed app only, new `.fsection`/`.sendrow.stacked`/
+  `.subchoice`/`.sublabel` CSS, §6.50 PROPOSED): choosing App notifications
+  asks permission first and stays Email if refused; "This device" line.
+  Privacy Policy lists Apple/Google push. **Waiting on Jim**: Firebase
+  project + `google-services.json` + `FCM_SERVICE_ACCOUNT_JSON`; APNs key →
+  `APNS_KEY_P8`/`APNS_KEY_ID`/`APNS_TEAM_ID`; native rebuilds of both apps.
+  **Not yet**: Requests sent to you, the other four categories, Mark Done.
+  `npx tsc --noEmit`/`npm run lint` clean; native code not compiled here.
