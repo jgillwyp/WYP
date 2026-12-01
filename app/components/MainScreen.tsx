@@ -3032,6 +3032,21 @@ export default function MainScreen() {
                       </span>
                     </div>
                   )}
+                  {/* Profile (2026-12-01) — name and time zone, editable
+                      after account setup for the first time. Also linked
+                      from Account Options. */}
+                  <div
+                    className="hkrow"
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => router.push('/account/profile')}
+                    onKeyDown={(e) => { if (e.key === 'Enter') router.push('/account/profile') }}
+                  >
+                    <span className="hktext">
+                      <span className="hktitle">Profile</span>
+                      <span className="hknote"> — your name and time zone</span>
+                    </span>
+                  </div>
                   {/* Storage Management (2026-09-03) — converts
                       design/screens/WYP_storage_maintenance_palette1.html to
                       live. Also reachable from Account Options' own

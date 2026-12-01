@@ -10816,3 +10816,30 @@ link is built only after the stack is proven on Add Contact.
   zero. The renewal figures in those dialogs stay pre-tax. The landing page,
   its mockup and the one-pager gained the same "Prices do not include sales
   tax..." sentence after the month-to-month line.
+- **Profile screen — new (2026-12-01), no migration; push notifications
+  planned.** Jim asked whether WYP can honor Android/iPhone notification
+  settings (it sends no push yet; once it does, the phone applies them
+  automatically) and for a Profile screen. New `docs/WYP_Notifications_
+  Plan.md` covers push: categories (Reminders, Overdue, Request Activity,
+  New Requests, Daily Summaries, Account), notification content (title =
+  what's due and when, subtitle = whose item, body = the Description,
+  tap opens the item), lock-screen privacy, detecting notifications turned
+  off (the app reports its state on open; the server falls back to email),
+  and a technical outline (`device_tokens` table, `profiles.notify_via`/
+  `push_scope`). Jim's decisions: push is free; App notifications come as
+  "Reminders" (Overdue included) or "All"; **no Text option for the
+  account holder** (Twilio cost/campaign update not worth it while push
+  covers Reminders — Request Texting to Contacts is unaffected); build
+  starts with Profile. Mockup `design/screens/WYP_profile_palette1.html`
+  (approved; its "Reach me by" section, proposed §6.50 `.fsection`/
+  `.subchoice`/`.sublabel`, is shown only in the installed app and waits
+  for push). Built: `app/components/ProfileForm.tsx` + `/account/profile`
+  (`RequireAuth`) — read-only Email, First/Last/Display Name, Time Zone
+  (Add Contact's lookup and footer-hiding), dirty-check Save (disabled
+  until a change) with Close/Cancel, UPDATE with `.select('id')` to catch
+  zero rows, `router.back()` on success. Reached from a new Housekeeping
+  Tasks row ("Profile — your name and time zone," after Private
+  Categories) and a "Your name and time zone are on your Profile." link at
+  the top of Account Options. **Open**: Create Free Account still shows an
+  unused optional Phone field and a locked Text chip. `npx tsc --noEmit`/
+  `npm run lint` clean.

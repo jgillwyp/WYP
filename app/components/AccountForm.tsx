@@ -950,6 +950,15 @@ export default function AccountForm() {
               </button>
             </div>
           )}
+          {/* Profile link (2026-12-01) — name and time zone live on their
+              own Profile screen, also reachable from Housekeeping. */}
+          <p className="subnote" style={{ margin: '4px var(--pad) 12px', fontSize: 12.5 }}>
+            Your name and time zone are on your{' '}
+            <button type="button" className="linkbtn" onClick={() => router.push('/account/profile')}>
+              Profile
+            </button>
+            {'.'}
+          </p>
           {/* ---------------------------------------------------- Request */}
           {/* Retitled "Requests (sent)," 2026-09-30 — Jim: some of these
               options relate specifically to being in a Requests Sent state.

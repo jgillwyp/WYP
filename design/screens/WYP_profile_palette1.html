@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Palette 1 · Would You Please — Profile</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<!--
+  Profile (2026-12-01, approved). Supersedes the never-built
+  WYP_your_account_palette1_floating.html, which still described a sign-in
+  *link* (sign-in is code-only since 2026-11-03). Live as
+  app/components/ProfileForm.tsx (/account/profile). The name fields match
+  what Create Free Account already collects (First/Last/Display Name).
+  See docs/WYP_Notifications_Plan.md for the reasoning.
+
+  Reached from Housekeeping > Tasks > Profile, and from Account Options.
+
+  Delivery (Jim, 2026-12-01): Email, or App notifications (free; only inside
+  the installed app) in two flavors, "Reminders" (Overdue notices count as
+  Reminders; the rest by email) or "All". Text was dropped the same day.
+  The Reminders and Notifications section ships with push notifications,
+  not in the first build. The demo control below the frame shows the screen
+  with and without it; it is not part of the screen.
+-->
+<style>
+html,body{margin:0;height:100%;background:#fff;}
+.frame-none{max-width:480px;margin:0 auto;height:100vh;height:100dvh;box-shadow:0 0 0 1px var(--rule);}
+@media(min-width:520px){html,body{background:#eef1f5;}.frame-none{box-shadow:0 6px 30px rgba(20,30,50,.14);}}
+
+:root{
+  --brand-blue:#2A5FC8;--blue-pressed:#1E4AA0;--btn-top:#3A70DC;
+  --alert-red:#D32F2F;--sort:#FFE34D;--focus-tint:#EDF2FD;--icon-grey:#6B7280;
+  --ink:#1F2933;--ink-soft:#5A6675;--row-tint:#F6F7F9;--rule:#E2E6EC;--pad:14px;
+  --strip:#E5ECF7;--band:#E7E7E7;--input-border:#7E8A9A;
+  --focus-halo:0 0 0 3px rgba(42,95,200,.22);
+  --scrim:rgba(31,41,51,.45);
+  --locked:#EDEFF2;--locked-ink:#8A93A0;--locked-border:#DDE1E7;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+.app{display:flex;flex-direction:column;height:100%;background:#fff;color:var(--ink);
+  font-family:Inter,system-ui,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  font-feature-settings:"tnum" 1;-webkit-font-smoothing:antialiased;position:relative;}
+.scroll{flex:1 1 auto;overflow-y:auto;overflow-x:hidden;}
+
+/* Header band (§6.8) */
+.hdr{display:flex;align-items:center;gap:11px;padding:13px var(--pad) 12px;}
+.logo{flex:0 0 auto;display:flex;}
+.logo svg{height:40px;width:auto;display:block;}
+.brand{display:flex;flex-direction:column;line-height:1.05;}
+.word{font-size:23px;font-weight:800;color:var(--brand-blue);letter-spacing:-.01em;}
+.tag{font-size:13.5px;font-weight:600;color:var(--ink-soft);margin-top:1px;}
+
+/* Heading band (§6.7) */
+.band{display:flex;align-items:center;gap:10px;background:var(--band);padding:8px var(--pad);
+  margin:11px 0 0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);}
+.glabel{font-size:23px;font-weight:800;color:var(--ink);letter-spacing:-.01em;}
+.hdr + .band{margin-top:0;border-top:none;}
+.bandcluster{margin-left:auto;display:flex;align-items:center;gap:8px;}
+
+/* Buttons (§6.1, §6.11) */
+.btn{flex:0 0 auto;font:inherit;font-size:12.5px;font-weight:700;line-height:1.1;color:#fff;
+  text-align:center;cursor:pointer;background:var(--brand-blue);
+  border:none;border-radius:11px;padding:9px 14px;white-space:nowrap;}
+.btn:active{background:var(--blue-pressed);}
+.btn:focus-visible{outline:2px solid var(--brand-blue);outline-offset:2px;}
+.btn-secondary{flex:0 0 auto;font:inherit;font-size:12.5px;font-weight:700;line-height:1.1;
+  color:var(--brand-blue);text-align:center;cursor:pointer;background:var(--strip);
+  border:1.5px solid var(--brand-blue);border-radius:11px;padding:8px 14px;white-space:nowrap;}
+.btn-secondary:active{background:var(--row-tint);}
+.btn-secondary:focus-visible{outline:2px solid var(--brand-blue);outline-offset:2px;}
+.linkbtn{font:inherit;font-size:12.5px;font-weight:700;color:var(--brand-blue);background:none;
+  border:none;padding:0;text-decoration:underline;cursor:pointer;}
+
+/* Text input (§6.10) */
+.form{padding:14px var(--pad) 6px;background:var(--row-tint);}
+.fgroup{margin-bottom:12px;}
+.flabel{display:block;font-size:13px;font-weight:600;color:var(--ink);margin-bottom:4px;}
+.ffloat{position:relative;display:block;}
+.ffloat .flabel{position:absolute;left:11px;top:15px;margin:0;font-size:14px;font-weight:500;
+  color:var(--ink-soft);pointer-events:none;transform-origin:left top;
+  transition:transform .14s ease,color .14s ease;background:transparent;
+  display:flex;align-items:center;gap:6px;}
+.ffloat .finput:focus + .flabel,
+.ffloat .finput:not(:placeholder-shown) + .flabel{
+  transform:translateY(-9px) scale(.79);font-weight:600;color:var(--ink);}
+.ffloat .finput:focus + .flabel{color:var(--brand-blue);}
+@media (prefers-reduced-motion:reduce){.ffloat .flabel{transition:none;}}
+.finput,.ccode{font:inherit;font-size:16px;color:var(--ink);background:#fff;
+  border:1px solid var(--input-border);border-radius:9px;width:100%;min-height:50px;
+  padding:20px 10px 6px;}
+.finput:focus,.ccode:focus{background:var(--focus-tint);outline:none;
+  border-color:var(--brand-blue);box-shadow:var(--focus-halo);}
+.finput.opt,.ccode.opt{background:var(--row-tint);}
+.finput.opt:focus,.ccode.opt:focus{background:var(--focus-tint);}
+.finput.req{border-color:var(--ink);}
+.finput.req:focus{border-color:var(--brand-blue);}
+.frow{display:flex;gap:8px;align-items:center;}
+
+/* Lookup glyph (§6.16) */
+.lglyph{flex:0 0 auto;width:17px;height:17px;display:inline-block;}
+.lglyph svg{width:17px;height:17px;display:block;}
+.ffloat .finput:focus + .flabel .lglyph,
+.ffloat .finput:not(:placeholder-shown) + .flabel .lglyph{display:none;}
+
+/* Non-modifiable value (§6.28) */
+.metarow{display:flex;align-items:flex-start;gap:8px;margin-bottom:4px;}
+.mlabel{font-size:13.5px;font-weight:700;color:var(--brand-blue);flex:0 0 auto;min-width:46px;}
+.mval{font-size:13.5px;font-weight:600;color:var(--ink);overflow-wrap:anywhere;}
+.lockrow{display:flex;align-items:center;gap:6px;margin:5px 2px 0;font-size:12px;color:var(--ink-soft);line-height:1.4;}
+
+/* Phone variant (§6.10) */
+.phone-row{display:flex;gap:8px;align-items:center;}
+.ccode{flex:0 0 auto;width:auto;min-width:78px;display:inline-flex;align-items:center;gap:6px;
+  cursor:pointer;font-size:14px;font-weight:600;justify-content:center;padding:8px 10px;}
+.ccode .caret{font-size:10px;color:var(--ink-soft);}
+.phone-row .ffloat{flex:1 1 auto;min-width:0;}
+
+/* Section heading inside the form — PROPOSED §6.50: a small brand-blue
+   divider label, same weight as .mlabel, separating identity fields from
+   delivery settings. */
+.fsection{font-size:13.5px;font-weight:700;color:var(--brand-blue);margin:20px 2px 8px;
+  padding-top:14px;border-top:1px solid var(--rule);}
+
+/* Delivery chips — PROPOSED §6.50: .sendrow with the caption on its own
+   line below the chips (three chips plus a caption don't fit one row at
+   480px, unlike Add Contact's two-chip Send Requests by). */
+.sendrow{background:var(--strip);border-radius:9px;padding:8px 10px;}
+.chippair{display:flex;gap:6px;flex-wrap:wrap;}
+.chip{font:inherit;font-size:12px;font-weight:600;color:var(--ink);cursor:pointer;
+  background:rgba(255,255,255,.5);border:1px solid rgba(31,41,51,.10);
+  border-radius:9px;padding:5px 12px;min-height:30px;display:inline-flex;align-items:center;gap:6px;}
+.chip.selected{background:#fff;border:1.5px solid var(--brand-blue);color:var(--brand-blue);
+  font-weight:700;box-shadow:0 1px 2px rgba(42,95,200,.18);}
+.chip:focus-visible{outline:2px solid var(--brand-blue);outline-offset:2px;}
+.gatenote{font-size:12px;line-height:1.4;color:var(--ink-soft);margin-top:7px;}
+/* App notifications flavor row — PROPOSED §6.50: a second chip pair under a
+   hairline, shown only while App notifications is selected. */
+.subchoice{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px;
+  padding-top:8px;border-top:1px solid rgba(31,41,51,.10);}
+.sublabel{font-size:12px;font-weight:600;color:var(--ink);}
+
+/* Locked control (§6.22) */
+.chip.is-locked{background:var(--locked);color:var(--locked-ink);
+  border:1px solid var(--locked-border);cursor:not-allowed;box-shadow:none;font-weight:600;}
+.is-locked .lockglyph{flex:0 0 auto;width:1em;height:1em;}
+
+
+.minreq{padding:14px var(--pad) 18px;background:var(--row-tint);font-size:13px;color:var(--ink);line-height:1.45;}
+.minreq b{font-weight:700;}
+
+/* Footer (AppFooter.tsx) */
+.subbanner-row{flex:0 0 auto;display:flex;align-items:center;justify-content:center;gap:8px;
+  flex-wrap:wrap;padding:6px var(--pad) 4px;background:#fff;border-top:1px solid var(--rule);}
+.subbanner-row .btn-secondary{font-size:11px;padding:6px 12px;background:#fff;}
+.subcopyright{flex:0 0 auto;margin:0;padding:0 var(--pad) 6px;background:#fff;text-align:center;
+  font-size:10px;color:var(--ink-soft);}
+
+/* Demo controls — outside the frame, not part of the screen */
+.demo{max-width:480px;margin:10px auto 30px;font:12px Inter,system-ui,sans-serif;color:#5A6675;
+  display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:0 8px;}
+.demo button{font:inherit;padding:4px 9px;border:1px solid #c9d0da;border-radius:6px;background:#fff;cursor:pointer;}
+.demo button.on{border-color:#2A5FC8;color:#2A5FC8;font-weight:700;}
+[hidden]{display:none!important;}
+</style></head>
+<body>
+<div class="frame-none"><div class="app">
+
+  <div class="hdr">
+    <span class="logo" aria-hidden="true">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="16 8 212 200"><g><path d="M 52,22 H 156 A 24 24 0 0 1 180,46 V 138 A 24 24 0 0 1 156,162 H 86 L 44,198 L 52,162 A 24 24 0 0 1 28,138 V 46 A 24 24 0 0 1 52,22 Z" fill="#FFFFFF" stroke="#2A5FC8" stroke-width="11" stroke-linejoin="round"/><rect x="52" y="46" width="104" height="11" rx="5.5" fill="#A7BCE8"/><rect x="52" y="70" width="104" height="11" rx="5.5" fill="#A7BCE8"/><rect x="52" y="94" width="76" height="11" rx="5.5" fill="#A7BCE8"/><rect x="52" y="118" width="58" height="11" rx="5.5" fill="#A7BCE8"/><polyline points="104,122 140,158 210,52" fill="none" stroke="#FFFFFF" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/><polyline points="104,122 140,158 210,52" fill="none" stroke="#1A3A75" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/></g></svg>
+    </span>
+    <span class="brand">
+      <span class="word">Would You Please</span>
+      <span class="tag">Tracking Requests and ToDos</span>
+    </span>
+  </div>
+
+  <div class="band">
+    <span class="glabel">Profile</span>
+    <span class="bandcluster">
+      <button class="btn" type="button" disabled style="opacity:.55;">Save</button>
+      <button class="btn-secondary" type="button">Close</button>
+    </span>
+  </div>
+
+  <div class="scroll">
+    <div class="form">
+
+      <div class="fgroup">
+        <div class="metarow"><span class="mlabel">Email:</span><span class="mval">jimgillon@example.com</span></div>
+        <div class="lockrow">Your email address is also your sign-in ID.</div>
+      </div>
+
+      <div class="fgroup" style="margin-top:14px;">
+        <span class="ffloat">
+          <input class="finput req" id="pfn" type="text" autocomplete="given-name" placeholder=" " value="Jim">
+          <label class="flabel" for="pfn">First Name</label>
+        </span>
+      </div>
+
+      <div class="fgroup">
+        <span class="ffloat">
+          <input class="finput req" id="pln" type="text" autocomplete="family-name" placeholder=" " value="Gillon">
+          <label class="flabel" for="pln">Last Name</label>
+        </span>
+      </div>
+
+      <div class="fgroup">
+        <span class="ffloat">
+          <input class="finput req" id="pdn" type="text" placeholder=" " value="Jim Gillon">
+          <label class="flabel" for="pdn">Display Name</label>
+        </span>
+        <div class="lockrow">Recipients see your Display Name on every Request you send.</div>
+      </div>
+
+      <div class="fgroup" style="margin-top:14px;">
+        <div class="frow">
+          <span class="ffloat" style="flex:1 1 auto;min-width:0;">
+            <input class="finput req" id="ptz" type="text" autocomplete="off" placeholder=" " value="America/Los_Angeles">
+            <label class="flabel" for="ptz">
+              <span class="lglyph" aria-hidden="true"><svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><circle cx="16" cy="21" r="12" fill="none" stroke="#7E8A9A" stroke-width="3.5"/><line x1="24.5" y1="29.5" x2="36" y2="41" stroke="#7E8A9A" stroke-width="3.5" stroke-linecap="round"/><polygon points="17.5,14 42.5,14 28.5,25" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round"/><polygon points="17.5,14 42.5,14 28.5,25" fill="#1F2933"/></svg></span>
+              Time Zone
+            </label>
+          </span>
+        </div>
+        <div class="lockrow">Your ToDo Reminders are sent by this time zone.</div>
+      </div>
+
+      <!-- Reminders and Notifications — ships with push notifications (step 3
+           of docs/WYP_Notifications_Plan.md), and only inside the installed
+           app. Not part of the first build. Text was dropped 2026-12-01. -->
+      <div id="pushSection">
+        <div class="fsection">Reminders and Notifications</div>
+
+        <div class="fgroup">
+          <span class="flabel" id="reach-label">Reach me by</span>
+          <div class="sendrow">
+            <div class="chippair" role="radiogroup" aria-labelledby="reach-label">
+              <button class="chip selected" type="button" data-ch="email" aria-pressed="true">Email</button>
+              <button class="chip" type="button" data-ch="push" aria-pressed="false">App notifications</button>
+            </div>
+            <!-- App notifications flavor (2026-12-01, Jim): Reminders only, or
+                 All. Overdue notices count as Reminders. -->
+            <div class="subchoice" id="pushScope" hidden>
+              <span class="sublabel" id="scope-label">Notify me about</span>
+              <div class="chippair" role="radiogroup" aria-labelledby="scope-label">
+                <button class="chip selected" type="button" data-scope="reminders" aria-pressed="true">Reminders</button>
+                <button class="chip" type="button" data-scope="all" aria-pressed="false">All</button>
+              </div>
+            </div>
+            <div class="gatenote" id="reachNote"></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="minreq">
+      <b>No password on this account.</b>&nbsp; You sign in with a code emailed to the
+      address above, so there is nothing to change, reset, or forget.
+    </div>
+  </div>
+
+  <div class="subbanner-row">
+    <button class="btn-secondary" type="button">Subscription Features</button>
+    <button class="btn-secondary" type="button">Terms and Privacy Policy</button>
+  </div>
+  <p class="subcopyright">&copy; 2026 Would You Please, Inc. All rights reserved.</p>
+
+</div></div>
+
+<div class="demo">
+  Demo:
+  <button type="button" data-view="app" class="on">Installed app</button>
+  <button type="button" data-view="web">Browser (first build)</button>
+</div>
+
+<script>
+(function(){
+  var channel='email', scope='reminders';
+  var notes={
+    email:'Reminders and everything else come by email.',
+    push_reminders:'Reminders (including Overdue notices) come as notifications on this phone. Everything else comes by email.',
+    push_all:'Reminders and everything else come as notifications on this phone.'
+  };
+  var pushTail=' If the app can\'t be reached, we use email. Your phone\'s own notification settings control how they appear.';
+  var chips=document.querySelectorAll('.chip[data-ch]');
+  var scopeChips=document.querySelectorAll('.chip[data-scope]');
+  function render(){
+    chips.forEach(function(c){var on=c.dataset.ch===channel;c.classList.toggle('selected',on);c.setAttribute('aria-pressed',on);});
+    scopeChips.forEach(function(c){var on=c.dataset.scope===scope;c.classList.toggle('selected',on);c.setAttribute('aria-pressed',on);});
+    document.getElementById('pushScope').hidden=channel!=='push';
+    document.getElementById('reachNote').textContent=channel==='push'?notes['push_'+scope]+pushTail:notes.email;
+  }
+  chips.forEach(function(c){c.addEventListener('click',function(){channel=c.dataset.ch;render();});});
+  scopeChips.forEach(function(c){c.addEventListener('click',function(){scope=c.dataset.scope;render();});});
+  document.querySelectorAll('.demo [data-view]').forEach(function(b){b.addEventListener('click',function(){
+    document.querySelectorAll('.demo [data-view]').forEach(function(x){x.classList.toggle('on',x===b);});
+    document.getElementById('pushSection').hidden=b.dataset.view!=='app';
+  });});
+  render();
+})();
+</script>
+</body></html>
