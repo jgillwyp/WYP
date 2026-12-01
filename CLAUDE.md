@@ -10781,3 +10781,31 @@ link is built only after the stack is proven on Add Contact.
   is off. Both hints clear as soon as the Due Date/Due Time is entered.
   Request Detail/ToDo Detail unchanged. `npx tsc --noEmit`/`npm run lint`
   clean.
+- **California sales tax via Stripe Tax, added on top of the price —
+  migration 107 confirmed run by Jim, 2026-12-01.** California SB 122 makes
+  SaaS taxable for subscription periods paid on or after 2027-01-01; as a
+  California company WYP likely collects from its first California customer
+  (Jim to confirm with his accountant). Jim's decisions: tax is added on top
+  ($39 + tax), and Stripe Tax calculates and charges it. `create-checkout-
+  session/route.ts` sets `automatic_tax: { enabled: true }`, collects the
+  billing address, and saves it to the Stripe Customer
+  (`customer_update`), so renewals are taxed too. `webhook/route.ts` writes
+  the Checkout billing country/ZIP to new `profiles.billing_country`/
+  `billing_postal_code`/`billing_location_updated_at` (migration 107 — no
+  `authenticated` grant, webhook-only, same posture as migration 088's
+  Stripe columns, so nobody can edit their location to avoid tax) and
+  records the tax amount in `stripe_billing_audit`. `docs/stripe-setup.mjs`
+  marks all four prices `tax_behavior: 'exclusive'` (re-run once to convert
+  existing prices — Stripe allows that change once per price) and, in test
+  mode only, sets the product tax code to SaaS personal use
+  (`txcd_10103000`), since Jim couldn't find that setting in the sandbox
+  Dashboard. Jim's Dashboard setup: live has Stripe Tax on, SaaS default
+  code, tax added on top, California registration starting 2027-01-01;
+  sandbox has a California registration starting now. The script has been
+  re-run against the sandbox. `SubscriptionPanels.tsx`'s Subscription Cost
+  text now ends "Prices do not include sales tax, which is added at
+  checkout where applicable." **Not done, open for Jim**: subscriptions
+  created before this aren't taxed until the person signs up again; the
+  Annual storage-increase and Monthly-to-Annual upgrade confirm dialogs
+  still show pre-tax amounts; the landing page and one-pager don't mention
+  tax. `npx tsc --noEmit`/`npm run lint` clean.

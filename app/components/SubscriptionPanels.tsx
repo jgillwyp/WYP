@@ -497,6 +497,11 @@ function SubscriptionFeaturesAndCost({ isTester = false }: { isTester?: boolean 
         <br />
         Monthly — <strong>${MONTHLY_PRICE}/mo</strong>, renews each month until canceled
       </p>
+      {/* Stripe Tax (2026-11-30): sales tax is added on top of these prices
+          where required (California from 2027), calculated at checkout. */}
+      <p className="promo-p" style={{ margin: '4px 0 0', fontSize: 12 }}>
+        Prices do not include sales tax, which is added at checkout where applicable.
+      </p>
 
       {isTester && (
         <p className="promo-p" style={{ margin: '6px 0 0', fontStyle: 'italic' }}>

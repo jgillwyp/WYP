@@ -15,6 +15,21 @@ import { sanitizeStripeReturnPath } from '@/lib/subscriptionPricing'
 // app already states (nodemailer, service_role).
 export const runtime = 'nodejs'
 
+// Stripe Tax (2026-11-30). California taxes SaaS from 2027-01-01 (SB 122)
+// and WYP is a California seller. Jim: tax is added on top of the price
+// ($39 + tax), and Stripe calculates/charges it. automatic_tax makes
+// Checkout collect the billing address and compute the rate for that
+// location (including CA district taxes). customer_update.address is
+// required when reusing an existing Customer with automatic_tax — it saves
+// the entered address back to the Customer, so renewals and later
+// subscription changes are taxed from the same location. The subscription
+// Checkout creates carries automatic_tax forward on its own.
+const TAX_SETTINGS = {
+  automatic_tax: { enabled: true },
+  billing_address_collection: 'auto' as const,
+  customer_update: { address: 'auto' as const, name: 'auto' as const },
+}
+
 /**
  * POST /api/stripe/create-checkout-session — the Sign Up button on the Free
  * Account Status state (FreeStatus, SubscriptionPanels.tsx — renamed from
@@ -147,6 +162,7 @@ export async function POST(request: Request) {
       const session = await stripe.checkout.sessions.create({
         mode: 'subscription',
         customer: customerId,
+        ...TAX_SETTINGS,
         line_items: [{ price: getMonthlyPriceId(), quantity: 1 }],
         success_url: successUrl,
         cancel_url: cancelUrl,
@@ -166,6 +182,7 @@ export async function POST(request: Request) {
     const session = await stripe.checkout.sessions.create({
       mode: 'subscription',
       customer: customerId,
+      ...TAX_SETTINGS,
       line_items: [{ price: getAnnualPriceId(), quantity: 1 }],
       discounts: [{ coupon: couponId }],
       success_url: successUrl,

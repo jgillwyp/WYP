@@ -158,11 +158,33 @@ async function handleCheckoutSessionCompleted(sb: SupabaseAdmin, stripe: Stripe,
 
   const userId = await resolveUserId(sb, session.metadata, session.customer as string | null)
   if (userId) {
+    // Billing location (migration 107, 2026-11-30) — our own record of where
+    // the subscriber is, for California sales tax (SB 122) reporting. Stripe
+    // Tax does the actual calculation; this copy is what WYP's own reports
+    // read. Checkout always collects the country for a card, so a non-US
+    // postal code that happens to look like a CA ZIP is never mistaken for
+    // one (country must be 'US' as well). Best-effort, like the audit row.
+    const addr = session.customer_details?.address
+    if (addr && (addr.country || addr.postal_code)) {
+      const { error: addrError } = await sb
+        .from('profiles')
+        .update({
+          billing_country: addr.country ?? null,
+          billing_postal_code: addr.postal_code ?? null,
+          billing_location_updated_at: new Date().toISOString(),
+        })
+        .eq('id', userId)
+      if (addrError) console.error('[stripe/webhook] billing location update failed', addrError)
+    }
+
     await logBillingAudit(sb, userId, 'checkout_completed', session.amount_total, session.currency, {
       plan: session.metadata?.plan ?? null,
       tester: session.metadata?.tester ?? null,
       stripe_subscription_id: subscription.id,
       stripe_checkout_session_id: session.id,
+      tax_cents: session.total_details?.amount_tax ?? null,
+      billing_country: addr?.country ?? null,
+      billing_postal_code: addr?.postal_code ?? null,
     })
   }
 }
@@ -191,6 +213,8 @@ async function handleInvoicePaid(sb: SupabaseAdmin, invoice: Stripe.Invoice) {
     stripe_invoice_id: invoice.id,
     stripe_subscription_id: subscriptionId,
     billing_reason: invoice.billing_reason,
+    // Sales tax included in amount_paid (Stripe Tax, 2026-11-30).
+    tax_cents: (invoice.total_taxes ?? []).reduce((sum, t) => sum + (t.amount ?? 0), 0),
   })
 }
 

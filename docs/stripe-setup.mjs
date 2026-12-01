@@ -80,6 +80,16 @@ async function main() {
     console.log(`[stripe-setup] Reusing existing Product ${product.id}`)
   }
 
+  // Stripe Tax product code (2026-12-01): "Software as a service (SaaS) —
+  // personal use." Set only in TEST mode, and only when the product has no
+  // code yet — Jim set the SaaS code as the account default by hand in the
+  // live Dashboard, but couldn't find that setting in the sandbox. A product
+  // with no code falls back to the account default, so live is left alone.
+  if (isTestMode && !product.tax_code) {
+    product = await stripe.products.update(product.id, { tax_code: 'txcd_10103000' })
+    console.log(`[stripe-setup] Set Product ${product.id} tax code to SaaS (txcd_10103000)`)
+  }
+
   // 2. Annual Price — $49/yr recurring. The $39 "1st year" figure is NOT a
   // separate price; it's this same $49/yr price with a duration:'once'
   // coupon applied at Checkout time (see the two coupons below), so every
@@ -93,6 +103,7 @@ async function main() {
     priceAnnual = await stripe.prices.create({
       product: product.id,
       currency: 'usd',
+      tax_behavior: 'exclusive',
       unit_amount: 4900,
       recurring: { interval: 'year' },
       metadata: { wyp_setup_key: PRICE_ANNUAL_KEY },
@@ -112,6 +123,7 @@ async function main() {
     priceMonthly = await stripe.prices.create({
       product: product.id,
       currency: 'usd',
+      tax_behavior: 'exclusive',
       unit_amount: 500,
       recurring: { interval: 'month' },
       metadata: { wyp_setup_key: PRICE_MONTHLY_KEY },
@@ -179,6 +191,7 @@ async function main() {
     priceStorageMonthly = await stripe.prices.create({
       product: product.id,
       currency: 'usd',
+      tax_behavior: 'exclusive',
       unit_amount: 100,
       recurring: { interval: 'month' },
       nickname: 'Additional Storage (per 5 GB, monthly)',
@@ -203,6 +216,7 @@ async function main() {
     priceStorageAnnual = await stripe.prices.create({
       product: product.id,
       currency: 'usd',
+      tax_behavior: 'exclusive',
       unit_amount: 1200,
       recurring: { interval: 'year' },
       nickname: 'Additional Storage (per 5 GB, annual)',
@@ -211,6 +225,17 @@ async function main() {
     console.log(`[stripe-setup] Created annual storage Price ${priceStorageAnnual.id} ($12.00/yr per 5 GB)`)
   } else {
     console.log(`[stripe-setup] Reusing existing annual storage Price ${priceStorageAnnual.id}`)
+  }
+
+  // Stripe Tax (2026-11-30): tax is added ON TOP of the price ($39 + tax),
+  // never included in it. New prices above are created that way; a price
+  // created before this change has tax_behavior 'unspecified', which Stripe
+  // allows changing exactly once — done here so a re-run fixes them.
+  for (const price of [priceAnnual, priceMonthly, priceStorageMonthly, priceStorageAnnual]) {
+    if (price.tax_behavior === 'unspecified' || price.tax_behavior == null) {
+      await stripe.prices.update(price.id, { tax_behavior: 'exclusive' })
+      console.log(`[stripe-setup] Set ${price.id} to tax-exclusive (tax added on top)`)
+    }
   }
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://wouldyouplease.com'
@@ -234,6 +259,11 @@ async function main() {
   console.log('       invoice.paid')
   console.log('  4. Copy the "Signing secret" (starts with whsec_) into')
   console.log('     .env.local / Vercel as STRIPE_WEBHOOK_SECRET.')
+  console.log('\n[stripe-setup] Stripe Tax (Dashboard -> Tax), once per mode (test and live):')
+  console.log('  1. Settings: origin address = your California business address.')
+  console.log('  2. Settings: default tax behavior = Exclusive (tax added on top of the price).')
+  console.log('  3. Settings: product tax code = the Software as a Service (SaaS) code that fits.')
+  console.log('  4. Registrations: add California.')
   console.log(
     '\n[stripe-setup] Test mode reminder: use card 4242 4242 4242 4242 (any future expiry/CVC) to click through Sign Up end to end before switching to live keys.'
   )
