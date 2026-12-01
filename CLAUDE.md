@@ -10805,7 +10805,14 @@ link is built only after the stack is proven on Add Contact.
   re-run against the sandbox. `SubscriptionPanels.tsx`'s Subscription Cost
   text now ends "Prices do not include sales tax, which is added at
   checkout where applicable." **Not done, open for Jim**: subscriptions
-  created before this aren't taxed until the person signs up again; the
+  created before this aren't taxed until the person signs up again.
+  `npx tsc --noEmit`/`npm run lint` clean. **Same-day follow-up**: the
   Annual storage-increase and Monthly-to-Annual upgrade confirm dialogs
-  still show pre-tax amounts; the landing page and one-pager don't mention
-  tax. `npx tsc --noEmit`/`npm run lint` clean.
+  now show the real tax — `preview-storage-update`/`preview-upgrade-to-
+  annual` routes pass `automatic_tax` to `invoices.createPreview` (only
+  when the subscription itself has it on, since an older one has no saved
+  address and the preview would fail) and return `taxAmount` from
+  `total_taxes`; the dialogs add "including $X sales tax" when it's above
+  zero. The renewal figures in those dialogs stay pre-tax. The landing page,
+  its mockup and the one-pager gained the same "Prices do not include sales
+  tax..." sentence after the month-to-month line.

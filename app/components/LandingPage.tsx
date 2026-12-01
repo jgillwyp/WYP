@@ -465,7 +465,7 @@ export default function LandingPage({ errorMessage }: { errorMessage?: string | 
                     Free vs. Subscriber Comparison
                   </div>
                   <SubscriberComparisonTable />
-                  <div className="note">Just $3.25 a month for your first year — a fraction of team tools. Renews at $49/yr. The free plan keeps a full year of history. A month-to-month subscription is available for $5.</div>
+                  <div className="note">Just $3.25 a month for your first year — a fraction of team tools. Renews at $49/yr. The free plan keeps a full year of history. A month-to-month subscription is available for $5. Prices do not include sales tax, which is added at checkout where applicable.</div>
                 </div>
               </div>
               <div>

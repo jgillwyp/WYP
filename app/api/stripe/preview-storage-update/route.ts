@@ -137,6 +137,11 @@ export async function POST(request: Request) {
         items,
         proration_behavior: 'always_invoice',
       },
+      // Stripe Tax (2026-12-01): a subscription created through Checkout
+      // with automatic tax carries it on every invoice, so preview the same
+      // way. Only when the subscription itself has it on — one created
+      // before Stripe Tax has no saved address, and would fail the preview.
+      ...(subscription.automatic_tax?.enabled ? { automatic_tax: { enabled: true } } : {}),
     })
   } catch (err) {
     console.error('[stripe/preview-storage-update] invoices.createPreview failed', err)
@@ -148,6 +153,8 @@ export async function POST(request: Request) {
   // "charge" if Stripe's own math somehow disagrees. preview.total is
   // already whole cents, so this division is exact.
   const chargeNowAmount = Math.max(0, preview.total) / 100
+  // Sales tax included in chargeNowAmount (0 outside a taxed location).
+  const taxAmount = (preview.total_taxes ?? []).reduce((sum, t) => sum + t.amount, 0) / 100
 
-  return Response.json({ ok: true, chargeNowAmount })
+  return Response.json({ ok: true, chargeNowAmount, taxAmount })
 }

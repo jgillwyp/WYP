@@ -125,6 +125,8 @@ export async function POST(request: Request) {
         billing_cycle_anchor: { type: 'now' },
       },
       discounts: [{ coupon: couponId }],
+      // Stripe Tax (2026-12-01) — same reasoning as preview-storage-update.
+      ...(subscription.automatic_tax?.enabled ? { automatic_tax: { enabled: true } } : {}),
     })
   } catch (err) {
     console.error('[stripe/preview-upgrade-to-annual] invoices.createPreview failed', err)
@@ -141,5 +143,8 @@ export async function POST(request: Request) {
     .reduce((sum, line) => sum + (line.amount ?? 0), 0)
   const creditAmount = Math.abs(creditCents) / 100
 
-  return Response.json({ ok: true, chargeNowAmount, creditAmount, firstYearPrice })
+  // Sales tax included in chargeNowAmount (0 outside a taxed location).
+  const taxAmount = (preview.total_taxes ?? []).reduce((sum, t) => sum + t.amount, 0) / 100
+
+  return Response.json({ ok: true, chargeNowAmount, creditAmount, firstYearPrice, taxAmount })
 }

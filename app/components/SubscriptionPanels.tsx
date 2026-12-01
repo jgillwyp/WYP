@@ -898,6 +898,7 @@ function UpgradeToAnnualButton({ onUpgraded }: { onUpgraded?: (renewalDate: stri
     chargeNowAmount: number
     creditAmount: number
     firstYearPrice: number
+    taxAmount: number
   } | null>(null)
 
   async function openConfirm() {
@@ -927,7 +928,7 @@ function UpgradeToAnnualButton({ onUpgraded }: { onUpgraded?: (renewalDate: stri
       return
     }
 
-    let json: { ok?: boolean; chargeNowAmount?: number; creditAmount?: number; firstYearPrice?: number; detail?: string }
+    let json: { ok?: boolean; chargeNowAmount?: number; creditAmount?: number; firstYearPrice?: number; taxAmount?: number; detail?: string }
     try {
       json = await res.json()
     } catch {
@@ -944,6 +945,7 @@ function UpgradeToAnnualButton({ onUpgraded }: { onUpgraded?: (renewalDate: stri
       chargeNowAmount: json.chargeNowAmount,
       creditAmount: json.creditAmount ?? 0,
       firstYearPrice: json.firstYearPrice ?? ANNUAL_FIRST_YEAR_PRICE,
+      taxAmount: json.taxAmount ?? 0,
     })
     setPreviewLoading(false)
   }
@@ -1036,7 +1038,7 @@ function UpgradeToAnnualButton({ onUpgraded }: { onUpgraded?: (renewalDate: stri
               ) : previewError ? (
                 previewError
               ) : preview ? (
-                `The 1st year annual subscription cost of $${formatDollarAmount(preview.firstYearPrice)} will be reduced by $${formatDollarAmount(preview.creditAmount)} for the unused remainder of your monthly subscription, resulting in a $${formatDollarAmount(preview.chargeNowAmount)} charge.`
+                `The 1st year annual subscription cost of $${formatDollarAmount(preview.firstYearPrice)} will be reduced by $${formatDollarAmount(preview.creditAmount)} for the unused remainder of your monthly subscription, resulting in a $${formatDollarAmount(preview.chargeNowAmount)} charge${preview.taxAmount > 0 ? `, including $${formatDollarAmount(preview.taxAmount)} sales tax` : ''}.`
               ) : null}
             </p>
             <div className="modalacts" style={{ marginTop: 12 }}>
@@ -1152,6 +1154,7 @@ function AttachmentStoragePanel({
   // requestIdRef guards against a stale response landing after the user has
   // already cancelled and reopened on a different target.
   const [chargeNowAmount, setChargeNowAmount] = useState<number | null>(null)
+  const [chargeNowTax, setChargeNowTax] = useState(0)
   const [previewLoading, setPreviewLoading] = useState(false)
   const [previewError, setPreviewError] = useState<string | null>(null)
   const previewRequestIdRef = useRef(0)
@@ -1187,6 +1190,7 @@ function AttachmentStoragePanel({
     setPreviewLoading(true)
     setPreviewError(null)
     setChargeNowAmount(null)
+    setChargeNowTax(0)
 
     const { data: sessionData } = await supabase.auth.getSession()
     const token = sessionData.session?.access_token
@@ -1213,7 +1217,7 @@ function AttachmentStoragePanel({
       return
     }
 
-    let json: { ok?: boolean; chargeNowAmount?: number; detail?: string }
+    let json: { ok?: boolean; chargeNowAmount?: number; taxAmount?: number; detail?: string }
     try {
       json = await res.json()
     } catch {
@@ -1229,6 +1233,7 @@ function AttachmentStoragePanel({
     }
 
     setChargeNowAmount(json.chargeNowAmount)
+    setChargeNowTax(json.taxAmount ?? 0)
     setPreviewLoading(false)
   }
 
@@ -1343,6 +1348,7 @@ function AttachmentStoragePanel({
   function closeConfirm() {
     setShowConfirm(false)
     setChargeNowAmount(null)
+    setChargeNowTax(0)
     setPreviewError(null)
     setPreviewLoading(false)
   }
@@ -1433,7 +1439,7 @@ function AttachmentStoragePanel({
               ) : needsExactPreview
                 ? previewError
                   ? `Increase your Attachment Storage Capacity to ${target} GB — this is prorated and charged now, then $${computeStoragePreviewTotal('annual', target)}/yr starting your next renewal. (${previewError})`
-                  : `The increase of ${target - storageGb} GB for a new capacity of ${target} GB, for the remainder of this annual subscription period, will be charged now at $${chargeNowAmount !== null ? formatDollarAmount(chargeNowAmount) : '—'} and will be billed thereafter at $${STORAGE_ANNUAL_RATE_PER_BLOCK}/yr per ${STORAGE_BLOCK_GB} GB. Including the increased storage capacity of ${target} GB, your annual renewal cost will increase from $${computeStoragePreviewTotal('annual', storageGb)} to $${computeStoragePreviewTotal('annual', target)}.`
+                  : `The increase of ${target - storageGb} GB for a new capacity of ${target} GB, for the remainder of this annual subscription period, will be charged now at $${chargeNowAmount !== null ? formatDollarAmount(chargeNowAmount) : '—'}${chargeNowTax > 0 ? ` (including $${formatDollarAmount(chargeNowTax)} sales tax)` : ''} and will be billed thereafter at $${STORAGE_ANNUAL_RATE_PER_BLOCK}/yr per ${STORAGE_BLOCK_GB} GB. Including the increased storage capacity of ${target} GB, your annual renewal cost will increase from $${computeStoragePreviewTotal('annual', storageGb)} to $${computeStoragePreviewTotal('annual', target)}.`
                 : cadence === 'annual'
                   ? `The decrease from ${storageGb} GB to ${target} GB will reduce your annual renewal cost from $${computeStoragePreviewTotal('annual', storageGb)} to $${computeStoragePreviewTotal('annual', target)}.`
                   : cadence === 'monthly' && isIncrease
