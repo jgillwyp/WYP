@@ -10840,6 +10840,10 @@ link is built only after the stack is proven on Add Contact.
   zero rows, `router.back()` on success. Reached from a new Housekeeping
   Tasks row ("Profile — your name and time zone," after Private
   Categories) and a "Your name and time zone are on your Profile." link at
-  the top of Account Options. **Open**: Create Free Account still shows an
-  unused optional Phone field and a locked Text chip. `npx tsc --noEmit`/
-  `npm run lint` clean.
+  the top of Account Options. `npx tsc --noEmit`/`npm run lint` clean.
+  **Same-day follow-up**: Create Free Account's unused optional Phone field
+  and Notify Me By chips (Email / locked Text) removed from
+  `CreateFreeAccountForm.tsx`; it no longer reads or writes
+  `profiles.phone`/`notify_by` (columns left in place). Removed from its
+  mockup, `WYP_create_free_account_palette1.html`, too (the now-unused
+  `.phone-row`/`.ccode`/chip CSS left in its `<style>`).

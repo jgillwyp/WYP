@@ -18,7 +18,9 @@ import { scrollLookupFieldToTop } from '@/lib/lookupField'
  * row and, via the handle_new_user trigger (Week 1 SQL history), is
  * *supposed* to also create a matching profiles row with display_name =
  * null. This screen's job is to fill in the profile fields OTP alone can't
- * supply — First/Last/Display Name, Time Zone, Phone, Notify Me By.
+ * supply — First/Last/Display Name, Time Zone. (Phone and Notify Me By were
+ * removed 2026-12-01 as unused; WYP reaches account holders by email, with
+ * push planned, see docs/WYP_Notifications_Plan.md.)
  * Email is read-only (`.metarow`, §6.28), sourced from the session, not
  * collected here — consistent with "no separate signup step" in CLAUDE.md's
  * Auth section, not a conflict with it.
@@ -63,7 +65,6 @@ type AccountFormState = {
   firstName: string
   lastName: string
   displayName: string
-  phone: string
   timeZone: string
 }
 
@@ -71,7 +72,6 @@ const initialState: AccountFormState = {
   firstName: '',
   lastName: '',
   displayName: '',
-  phone: '',
   timeZone: '',
 }
 
@@ -80,14 +80,6 @@ export default function CreateFreeAccountForm() {
 
   const [email, setEmail] = useState('')
   const [form, setForm] = useState<AccountFormState>(initialState)
-
-  // Notify Me By is fixed to 'email' — Text is a subscription feature not
-  // built yet (SMS/10DLC deferred, same as Add Contact's own sendBy chip),
-  // so the Text chip is locked outright rather than gated on profiles.tier.
-  // Kept as state, not a plain constant, for the same reason AddContactForm
-  // keeps sendBy as state: the day this unlocks needs a click handler and a
-  // second value, not a rewrite of how the chip reads its own state.
-  const [notifyBy] = useState<'email'>('email')
 
   const [firstNameInvalid, setFirstNameInvalid] = useState(false)
   const [lastNameInvalid, setLastNameInvalid] = useState(false)
@@ -139,7 +131,7 @@ export default function CreateFreeAccountForm() {
       const [{ data }, { data: closeDate }] = await Promise.all([
         supabase
           .from('profiles')
-          .select('first_name, last_name, display_name, phone, time_zone, trial_subscriber_granted_at')
+          .select('first_name, last_name, display_name, time_zone, trial_subscriber_granted_at')
           .eq('id', userData.user.id)
           .single(),
         supabase.rpc('get_trial_close_date'),
@@ -154,7 +146,6 @@ export default function CreateFreeAccountForm() {
         firstName: (data?.first_name as string | null) ?? '',
         lastName: (data?.last_name as string | null) ?? '',
         displayName: (data?.display_name as string | null) ?? '',
-        phone: (data?.phone as string | null) ?? '',
         timeZone: zone,
       })
       setSelectedTimeZone(zone)
@@ -216,9 +207,7 @@ export default function CreateFreeAccountForm() {
       first_name: form.firstName.trim(),
       last_name: form.lastName.trim(),
       display_name: form.displayName.trim(),
-      phone: form.phone.trim() || null,
       time_zone: selectedTimeZone,
-      notify_by: notifyBy,
     }
 
     // UPDATE first — the row is supposed to already exist (handle_new_user
@@ -420,84 +409,6 @@ export default function CreateFreeAccountForm() {
                   )}
                 </div>
               )}
-            </div>
-
-            <div className="fgroup" style={{ marginTop: 14 }}>
-              <div className="phone-row">
-                <button
-                  className="ccode opt"
-                  type="button"
-                  aria-label="Country code, United States, +1"
-                >
-                  US&nbsp;+1 <span className="caret">&#9662;</span>
-                </button>
-                <span
-                  className="ffloat"
-                  style={{ flex: '1 1 auto', minWidth: 0, display: 'block' }}
-                >
-                  <input
-                    className="finput opt"
-                    id="uph"
-                    type="tel"
-                    autoComplete="tel-national"
-                    inputMode="tel"
-                    placeholder=" "
-                    value={form.phone}
-                    onChange={(e) => set('phone', e.target.value)}
-                  />
-                  <label className="flabel" htmlFor="uph">
-                    Phone (optional)
-                  </label>
-                </span>
-              </div>
-            </div>
-
-            <div className="fgroup">
-              <span className="flabel" id="notify-label">
-                Notify me by
-              </span>
-              <div className="sendrow">
-                <div className="chippair" role="radiogroup" aria-labelledby="notify-label">
-                  <button
-                    className={`chip${notifyBy === 'email' ? ' selected' : ''}`}
-                    type="button"
-                    aria-pressed={notifyBy === 'email'}
-                  >
-                    Email
-                  </button>
-                  <button
-                    className="chip is-locked"
-                    type="button"
-                    aria-disabled="true"
-                    aria-pressed={false}
-                  >
-                    <svg
-                      className="lockglyph"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      aria-hidden="true"
-                    >
-                      <rect
-                        x="4"
-                        y="10.5"
-                        width="16"
-                        height="10"
-                        rx="2"
-                        stroke="currentColor"
-                        strokeWidth="2.2"
-                      />
-                      <path
-                        d="M8 10.5V7.5a4 4 0 1 1 8 0v3"
-                        stroke="currentColor"
-                        strokeWidth="2.2"
-                        strokeLinecap="round"
-                      />
-                    </svg>
-                    Text
-                  </button>
-                </div>
-                <div className="gatenote">Text notifications are available with a subscription.</div>
-              </div>
             </div>
 
             {error && (
