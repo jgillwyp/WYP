@@ -419,9 +419,8 @@ export default function CreateFreeAccountForm() {
           </form>
 
           <div className="minreq">
-            <b>No password on this account</b>&nbsp; You have already signed in with the
-            one-time link emailed to the address above, so there is nothing to change,
-            reset, or forget.
+            <b>No password on this account.</b>&nbsp; You signed in with a code emailed to the address above,
+            so there is nothing to change, reset, or forget.
           </div>
         </div>
       </div>
