@@ -201,6 +201,12 @@ async function handleInvoicePaid(sb: SupabaseAdmin, invoice: Stripe.Invoice) {
   // Stripe's 2025-03-31+ API moved this link under invoice.parent.
   // subscription_details.subscription (no top-level invoice.subscription
   // field anymore on this SDK version).
+  // A Sign Up's own first invoice is already recorded by
+  // handleCheckoutSessionCompleted ('checkout_completed', same amount and
+  // tax), so logging it here too showed one charge twice in Stripe Audit
+  // (Jim, 2026-12-01). Renewals, storage changes and upgrades still log here.
+  if (invoice.billing_reason === 'subscription_create') return
+
   const subscriptionRef = invoice.parent?.subscription_details?.subscription
   const subscriptionId = typeof subscriptionRef === 'string' ? subscriptionRef : (subscriptionRef?.id ?? null)
   const userId = await resolveUserId(sb, null, invoice.customer as string | null)
