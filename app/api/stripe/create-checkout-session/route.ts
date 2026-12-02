@@ -26,7 +26,11 @@ export const runtime = 'nodejs'
 // Checkout creates carries automatic_tax forward on its own.
 const TAX_SETTINGS = {
   automatic_tax: { enabled: true },
-  billing_address_collection: 'auto' as const,
+  // 'required', not 'auto' (2026-12-01): 'auto' let Checkout silently reuse
+  // a Customer's saved address and never show an address form, so someone
+  // who moved (or a sandbox test of another state) couldn't change the
+  // location tax is figured from. customer_update below saves the new one.
+  billing_address_collection: 'required' as const,
   customer_update: { address: 'auto' as const, name: 'auto' as const },
 }
 
