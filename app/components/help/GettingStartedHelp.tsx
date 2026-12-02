@@ -100,6 +100,7 @@ export default function GettingStartedHelp() {
         <li><b>Use Search for anything older.</b>{' '}Search also finds Archived items, so Archiving a finished Request or ToDo doesn&rsquo;t mean losing track of it.</li>
         <li><b>Add to Home Screen or Desktop.</b>{' '}Housekeeping&rsquo;s Add to&hellip; row (available until used) adds a Would You Please icon to your home screen, so it opens like any other app.</li>
         <li><b>Let Reminders do the follow-up.</b>{' '}See the Creating a Request topic for how Day-before/Day-of/Day-after Reminders keep a Request moving without you checking back manually.</li>
+        <li><b>Choose how you&rsquo;re reached.</b>{' '}Housekeeping&rsquo;s Profile lets you pick email, text, or a notification on your phone for the Requests and Reminders sent to you, and how new Contacts get theirs.</li>
       </ul>
 
       <HelpNext current="getting-started" />

@@ -305,7 +305,13 @@ export const SUBSCRIBER_FEATURES: { title: string; desc: string }[] = [
   },
   {
     title: 'Request Texting',
-    desc: 'on a per-contact basis, deliver Requests by SMS text instead of by email.',
+    desc: 'on a per-contact basis, deliver Requests and Reminders by SMS text instead of by email.',
+  },
+  // Added 2026-12-02 (migration 109, Profile "Overrides for Receiving
+  // Messages"); Jim approved this wording with the Profile mockup.
+  {
+    title: 'Receiving Messages Control',
+    desc: 'choose Email, Text or Device Notification for the Requests and Reminders sent to you, whoever sends them.',
   },
   {
     title: 'Ad-Free',
@@ -359,6 +365,11 @@ const COMPARISON_ROWS: { feature: string; free: string; subscribed: string }[] =
   { feature: 'File Attachments Storage', free: '100 MB', subscribed: '5 GB' },
   { feature: 'Automatic Repeating', free: 'up to 3 at once', subscribed: 'Unlimited' },
   { feature: 'Request Texting', free: 'Not available', subscribed: 'Available' },
+  {
+    feature: 'Receiving Messages Control',
+    free: 'Email (ToDo Reminders also by Device Notification)',
+    subscribed: 'Email, Text or Device Notification',
+  },
   { feature: 'Ads', free: 'Shown', subscribed: 'Not shown' },
   { feature: 'Data Retention', free: '1 year', subscribed: 'Unlimited' },
 ]

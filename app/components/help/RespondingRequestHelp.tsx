@@ -85,6 +85,10 @@ export default function RespondingRequestHelp() {
         list, where you can also respond. See the Getting Started topic for a look at that list
         and the rest of your Main Screen.
       </p>
+      <p>
+        Your Profile also lets you choose how Requests and Reminders reach you — email, text, or
+        a notification on your phone — whoever sends them.
+      </p>
 
       <HelpNext current="responding-to-a-request" />
     </HelpTopicShell>

@@ -68,9 +68,11 @@ export default function CreatingRequestHelp() {
       <h2>Let Would You Please Do the Follow-Up</h2>
       <p>
         The <b>Reminders until Done</b>{' '}
-        checkboxes control up to three emails sent on your
-        behalf: the day before it&rsquo;s due, the day it&rsquo;s due, and the day after (if
-        it&rsquo;s still open). Set your own defaults once in Account Options and every new
+        checkboxes control the Reminders sent on your
+        behalf: the day before it&rsquo;s due, the day it&rsquo;s due, minutes before a Due
+        Time, and the day after (if it&rsquo;s still open). They go by email, or by text for a
+        Contact you&rsquo;ve set to Text. If the recipient has their own Would You Please
+        account, their Profile decides how they&rsquo;re reached. Set your own defaults once in Account Options and every new
         Request starts pre-checked the way you like — no re-deciding each time. If a Request
         does go overdue, its own Detail screen also has a one-tap <b>Send Reminder</b>{' '}
         button for whenever you want to nudge the recipient yourself.

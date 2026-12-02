@@ -81,7 +81,8 @@ export default function TodoFeaturesHelp() {
       <h2>Reminders and Repeat for ToDos</h2>
       <p>
         With Due/Done Dates on, a ToDo gets the same <b>Day before / Day of / Day after</b>{' '}
-        Reminder emails a Request does, sent to you. Turn on{' '}
+        Reminders a Request does, sent to you by email, or by Device Notification or Text if
+        you choose that on your Profile. Turn on{' '}
         <b>Add Reminders (ToDos)</b>{' '}
         in Account Options to use them, and set your own defaults there too. <b>Repeat</b>{' '}
         works on ToDos exactly like it does on Requests — up to 3 Requests and ToDos

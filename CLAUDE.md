@@ -10958,4 +10958,11 @@ link is built only after the stack is proven on Add Contact.
   email). New SMS bodies in `sms.ts`: `minutes_before` kind,
   `buildUpdatedRequestSmsBody`, `buildTodoReminderSmsBody`. The cron no
   longer reads `notify_via`/`push_scope`; `wantsPush`/`contactSmsNumber` are
-  now unused (left in place).
+  now unused (left in place). **Wording, same day**: new "Receiving
+  Messages Control" Subscriber feature and comparison row (Free: "Email
+  (ToDo Reminders also by Device Notification)"; Subscriber: "Email, Text or
+  Device Notification") in `SubscriptionPanels.tsx` plus the four
+  hand-synced copies (landing mockup, `docs/WYP onepager.html`, Subscribe
+  and About mockups); Request Texting now reads "Requests and Reminders."
+  Privacy Policy gains a "How you want to be reached" data item and updated
+  Twilio/push entries; four Help topics mention Profile delivery choices.

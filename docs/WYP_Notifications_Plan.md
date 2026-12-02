@@ -144,8 +144,17 @@ resolver falls back to email.
   SMS bodies: Minutes before, "UPDATED:", and ToDo Reminders. Push to a
   recipient opens Response Detail (`/requests/<id>/respond`). The cron no
   longer reads `notify_via` / `push_scope`.
-- Next: step 6 (wording: Subscription Features, comparison row, Privacy,
-  Help).
+- Step 6 done (2026-12-02): "Receiving Messages Control" added to
+  `SUBSCRIBER_FEATURES` and the comparison table (`SubscriptionPanels.tsx`,
+  which the live landing page, Account Status and `/account/subscription`
+  read) and hand-synced into the landing mockup, one-pager, Subscribe and
+  About mockups; Request Texting now says "Requests and Reminders."
+  Privacy Policy: a "How you want to be reached" data item, Twilio and
+  Apple/Google entries reworded, Minutes before added. Help: Creating a
+  Request, ToDo Features, Responding to a Request and Getting Started
+  describe text/notification delivery and Profile.
+- All six steps built. Still open: the Twilio campaign check for texts to
+  account holders (Jim), and real-device testing of each channel.
 
 ## Push, as built 2026-12-01
 

@@ -139,6 +139,9 @@ export default function PrivacyPolicyPage() {
             ToDo (subject to a storage limit that depends on your account tier).</li>
           <li><b>Your notification and display preferences</b> — settings like which Reminder
             emails you want, whether Due/Done times are shown, and similar in-app choices.</li>
+          <li><b>How you want to be reached</b> — your Profile&rsquo;s choice of email, text, or
+            device notification for Requests and Reminders, and, if you choose text, your mobile
+            phone number and the date you confirmed it.</li>
         </ul>
         <p>
           If someone sends you a Request by email, you can respond through a secure, one-time
@@ -155,7 +158,7 @@ export default function PrivacyPolicyPage() {
             its own data.</li>
           <li>To send you transactional and account-service email: sign-in links, a notification
             when someone sends you a Request, the Reminder emails you&rsquo;ve chosen (day-before,
-            day-of, and/or day-after a due date), and notices about your own account or changes to
+            day-of, and/or day-after a due date, or minutes before a due time), and notices about your own account or changes to
             the service &mdash; for example, if you joined during a free Pre-Release Testing period,
             an advance notice (at least 30 days) before that period ends.</li>
           <li>To run scheduled background checks (roughly hourly) that look for Requests and
@@ -186,13 +189,14 @@ export default function PrivacyPolicyPage() {
           <li><b>Your browser&rsquo;s built-in speech recognition</b> — if you use the optional
             Voice Dictation feature, your browser (not Would You Please) processes the audio using
             its own speech-to-text service; we only ever receive the resulting text.</li>
-          <li><b>Twilio</b> — used only if you have approved receiving text messages from a Would
-            You Please user; delivers and receives SMS messages on our behalf.</li>
+          <li><b>Twilio</b> — used only if you have approved receiving text messages, either from a
+            Would You Please user who added you as a Contact or for your own account on your
+            Profile; delivers and receives SMS messages on our behalf.</li>
           <li><b>Apple Push Notification service and Google Firebase Cloud Messaging</b> — used
-            only if you choose App notifications on your Profile in the installed Would You Please
-            app; they deliver those notifications to your phone. A notification contains a
-            Reminder&apos;s description and due date, and your phone&apos;s own notification settings
-            control whether and how it appears.</li>
+            only if you choose Device Notification on your Profile and use the installed Would You
+            Please app; they deliver those notifications to your phone. A notification contains a
+            Request&apos;s or Reminder&apos;s description and due date, and your phone&apos;s own
+            notification settings control whether and how it appears.</li>
         </ul>
         <div className="note">
           We do not currently use any advertising network or third-party tracking or analytics
