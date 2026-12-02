@@ -20,7 +20,7 @@ setup and migration 108.**
   categories, registers the device and reports its permission on launch,
   foreground and sign-in, opens the item when a notification is tapped
   (via `PWAProvider.tsx`), and removes the device on Log Out.
-- **Profile:** "Reach me by" Email / App notifications, "Notify me about"
+- **Profile:** "Send by" Email / Device Notification, "Send Notifications for"
   Reminders / All, and a "This device" line. Installed app only.
 - **Server:** `app/src/lib/push.ts` sends to Apple (APNs, HTTP/2, .p8 key)
   and Google (FCM HTTP v1, service account) with no extra packages, deletes
@@ -169,8 +169,8 @@ Built now:
 Added with push (the mockup's "Reminders and Notifications" section, shown
 only inside the installed app):
 
-- **Reach me by:** Email / App notifications, and for App notifications,
-  **Notify me about:** Reminders / All.
+- **Send by:** Email / Device Notification, and for Device Notification,
+  **Send Notifications for:** Reminders / All. (Renamed from "Reach me by" / "App notifications" / "Notify me about", 2026-12-01.)
 - **This device:** whether notifications are allowed on this phone. If the
   person denied it earlier, explain how to turn it on in the phone's
   Settings, since the app can't ask twice.
@@ -212,6 +212,6 @@ only inside the installed app):
 ## Suggested order
 
 1. **Profile screen** — done.
-2. **Push notifications:** native setup, device tokens, Profile's Reach me by
+2. **Push notifications:** native setup, device tokens, Profile's Send by
    section, the Reminders and Overdue categories first.
 3. **Remaining categories**, then the Mark Done action button.

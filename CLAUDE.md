@@ -10890,7 +10890,15 @@ link is built only after the stack is proven on Add Contact.
   tells them apart. **Confirmed working on iPhone too, same day** (Xcode
   Run build, so Apple's sandbox push service; push needs only Wi-Fi + an
   Apple ID, no phone number). Run `git pull`/`npm install` in Mac Terminal
-  from the project folder before rebuilding in Xcode. Profile now shows the section with the error text if
+  from the project folder before rebuilding in Xcode. **Profile wording and
+  layout, same day (Jim)**: "Reach me by" → **"Send by"**, now a 12px
+  `.sublabel` inside the blue panel left of the chips (new `.sendline`
+  CSS); "App notifications" → **"Device Notification"**; "Notify me about"
+  → **"Send Notifications for"**. Mockup and plan updated to match. Real
+  bug fixed along the way: `.lockrow` (the explanatory line under a field)
+  existed only in the mockups, never in `globals.css`, so those lines on
+  Profile and Create Free Account rendered at full default size — added
+  (12px, `--ink-soft`). Profile now shows the section with the error text if
   the permission check fails, instead of hiding it. **ToDo Detail follow-up,
   same day**: a ToDo that already has a Due/Done Time now shows it even with
   "Time — Show Due/Done Time" off (`timeShown = todoTimeEnabled ||

@@ -20,9 +20,9 @@ import { type PushPermission, getPushPermission, isPushCapable, requestPushPermi
  * grants to authenticated (Week 1 + migration 013), so no migration.
  *
  * "Reminders and Notifications" (2026-12-01, migration 108,
- * docs/WYP_Notifications_Plan.md) — Reach me by: Email / App notifications,
- * and for App notifications, Notify me about: Reminders / All. Shown only
- * inside the installed app (push needs it). Choosing App notifications asks
+ * docs/WYP_Notifications_Plan.md) — Send by: Email / Device Notification,
+ * and for Device Notification, Send Notifications for: Reminders / All. Shown only
+ * inside the installed app (push needs it). Choosing Device Notification asks
  * the phone for permission first; if refused, the choice stays Email. The
  * "This device" line reports the phone's own setting, since the app can't
  * ask twice — the person has to turn it back on in Settings.
@@ -426,33 +426,35 @@ export default function ProfileForm() {
                   <>
                     <div className="fsection">Reminders and Notifications</div>
                     <div className="fgroup">
-                      <span className="flabel" id="reach-label">
-                        Reach me by
-                      </span>
                       <div className="sendrow stacked">
-                        <div className="chippair" role="radiogroup" aria-labelledby="reach-label">
-                          <button
-                            className={`chip${form.notifyVia === 'email' ? ' selected' : ''}`}
-                            type="button"
-                            aria-pressed={form.notifyVia === 'email'}
-                            onClick={() => set('notifyVia', 'email')}
-                          >
-                            Email
-                          </button>
-                          <button
-                            className={`chip${form.notifyVia === 'push' ? ' selected' : ''}`}
-                            type="button"
-                            aria-pressed={form.notifyVia === 'push'}
-                            disabled={askingPermission}
-                            onClick={chooseAppNotifications}
-                          >
-                            App notifications
-                          </button>
+                        <div className="sendline">
+                          <span className="sublabel" id="reach-label">
+                            Send by
+                          </span>
+                          <div className="chippair" role="radiogroup" aria-labelledby="reach-label">
+                            <button
+                              className={`chip${form.notifyVia === 'email' ? ' selected' : ''}`}
+                              type="button"
+                              aria-pressed={form.notifyVia === 'email'}
+                              onClick={() => set('notifyVia', 'email')}
+                            >
+                              Email
+                            </button>
+                            <button
+                              className={`chip${form.notifyVia === 'push' ? ' selected' : ''}`}
+                              type="button"
+                              aria-pressed={form.notifyVia === 'push'}
+                              disabled={askingPermission}
+                              onClick={chooseAppNotifications}
+                            >
+                              Device Notification
+                            </button>
+                          </div>
                         </div>
                         {form.notifyVia === 'push' && (
                           <div className="subchoice">
                             <span className="sublabel" id="scope-label">
-                              Notify me about
+                              Send Notifications for
                             </span>
                             <div className="chippair" role="radiogroup" aria-labelledby="scope-label">
                               <button
@@ -487,7 +489,7 @@ export default function ProfileForm() {
                           ? 'This device: notifications are allowed.'
                           : devicePermission === 'denied'
                             ? 'This device: notifications are turned off for Would You Please, so Reminders come by email. To turn them on, open the phone’s Settings, then Notifications, then Would You Please.'
-                            : 'This device: choosing App notifications will ask to allow notifications.'}
+                            : 'This device: choosing Device Notification will ask to allow notifications.'}
                       </span>
                     </div>
                   </>

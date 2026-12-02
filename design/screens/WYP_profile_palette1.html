@@ -14,7 +14,7 @@
 
   Reached from Housekeeping > Tasks > Profile, and from Account Options.
 
-  Delivery (Jim, 2026-12-01): Email, or App notifications (free; only inside
+  Delivery (Jim, 2026-12-01): Email, or Device Notification (free; only inside
   the installed app) in two flavors, "Reminders" (Overdue notices count as
   Reminders; the rest by email) or "All". Text was dropped the same day.
   The Reminders and Notifications section ships with push notifications,
@@ -132,8 +132,10 @@ html,body{margin:0;height:100%;background:#fff;}
   font-weight:700;box-shadow:0 1px 2px rgba(42,95,200,.18);}
 .chip:focus-visible{outline:2px solid var(--brand-blue);outline-offset:2px;}
 .gatenote{font-size:12px;line-height:1.4;color:var(--ink-soft);margin-top:7px;}
-/* App notifications flavor row — PROPOSED §6.50: a second chip pair under a
-   hairline, shown only while App notifications is selected. */
+/* "Send by" label + chips on one line inside the panel (2026-12-01). */
+.sendline{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+/* Device Notification flavor row — PROPOSED §6.50: a second chip pair under
+   a hairline, shown only while Device Notification is selected. */
 .subchoice{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px;
   padding-top:8px;border-top:1px solid rgba(31,41,51,.10);}
 .sublabel{font-size:12px;font-weight:600;color:var(--ink);}
@@ -232,16 +234,20 @@ html,body{margin:0;height:100%;background:#fff;}
         <div class="fsection">Reminders and Notifications</div>
 
         <div class="fgroup">
-          <span class="flabel" id="reach-label">Reach me by</span>
+          <!-- 2026-12-01 (Jim): "Send by" sits inside the panel, left of the
+               chips, sized like "Send Notifications for". -->
           <div class="sendrow">
-            <div class="chippair" role="radiogroup" aria-labelledby="reach-label">
-              <button class="chip selected" type="button" data-ch="email" aria-pressed="true">Email</button>
-              <button class="chip" type="button" data-ch="push" aria-pressed="false">App notifications</button>
+            <div class="sendline">
+              <span class="sublabel" id="reach-label">Send by</span>
+              <div class="chippair" role="radiogroup" aria-labelledby="reach-label">
+                <button class="chip selected" type="button" data-ch="email" aria-pressed="true">Email</button>
+                <button class="chip" type="button" data-ch="push" aria-pressed="false">Device Notification</button>
+              </div>
             </div>
-            <!-- App notifications flavor (2026-12-01, Jim): Reminders only, or
-                 All. Overdue notices count as Reminders. -->
+            <!-- Device Notification flavor (2026-12-01, Jim): Reminders only,
+                 or All. Overdue notices count as Reminders. -->
             <div class="subchoice" id="pushScope" hidden>
-              <span class="sublabel" id="scope-label">Notify me about</span>
+              <span class="sublabel" id="scope-label">Send Notifications for</span>
               <div class="chippair" role="radiogroup" aria-labelledby="scope-label">
                 <button class="chip selected" type="button" data-scope="reminders" aria-pressed="true">Reminders</button>
                 <button class="chip" type="button" data-scope="all" aria-pressed="false">All</button>

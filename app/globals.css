@@ -2524,6 +2524,25 @@ body {
   display: block;
   padding: 8px 10px;
 }
+/* "Send by" label + chips on one line inside the panel (2026-12-01, Jim). */
+.sendline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+/* Explanatory line under a field (Profile, Create Free Account). The class
+   came from the mockups but was never added here, so these lines rendered
+   at the full default size (Jim, 2026-12-01). Matches the mockups' rule. */
+.lockrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 5px 2px 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
 .sendrow.stacked .chippair {
   flex-wrap: wrap;
 }
