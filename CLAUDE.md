@@ -10887,8 +10887,10 @@ link is built only after the stack is proven on Add Contact.
   had both the real app and the Chrome web app (WebAPK, "downloaded from
   Chrome") installed, and the Chrome one never shows the notifications
   section; `adb shell dumpsys activity activities | grep topResumedActivity`
-  tells them apart. iPhone not yet tested (push needs only Wi-Fi + Apple ID,
-  no phone number). Profile now shows the section with the error text if
+  tells them apart. **Confirmed working on iPhone too, same day** (Xcode
+  Run build, so Apple's sandbox push service; push needs only Wi-Fi + an
+  Apple ID, no phone number). Run `git pull`/`npm install` in Mac Terminal
+  from the project folder before rebuilding in Xcode. Profile now shows the section with the error text if
   the permission check fails, instead of hiding it. **ToDo Detail follow-up,
   same day**: a ToDo that already has a Due/Done Time now shows it even with
   "Time — Show Due/Done Time" off (`timeShown = todoTimeEnabled ||
