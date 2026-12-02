@@ -281,6 +281,12 @@ export default function TodoDetailForm() {
   // profiles.todo_time_enabled (migration 067, 2026-09-16) — see
   // AccountForm.tsx's identical gate.
   const [todoTimeEnabled, setTodoTimeEnabled] = useState(false)
+  // A ToDo that already has a Due/Done Time keeps showing it even with the
+  // Time option off (2026-12-01, Jim) -- the option governs adding a time,
+  // never hiding one already set, same rule as Repeat. Push/email
+  // Reminders already use a stored Due Time regardless of the option.
+  const [storedHasTime, setStoredHasTime] = useState(false)
+  const timeShown = todoTimeEnabled || storedHasTime
   // profiles.todo_repeat_enabled (migration 086, 2026-11-02) — see
   // AccountForm.tsx's identical gate.
   const [todoRepeatEnabled, setTodoRepeatEnabled] = useState(false)
@@ -421,9 +427,9 @@ export default function TodoDetailForm() {
     initialFormRef.current !== null &&
     (form.priority !== initialFormRef.current.priority ||
       form.dueDate !== initialFormRef.current.dueDate ||
-      (todoTimeEnabled && form.dueTime !== initialFormRef.current.dueTime) ||
+      (timeShown && form.dueTime !== initialFormRef.current.dueTime) ||
       form.doneDate !== initialFormRef.current.doneDate ||
-      (todoTimeEnabled && form.doneTime !== initialFormRef.current.doneTime) ||
+      (timeShown && form.doneTime !== initialFormRef.current.doneTime) ||
       form.description !== initialFormRef.current.description ||
       todoStatus !== initialFormRef.current.todoStatus ||
       (selectedCategory?.id ?? null) !== initialFormRef.current.categoryId ||
@@ -478,7 +484,7 @@ export default function TodoDetailForm() {
           id: todoId,
           description: form.description,
           due_date: form.dueDate.trim() === '' ? null : form.dueDate,
-          due_time: todoDatesEnabled && todoTimeEnabled && form.dueTime.trim() !== '' ? form.dueTime : null,
+          due_time: todoDatesEnabled && timeShown && form.dueTime.trim() !== '' ? form.dueTime : null,
           owner_name: null,
         },
         link,
@@ -516,7 +522,7 @@ export default function TodoDetailForm() {
         id: todoId,
         description: form.description,
         due_date: form.dueDate.trim() === '' ? null : form.dueDate,
-        due_time: todoDatesEnabled && todoTimeEnabled && form.dueTime.trim() !== '' ? form.dueTime : null,
+        due_time: todoDatesEnabled && timeShown && form.dueTime.trim() !== '' ? form.dueTime : null,
         owner_name: null,
       },
       link,
@@ -651,7 +657,7 @@ export default function TodoDetailForm() {
           {/* Minutes before only makes sense against an exact Due Time, so
               it's hidden entirely (not just greyed) until one is set
               (owner request, 2026-11-25). */}
-          {todoTimeEnabled && form.dueTime.trim() !== '' && (
+          {timeShown && form.dueTime.trim() !== '' && (
           <label
             className={`reminderitem${todoMinutesBeforeDisabled ? ' reminderitem-disabled' : ''}`}
             title={todoMinutesBeforeTooltip}
@@ -787,6 +793,7 @@ export default function TodoDetailForm() {
       }
       const row = todoRes.data as unknown as Row
 
+      setStoredHasTime(!!row.due_time || !!row.done_time)
       setForm({
         priority: (row.priority as 1 | 2 | 3) ?? 1,
         dueDate: row.due_date ?? '',
@@ -1094,7 +1101,7 @@ export default function TodoDetailForm() {
         // cleared" convention as Category/Due Time elsewhere in this app
         // when a gate is off (RequestDetailForm.tsx's own request_time_enabled
         // handling) — an existing value already on the row is left alone.
-        ...(todoDatesEnabled && todoTimeEnabled
+        ...(todoDatesEnabled && timeShown
           ? {
               due_time: form.dueTime.trim() === '' ? null : form.dueTime,
               done_time: form.doneTime.trim() === '' ? null : form.doneTime,
@@ -1112,7 +1119,7 @@ export default function TodoDetailForm() {
         // Re-gated on the Due/Done Time account toggle and Due Time
         // actually being set, same reasoning as the due_time field above.
         reminder_minutes_before_enabled:
-          todoDatesEnabled && todoTimeEnabled && form.dueTime.trim() !== '' && form.reminderMinutesBeforeEnabled,
+          todoDatesEnabled && timeShown && form.dueTime.trim() !== '' && form.reminderMinutesBeforeEnabled,
         reminder_minutes_before_value: form.reminderMinutesBeforeValue,
         // Un-archive-on-clear (owner request, 2026-08-17): a ToDo that was
         // archived returns to active status the moment Done Date is
@@ -1366,7 +1373,7 @@ export default function TodoDetailForm() {
                   onDateChange={(v) => set('dueDate', v)}
                   timeValue={form.dueTime}
                   onTimeChange={(v) => set('dueTime', v)}
-                  timeEnabled={todoTimeEnabled}
+                  timeEnabled={timeShown}
                   dateClassExtra={isOverdue ? 'overdue-date' : ''}
                 />
                 <DateTimeField
@@ -1377,7 +1384,7 @@ export default function TodoDetailForm() {
                   onDateChange={(v) => set('doneDate', v)}
                   timeValue={form.doneTime}
                   onTimeChange={(v) => set('doneTime', v)}
-                  timeEnabled={todoTimeEnabled}
+                  timeEnabled={timeShown}
                   dateInputRef={doneDateRef}
                   dateClassExtra={isDoneLate(form.dueDate, form.doneDate) ? 'overdue-date' : ''}
                 />
@@ -1875,7 +1882,7 @@ export default function TodoDetailForm() {
             setCalendarDialogOpen(false)
             performAddToCalendarDownload(alarms)
           }}
-          hasDueTime={todoDatesEnabled && todoTimeEnabled && form.dueTime.trim() !== ''}
+          hasDueTime={todoDatesEnabled && timeShown && form.dueTime.trim() !== ''}
         />
       </div>
 
@@ -1920,12 +1927,12 @@ export default function TodoDetailForm() {
                     {todoDatesEnabled && (
                       <span className="pdue">
                         {formatMDY(form.dueDate || null)}
-                        {todoTimeEnabled && form.dueTime && <span className="ptime">{'  '}{formatTime12h(form.dueTime)}</span>}
+                        {timeShown && form.dueTime && <span className="ptime">{'  '}{formatTime12h(form.dueTime)}</span>}
                       </span>
                     )}
                     <span className={`pdn${todoDatesEnabled && isDoneLate(form.dueDate, form.doneDate) ? ' late' : ''}`}>
                       {formatMDY(form.doneDate || null)}
-                      {todoDatesEnabled && todoTimeEnabled && form.doneTime && (
+                      {todoDatesEnabled && timeShown && form.doneTime && (
                         <span className="ptime">{'  '}{formatTime12h(form.doneTime)}</span>
                       )}
                     </span>
