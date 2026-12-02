@@ -10905,3 +10905,43 @@ link is built only after the stack is proven on Add Contact.
   storedHasTime`, `TodoDetailForm.tsx`) — the option governs adding a time,
   never hiding one already set, same rule as Repeat; previously the
   Reminder notification named a time the screen hid.
+- **Delivery choices: Sending Messages / Overrides for Receiving Messages,
+  Text for account holders — migration 109 confirmed run by Jim,
+  2026-12-02; screens built, senders not yet switched.** Jim's own mockups
+  (Profile, Contact Detail), refined over several rounds; full rules and
+  build plan in `docs/WYP_Notifications_Plan.md` ("Delivery choices").
+  Supersedes the 2026-12-01 "no Text for account holders" and Reminders/All
+  decisions. Rules: a Contact has **Requests by** (`send_by`, unchanged
+  name) and **Reminders by** (new `contacts.reminder_send_by`), Email/Text,
+  pre-filled on Add Contact from Profile's **Sending Messages** defaults
+  (`profiles.default_request_send_by`/`default_reminder_send_by`). Profile's
+  **Overrides for Receiving Messages** (`receive_requests_by`/
+  `receive_request_reminders_by`/`receive_todo_reminders_by`, null = "None"
+  chip = sender's choice stands, email for ToDos) override the sender
+  whenever the recipient has a WYP account, judged by the **recipient's own
+  tier** — a deliberate exception to "rights come from the issuer": how you
+  are reached is your own subscription's benefit. Text and Device
+  Notification are Subscriber-only, except ToDo Reminders by Device
+  Notification (free). No Device Notification as a sending choice (moot,
+  since a WYP recipient's own override decides). A trigger silently refuses
+  a *new* Subscriber-only choice from a Free account but never clears an
+  existing one (lapsed settings return on resubscribe; send time falls back
+  to email). Account holder's own number: `profiles.sms_phone` + consent
+  columns, written only via `request_my_sms_confirmation()`; Profile shows
+  Mobile Phone + a consent checkbox only once Text is chosen, Save calls new
+  `/api/sms/confirm-own-phone` which texts "reply YES," and `sms/inbound`
+  now also calls `confirm_profile_sms_by_phone()`/
+  `set_profile_sms_opt_out_by_phone()`. Server-only
+  `get_recipient_delivery(email)` (service_role) finds a Contact's account
+  settings without exposing them to the sender. New
+  `app/src/lib/delivery.ts` resolver (`planTodoReminderDelivery`,
+  `planRequestDelivery`, `lookupRecipientDelivery`) — **not yet called by
+  any sender**; until step 3, Profile also writes `notify_via` so ToDo push
+  keeps working. Screens: Profile (First/Last Name on one row, the two
+  sections, locked chips for Free), Add Contact/Contact Detail ("Send
+  Messages to this Contact," two rows; first Text on either row opens the
+  approval dialog), Contacts list (Text if either row is Text). New CSS:
+  `.dlvrow`, `.sectnote`, `.textblock`; `.is-invalid` now also applies on
+  `.ffloat`/`.phone-row`. **Jim to do**: confirm the Twilio campaign covers
+  texts to account holders who opt in on Profile. `npx tsc --noEmit`/`npm
+  run lint` clean; not yet tried in a browser.

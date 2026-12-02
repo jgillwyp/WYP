@@ -102,6 +102,17 @@ export async function POST(request: Request) {
         // 0 means no Contact's sms_consent_phone matched this number exactly.
         console.log('[sms/inbound] ' + fn, { from, contactsUpdated: data })
       }
+      // Account holders texting themselves (Profile, migration 109): YES
+      // confirms the number, STOP pauses it. Same reply, both kinds of
+      // record — one phone can be a Contact for someone else and an account
+      // holder's own number at the same time.
+      const profileFn = isStop ? 'set_profile_sms_opt_out_by_phone' : 'confirm_profile_sms_by_phone'
+      const { data: pData, error: pError } = await sb.rpc(profileFn, { p_phone: from })
+      if (pError) {
+        console.error('[sms/inbound] ' + profileFn + ' failed', { from, error: pError.message })
+      } else {
+        console.log('[sms/inbound] ' + profileFn, { from, profilesUpdated: pData })
+      }
     } else {
       console.error('[sms/inbound] Supabase service role not configured')
     }

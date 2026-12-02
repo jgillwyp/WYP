@@ -19,13 +19,24 @@ import { type PushPermission, getPushPermission, isPushCapable, requestPushPermi
  * Last Name, Display Name and Time Zone. All four already have UPDATE
  * grants to authenticated (Week 1 + migration 013), so no migration.
  *
- * "Reminders and Notifications" (2026-12-01, migration 108,
- * docs/WYP_Notifications_Plan.md) — Send by: Email / Device Notification,
- * and for Device Notification, Send Notifications for: Reminders / All. Shown only
- * inside the installed app (push needs it). Choosing Device Notification asks
- * the phone for permission first; if refused, the choice stays Email. The
- * "This device" line reports the phone's own setting, since the app can't
- * ask twice — the person has to turn it back on in Settings.
+ * Delivery choices (2026-12-02, migration 109, Jim's approved mockup,
+ * docs/WYP_Notifications_Plan.md "Delivery choices"). Replaces the
+ * 2026-12-01 Send by / Send Notifications for section:
+ *   - Sending Messages: Requests by / Reminders by (Email / Text), the
+ *     defaults copied onto each new Contact.
+ *   - Overrides for Receiving Messages: Requests by / Request Reminders by /
+ *     ToDo Reminders by (None / Email / Text / Device Notification). None is
+ *     stored as null and means the sender's choice stands (email for ToDos).
+ *   - Text and Device Notification are Subscriber-only (locked chips for a
+ *     Free account), except ToDo Reminders by Device Notification.
+ *   - Choosing Text shows Mobile Phone + a consent checkbox; Save texts
+ *     "reply YES" (/api/sms/confirm-own-phone) and the inbound webhook
+ *     confirms the number.
+ *   - Shown in the browser too. Choosing Device Notification inside the app
+ *     asks the phone for permission first; the "This device" line shows
+ *     only inside the app.
+ * notify_via is still written (push when ToDo Reminders = Device
+ * Notification) until the cron jobs switch to delivery.ts.
  *
  * Save stays disabled until something actually changes (same dirty-check
  * idea as Request/ToDo Detail), then saves and returns to wherever the
@@ -33,13 +44,20 @@ import { type PushPermission, getPushPermission, isPushCapable, requestPushPermi
  * router.back() — same as Contact Detail.
  */
 
+type SendChoice = 'email' | 'text'
+type RecvChoice = 'none' | 'email' | 'text' | 'push'
+
 type ProfileState = {
   firstName: string
   lastName: string
   displayName: string
   timeZone: string
-  notifyVia: 'email' | 'push'
-  pushScope: 'reminders' | 'all'
+  sendReq: SendChoice
+  sendRem: SendChoice
+  recvReq: RecvChoice
+  recvRem: RecvChoice
+  recvTodo: RecvChoice
+  phone: string
 }
 
 const emptyState: ProfileState = {
@@ -47,16 +65,56 @@ const emptyState: ProfileState = {
   lastName: '',
   displayName: '',
   timeZone: '',
-  notifyVia: 'email',
-  pushScope: 'reminders',
+  sendReq: 'email',
+  sendRem: 'email',
+  recvReq: 'none',
+  recvRem: 'none',
+  recvTodo: 'none',
+  phone: '',
 }
 
-const REACH_NOTE = {
-  email: 'Reminders and everything else come by email.',
-  reminders: 'Reminders (including Overdue notices) come as notifications on this phone. Everything else comes by email.',
-  all: 'Reminders and everything else come as notifications on this phone.',
+type SmsStatus = {
+  phone: string | null
+  requestedAt: string | null
+  givenAt: string | null
+  optedOutAt: string | null
 }
-const PUSH_TAIL = ' If the app can\x27t be reached, we use email. Your phone\x27s own notification settings control how they appear.'
+
+const CHOICE_LABEL: Record<RecvChoice, string> = {
+  none: 'None',
+  email: 'Email',
+  text: 'Text',
+  push: 'Device Notification',
+}
+
+function asRecv(v: unknown): RecvChoice {
+  return v === 'email' || v === 'text' || v === 'push' ? v : 'none'
+}
+function recvToDb(v: RecvChoice): string | null {
+  return v === 'none' ? null : v
+}
+
+// Same US-only helpers as ContactDetailForm.tsx (duplicated per this
+// codebase's small-helper convention).
+function normalizeUsPhoneToE164(input: string): string | null {
+  const digits = input.replace(/\D/g, '')
+  if (digits.length === 10) return `+1${digits}`
+  if (digits.length === 11 && digits.startsWith('1')) return `+${digits}`
+  return null
+}
+function formatE164ForDisplay(e164: string | null): string {
+  if (!e164) return ''
+  const digits = e164.replace(/^\+1/, '')
+  if (digits.length !== 10) return e164
+  return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`
+}
+
+const LockGlyph = () => (
+  <svg className="lockglyph" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <rect x="4" y="10.5" width="16" height="10" rx="2" stroke="currentColor" strokeWidth="2.2" />
+    <path d="M8 10.5V7.5a4 4 0 1 1 8 0v3" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+  </svg>
+)
 
 export default function ProfileForm() {
   const router = useRouter()
@@ -92,6 +150,14 @@ export default function ProfileForm() {
   // section (2026-12-01, first Android test).
   const [pushError, setPushError] = useState<string | null>(null)
 
+  const [tier, setTier] = useState<'free' | 'subscriber'>('free')
+  const [sms, setSms] = useState<SmsStatus>({ phone: null, requestedAt: null, givenAt: null, optedOutAt: null })
+  const [consentChecked, setConsentChecked] = useState(false)
+  const [phoneInvalid, setPhoneInvalid] = useState(false)
+  const [consentInvalid, setConsentInvalid] = useState(false)
+  const [smsMessage, setSmsMessage] = useState<string | null>(null)
+  const [resending, setResending] = useState(false)
+
   useEffect(() => {
     if (!isPushCapable()) return
     let cancelled = false
@@ -111,15 +177,22 @@ export default function ProfileForm() {
     }
   }, [])
 
-  async function chooseAppNotifications() {
-    if (form.notifyVia === 'push') return
+  // Device Notification on a Receiving row. Inside the app, ask the phone
+  // for permission first; if refused, the row keeps its current choice. In
+  // a browser, just select it (the note explains it needs the app).
+  async function choosePush(key: 'recvReq' | 'recvRem' | 'recvTodo') {
+    if (form[key] === 'push') return
+    if (!pushCapable) {
+      set(key, 'push')
+      return
+    }
     setAskingPermission(true)
     try {
       let perm = await getPushPermission()
       if (perm === 'prompt') perm = await requestPushPermission()
       setDevicePermission(perm)
       setPushError(null)
-      if (perm === 'granted') set('notifyVia', 'push')
+      if (perm === 'granted') set(key, 'push')
     } catch (err) {
       setPushError(err instanceof Error ? err.message : String(err))
     } finally {
@@ -142,7 +215,9 @@ export default function ProfileForm() {
 
       const { data, error: profileError } = await supabase
         .from('profiles')
-        .select('first_name, last_name, display_name, time_zone, notify_via, push_scope')
+        .select(
+          'first_name, last_name, display_name, time_zone, tier, default_request_send_by, default_reminder_send_by, receive_requests_by, receive_request_reminders_by, receive_todo_reminders_by, sms_phone, sms_consent_requested_at, sms_consent_given_at, sms_opted_out_at'
+        )
         .eq('id', userData.user.id)
         .single()
       if (cancelled) return
@@ -158,9 +233,20 @@ export default function ProfileForm() {
         lastName: (data.last_name as string | null) ?? '',
         displayName: (data.display_name as string | null) ?? '',
         timeZone: storedZone ?? detectBrowserTimeZone(),
-        notifyVia: data.notify_via === 'push' ? 'push' : 'email',
-        pushScope: data.push_scope === 'all' ? 'all' : 'reminders',
+        sendReq: data.default_request_send_by === 'text' ? 'text' : 'email',
+        sendRem: data.default_reminder_send_by === 'text' ? 'text' : 'email',
+        recvReq: asRecv(data.receive_requests_by),
+        recvRem: asRecv(data.receive_request_reminders_by),
+        recvTodo: asRecv(data.receive_todo_reminders_by),
+        phone: formatE164ForDisplay((data.sms_phone as string | null) ?? null),
       }
+      setTier(data.tier === 'subscriber' ? 'subscriber' : 'free')
+      setSms({
+        phone: (data.sms_phone as string | null) ?? null,
+        requestedAt: (data.sms_consent_requested_at as string | null) ?? null,
+        givenAt: (data.sms_consent_given_at as string | null) ?? null,
+        optedOutAt: (data.sms_opted_out_at as string | null) ?? null,
+      })
       // Snapshot what is actually stored, so a browser-detected fallback
       // zone (no stored zone yet) counts as a change worth saving.
       setInitial({ ...loaded, timeZone: storedZone ?? '' })
@@ -198,8 +284,24 @@ export default function ProfileForm() {
       form.lastName.trim() !== initial.lastName.trim() ||
       form.displayName.trim() !== initial.displayName.trim() ||
       (selectedTimeZone ?? form.timeZone) !== initial.timeZone ||
-      form.notifyVia !== initial.notifyVia ||
-      form.pushScope !== initial.pushScope)
+      form.sendReq !== initial.sendReq ||
+      form.sendRem !== initial.sendRem ||
+      form.recvReq !== initial.recvReq ||
+      form.recvRem !== initial.recvRem ||
+      form.recvTodo !== initial.recvTodo ||
+      form.phone.trim() !== initial.phone.trim())
+
+  const isSubscriber = tier === 'subscriber'
+  const recvKeys = ['recvReq', 'recvRem', 'recvTodo'] as const
+  const anyRecvText = recvKeys.some((k) => form[k] === 'text')
+  const anyRecvPush = recvKeys.some((k) => form[k] === 'push')
+  const typedPhone = normalizeUsPhoneToE164(form.phone)
+  const samePhone = typedPhone !== null && typedPhone === sms.phone
+  const phoneConfirmed = samePhone && !!sms.givenAt && !sms.optedOutAt
+  const phoneAwaiting = samePhone && !!sms.requestedAt && !sms.givenAt && !sms.optedOutAt
+  // A new confirmation text goes out on Save when Text is chosen and this
+  // number isn't already confirmed or already waiting for a YES.
+  const needsConfirmation = isSubscriber && anyRecvText && !phoneConfirmed && !phoneAwaiting
 
   // Same footer-hiding behavior as Add Contact's Time Zone field.
   const footerHidden = isKeyboardDevice() && showTimeZoneResults
@@ -218,7 +320,40 @@ export default function ProfileForm() {
     setDisplayNameInvalid(!hasDisplayName)
     setTimeZoneInvalid(!hasTimeZone)
 
-    return hasFirstName && hasLastName && hasDisplayName && hasTimeZone
+    const phoneOk = !needsConfirmation || typedPhone !== null
+    const consentOk = !needsConfirmation || consentChecked
+    setPhoneInvalid(!phoneOk)
+    setConsentInvalid(!consentOk)
+
+    return hasFirstName && hasLastName && hasDisplayName && hasTimeZone && phoneOk && consentOk
+  }
+
+  async function sendConfirmationText(phone: string): Promise<string> {
+    const { data: sessionData } = await supabase.auth.getSession()
+    const accessToken = sessionData.session?.access_token
+    if (!accessToken) return 'Your session has expired. Sign in again to get the confirmation text.'
+    try {
+      const res = await fetch('/api/sms/confirm-own-phone', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({ phone }),
+      })
+      const result = (await res.json()) as { sent?: boolean; reason?: string }
+      if (result.sent) {
+        return `We texted ${formatE164ForDisplay(phone)}. Reply YES to that text to start getting messages by text.`
+      }
+      if (result.reason === 'already_confirmed') return 'This number is already confirmed.'
+      return 'Your settings were saved, but the confirmation text could not be sent. Try Resend below.'
+    } catch {
+      return 'Your settings were saved, but the confirmation text could not be sent. Try Resend below.'
+    }
+  }
+
+  async function handleResend() {
+    if (!sms.phone) return
+    setResending(true)
+    setSmsMessage(await sendConfirmationText(sms.phone))
+    setResending(false)
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -241,8 +376,13 @@ export default function ProfileForm() {
         last_name: form.lastName.trim(),
         display_name: form.displayName.trim(),
         time_zone: selectedTimeZone,
-        notify_via: form.notifyVia,
-        push_scope: form.pushScope,
+        default_request_send_by: form.sendReq,
+        default_reminder_send_by: form.sendRem,
+        receive_requests_by: recvToDb(form.recvReq),
+        receive_request_reminders_by: recvToDb(form.recvRem),
+        receive_todo_reminders_by: recvToDb(form.recvTodo),
+        // Kept in step until the cron jobs read receive_todo_reminders_by.
+        notify_via: form.recvTodo === 'push' ? 'push' : 'email',
       })
       .eq('id', userData.user.id)
       .select('id')
@@ -255,8 +395,65 @@ export default function ProfileForm() {
       return
     }
 
+    if (needsConfirmation && typedPhone) {
+      const message = await sendConfirmationText(typedPhone)
+      setSms({ phone: typedPhone, requestedAt: new Date().toISOString(), givenAt: null, optedOutAt: null })
+      setConsentChecked(false)
+      setInitial({ ...form, timeZone: selectedTimeZone ?? form.timeZone })
+      setSmsMessage(message)
+      setSaving(false)
+      return
+    }
+
     setSaving(false)
     router.back()
+  }
+
+  // One chip row. Locked (padlock, aria-disabled) for a Subscriber-only
+  // choice on a Free account, per §6.22.
+  function choiceRow<K extends 'sendReq' | 'sendRem' | 'recvReq' | 'recvRem' | 'recvTodo'>(
+    key: K,
+    label: string,
+    options: readonly ProfileState[K][],
+    subscriberOnly: readonly ProfileState[K][]
+  ) {
+    const labelId = `dlv-${key}`
+    return (
+      <div className="dlvrow">
+        <span className="sublabel" id={labelId}>
+          {label}
+        </span>
+        <div className="chippair" role="radiogroup" aria-labelledby={labelId}>
+          {options.map((opt) => {
+            const locked = !isSubscriber && subscriberOnly.includes(opt)
+            if (locked) {
+              return (
+                <button key={opt} className="chip is-locked" type="button" aria-disabled="true">
+                  <LockGlyph />
+                  {CHOICE_LABEL[opt as RecvChoice]}
+                </button>
+              )
+            }
+            const selected = form[key] === opt
+            return (
+              <button
+                key={opt}
+                className={`chip${selected ? ' selected' : ''}`}
+                type="button"
+                aria-pressed={selected}
+                disabled={opt === 'push' && askingPermission}
+                onClick={() => {
+                  if (opt === 'push') choosePush(key as 'recvReq' | 'recvRem' | 'recvTodo')
+                  else set(key, opt)
+                }}
+              >
+                {CHOICE_LABEL[opt as RecvChoice]}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+    )
   }
 
   return (
@@ -301,42 +498,44 @@ export default function ProfileForm() {
                   </div>
                 </div>
 
-                <div className={`fgroup ffloat${firstNameInvalid ? ' is-invalid' : ''}`} style={{ marginTop: 14 }}>
-                  <input
-                    className="finput req"
-                    id="pfn"
-                    type="text"
-                    autoComplete="given-name"
-                    placeholder=" "
-                    value={form.firstName}
-                    onChange={(e) => {
-                      set('firstName', e.target.value)
-                      if (firstNameInvalid) setFirstNameInvalid(false)
-                    }}
-                  />
-                  <label className="flabel" htmlFor="pfn">
-                    First Name
-                  </label>
-                  {firstNameInvalid && <p className="ferror">Enter a First Name.</p>}
-                </div>
-
-                <div className={`fgroup ffloat${lastNameInvalid ? ' is-invalid' : ''}`}>
-                  <input
-                    className="finput req"
-                    id="pln"
-                    type="text"
-                    autoComplete="family-name"
-                    placeholder=" "
-                    value={form.lastName}
-                    onChange={(e) => {
-                      set('lastName', e.target.value)
-                      if (lastNameInvalid) setLastNameInvalid(false)
-                    }}
-                  />
-                  <label className="flabel" htmlFor="pln">
-                    Last Name
-                  </label>
-                  {lastNameInvalid && <p className="ferror">Enter a Last Name.</p>}
+                {/* First and Last Name share one row (Jim, 2026-12-02). */}
+                <div className="fgroup frow" style={{ marginTop: 14, alignItems: 'flex-start' }}>
+                  <span className={`ffloat${firstNameInvalid ? ' is-invalid' : ''}`} style={{ flex: '1 1 0%', minWidth: 0 }}>
+                    <input
+                      className="finput req"
+                      id="pfn"
+                      type="text"
+                      autoComplete="given-name"
+                      placeholder=" "
+                      value={form.firstName}
+                      onChange={(e) => {
+                        set('firstName', e.target.value)
+                        if (firstNameInvalid) setFirstNameInvalid(false)
+                      }}
+                    />
+                    <label className="flabel" htmlFor="pfn">
+                      First Name
+                    </label>
+                    {firstNameInvalid && <p className="ferror">Enter a First Name.</p>}
+                  </span>
+                  <span className={`ffloat${lastNameInvalid ? ' is-invalid' : ''}`} style={{ flex: '1 1 0%', minWidth: 0 }}>
+                    <input
+                      className="finput req"
+                      id="pln"
+                      type="text"
+                      autoComplete="family-name"
+                      placeholder=" "
+                      value={form.lastName}
+                      onChange={(e) => {
+                        set('lastName', e.target.value)
+                        if (lastNameInvalid) setLastNameInvalid(false)
+                      }}
+                    />
+                    <label className="flabel" htmlFor="pln">
+                      Last Name
+                    </label>
+                    {lastNameInvalid && <p className="ferror">Enter a Last Name.</p>}
+                  </span>
                 </div>
 
                 <div className={`fgroup ffloat${displayNameInvalid ? ' is-invalid' : ''}`}>
@@ -422,78 +621,138 @@ export default function ProfileForm() {
                   <span>Your ToDo Reminders are sent by this time zone.</span>
                 </div>
 
-                {pushCapable && (
-                  <>
-                    <div className="fsection">Reminders and Notifications</div>
-                    <div className="fgroup">
-                      <div className="sendrow stacked">
-                        <div className="sendline">
-                          <span className="sublabel" id="reach-label">
-                            Send by
+                <div className="fsection">Sending Messages</div>
+                <div className="sectnote">Used for each new Contact. You can change them on the Contact.</div>
+                <div className="fgroup">
+                  <div className="sendrow stacked">
+                    {choiceRow('sendReq', 'Requests by', ['email', 'text'] as const, ['text'] as const)}
+                    {choiceRow('sendRem', 'Reminders by', ['email', 'text'] as const, ['text'] as const)}
+                    <div className="gatenote">
+                      {isSubscriber
+                        ? 'Texting a Contact starts after they approve it; until then, email is used. A Contact with their own Would You Please account chooses how they receive messages.'
+                        : 'Sending by Text is available with a subscription, see Subscription Features below.'}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="fsection">Overrides for Receiving Messages</div>
+                <div className="sectnote">
+                  How you get Requests and Reminders, whoever sends them. None means the sender&rsquo;s choice is
+                  used.
+                </div>
+                <div className="fgroup">
+                  <div className="sendrow stacked">
+                    {choiceRow('recvReq', 'Requests by', ['none', 'email', 'text', 'push'] as const, ['text', 'push'] as const)}
+                    {choiceRow('recvRem', 'Request Reminders by', ['none', 'email', 'text', 'push'] as const, ['text', 'push'] as const)}
+                    {choiceRow('recvTodo', 'ToDo Reminders by', ['none', 'email', 'text', 'push'] as const, ['text'] as const)}
+
+                    {isSubscriber && anyRecvText && (
+                      <div className="textblock">
+                        <div className={`phone-row${phoneInvalid ? ' is-invalid' : ''}`}>
+                          <button className="ccode opt" type="button" aria-label="Country code, United States, +1">
+                            US&nbsp;+1 <span className="caret">&#9662;</span>
+                          </button>
+                          <span className="ffloat" style={{ flex: '1 1 auto', minWidth: 0, display: 'block' }}>
+                            <input
+                              className="finput req"
+                              id="pph"
+                              type="tel"
+                              autoComplete="tel-national"
+                              inputMode="tel"
+                              placeholder=" "
+                              value={form.phone}
+                              onChange={(e) => {
+                                set('phone', e.target.value)
+                                if (phoneInvalid) setPhoneInvalid(false)
+                                setSmsMessage(null)
+                              }}
+                            />
+                            <label className="flabel" htmlFor="pph">
+                              Mobile Phone
+                            </label>
                           </span>
-                          <div className="chippair" role="radiogroup" aria-labelledby="reach-label">
-                            <button
-                              className={`chip${form.notifyVia === 'email' ? ' selected' : ''}`}
-                              type="button"
-                              aria-pressed={form.notifyVia === 'email'}
-                              onClick={() => set('notifyVia', 'email')}
-                            >
-                              Email
-                            </button>
-                            <button
-                              className={`chip${form.notifyVia === 'push' ? ' selected' : ''}`}
-                              type="button"
-                              aria-pressed={form.notifyVia === 'push'}
-                              disabled={askingPermission}
-                              onClick={chooseAppNotifications}
-                            >
-                              Device Notification
-                            </button>
-                          </div>
                         </div>
-                        {form.notifyVia === 'push' && (
-                          <div className="subchoice">
-                            <span className="sublabel" id="scope-label">
-                              Send Notifications for
-                            </span>
-                            <div className="chippair" role="radiogroup" aria-labelledby="scope-label">
-                              <button
-                                className={`chip${form.pushScope === 'reminders' ? ' selected' : ''}`}
-                                type="button"
-                                aria-pressed={form.pushScope === 'reminders'}
-                                onClick={() => set('pushScope', 'reminders')}
-                              >
-                                Reminders
-                              </button>
-                              <button
-                                className={`chip${form.pushScope === 'all' ? ' selected' : ''}`}
-                                type="button"
-                                aria-pressed={form.pushScope === 'all'}
-                                onClick={() => set('pushScope', 'all')}
-                              >
-                                All
-                              </button>
+                        {phoneInvalid && <p className="ferror">Enter a 10-digit mobile number.</p>}
+
+                        {needsConfirmation && (
+                          <>
+                            <label className="checkrow" style={{ marginTop: 8 }}>
+                              <input
+                                type="checkbox"
+                                checked={consentChecked}
+                                onChange={(e) => {
+                                  setConsentChecked(e.target.checked)
+                                  if (consentInvalid) setConsentInvalid(false)
+                                }}
+                              />
+                              <span className="checktext" style={{ fontWeight: 400 }}>
+                                I agree to receive text messages from Would You Please at this number for Requests and
+                                Reminders. Message frequency varies. Message and data rates may apply. Reply STOP to
+                                stop, HELP for help.
+                              </span>
+                            </label>
+                            {consentInvalid && <p className="ferror">Check the box to agree to text messages.</p>}
+                            <div className="gatenote">
+                              Saving sends a confirmation text to this number. Until you reply YES, these come by
+                              email.
                             </div>
+                          </>
+                        )}
+                        {phoneConfirmed && (
+                          <div className="gatenote">{`Confirmed text number: ${formatE164ForDisplay(sms.phone)}`}</div>
+                        )}
+                        {phoneAwaiting && (
+                          <div className="gatenote">
+                            Waiting for your YES reply to the text we sent. Until then, these come by email.{' '}
+                            <button type="button" className="linkbtn" onClick={handleResend} disabled={resending}>
+                              {resending ? 'Resending…' : 'Resend'}
+                            </button>
                           </div>
                         )}
-                        <div className="gatenote">
-                          {form.notifyVia === 'push' ? REACH_NOTE[form.pushScope] + PUSH_TAIL : REACH_NOTE.email}
-                        </div>
+                        {samePhone && sms.optedOutAt && (
+                          <div className="gatenote">
+                            You replied STOP, so these come by email. Reply START to that number to resume.
+                          </div>
+                        )}
+                        {smsMessage && (
+                          <div className="gatenote" role="status">
+                            <b>{smsMessage}</b>
+                          </div>
+                        )}
                       </div>
+                    )}
+
+                    <div className="gatenote">
+                      {!isSubscriber
+                        ? 'Receiving by Text, and Requests or Request Reminders by Device Notification, are available with a subscription. ToDo Reminders by Device Notification are free in the Would You Please app.'
+                        : anyRecvPush
+                          ? 'Device Notifications need the Would You Please app on your phone with notifications allowed; otherwise they come by email.'
+                          : null}
                     </div>
-                    <div className="lockrow">
-                      <span>
-                        {pushError
-                          ? `This device: notifications could not be checked (${pushError}).`
-                          : devicePermission === 'granted'
-                          ? 'This device: notifications are allowed.'
-                          : devicePermission === 'denied'
-                            ? 'This device: notifications are turned off for Would You Please, so Reminders come by email. To turn them on, open the phone’s Settings, then Notifications, then Would You Please.'
-                            : 'This device: choosing Device Notification will ask to allow notifications.'}
-                      </span>
-                    </div>
-                  </>
-                )}
+                    {!isSubscriber && anyRecvPush && (
+                      <div className="gatenote">
+                        Device Notifications need the Would You Please app on your phone with notifications allowed;
+                        otherwise they come by email.
+                      </div>
+                    )}
+                    {pushCapable && anyRecvPush && (
+                      <div className="lockrow">
+                        <span>
+                          {pushError
+                            ? `This device: notifications could not be checked (${pushError}).`
+                            : devicePermission === 'granted'
+                              ? 'This device: notifications are allowed.'
+                              : devicePermission === 'denied'
+                                ? 'This device: notifications are turned off for Would You Please, so these come by email. To turn them on, open the phone’s Settings, then Notifications, then Would You Please.'
+                                : 'This device: choosing Device Notification will ask to allow notifications.'}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <div className="lockrow">
+                  <span>Other messages (your Requests marked Done, summaries, account notices) come by email.</span>
+                </div>
 
                 {error && (
                   <p className="ferror" role="alert" style={{ marginTop: 10 }}>

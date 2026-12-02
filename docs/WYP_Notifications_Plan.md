@@ -1,8 +1,143 @@
 # WYP Notifications Plan — push notifications and the Profile screen
 
-Drafted 2026-12-01. Status: **Profile screen built (step 1); push code
-written for ToDo Reminders and Overdue (step 2), waiting on Apple/Firebase
-setup and migration 108.**
+Drafted 2026-12-01. Status: **Profile screen built; push working on Android
+and iPhone for ToDo Reminders and Overdue. Delivery-choices redesign
+(Sending / Receiving Messages, Text for account holders) planned
+2026-12-02, not yet built — see the next section.**
+
+## Delivery choices — build plan (approved mockups, 2026-12-02)
+
+Mockups: `design/screens/WYP_profile_palette1.html`,
+`design/screens/WYP_contact_detail_palette1.html`. Supersedes the
+2026-12-01 decisions "No Text option for the account holder" and the
+Reminders / All push choice.
+
+**Rules (Jim, 2026-12-02)**
+
+1. **Sending Messages** on Profile are the defaults copied onto each new
+   Contact: Requests by and Reminders by, each Email or Text. Each Contact
+   can be changed on Contact Detail. No Device Notification as a sending
+   choice.
+2. **Receiving Messages** on Profile override the sender's choice whenever
+   the recipient has a WYP account: Requests by, Request Reminders by, ToDo
+   Reminders by, each Email, Text or Device Notification.
+3. **Text and Device Notification are Subscriber-only**, except ToDo
+   Reminders by Device Notification, which is free. For receiving, the
+   *recipient's* own tier decides (a deliberate exception to the "rights
+   come from the issuer" rule: how you are reached is your own
+   subscription's benefit, and it pays for your texts).
+4. **Phone + text approval** appear on Profile only once Text is chosen in
+   a Receiving row. Until the number is confirmed, those messages go by
+   email.
+5. **Fallbacks:** Device Notification falls back to email when no device can
+   be reached; Text falls back to email when there is no confirmed number,
+   the person replied STOP, or the subscription lapsed. Settings are kept
+   on a lapse and work again on resubscribe (gates govern choosing, the
+   send-time check governs delivery).
+6. Everything else (your Requests marked Done, digests, account notices)
+   stays email.
+
+**Step 1 — Migration 109**
+
+- `contacts.reminder_send_by` (`email` / `text`, default `email`),
+  backfilled from `send_by`. `send_by` keeps its column name and now means
+  "Requests by." One text approval per Contact covers both rows.
+- `profiles.default_request_send_by`, `default_reminder_send_by`
+  (`email` / `text`, default `email`): the Sending Messages defaults.
+- `profiles.receive_requests_by`, `receive_request_reminders_by`,
+  `receive_todo_reminders_by` (`email` / `text` / `push`). Backfill
+  `receive_todo_reminders_by = 'push'` where `notify_via = 'push'`.
+  `notify_via` / `push_scope` are left in place, unused, for one cycle.
+- `profiles.sms_phone`, `sms_consent_requested_at`, `sms_consent_given_at`,
+  `sms_opted_out_at` for the account holder's own number. Written only
+  through two SECURITY DEFINER functions (request / confirm), never a column
+  grant, same posture as `contacts.sms_consent_*`.
+- Column grants (`authenticated`) for the five choice columns, plus a
+  trigger that refuses a Subscriber-only value from a Free account (the
+  locked chip is a courtesy).
+- A service-role lookup from a Contact's email to that account's receiving
+  settings, tier and confirmed phone (extends the existing
+  `get_account_status_by_email()` idea).
+
+**Step 2 — One shared resolver, `app/src/lib/delivery.ts`**
+
+`resolveDelivery(kind, …)` → the channel to try first, then email.
+`kind` is `request`, `request_reminder` or `todo_reminder`.
+
+- ToDo Reminder: the owner's `receive_todo_reminders_by`.
+- Request / Request Reminder: if the Contact's email belongs to a WYP
+  account, that account's `receive_*` setting and tier; otherwise the
+  Contact's `send_by` / `reminder_send_by`, the sender's tier and the
+  Contact's text approval (today's `contactSmsNumber()`).
+- Push uses `sendPushToUser()`; Text uses `sendSms()`; anything that fails
+  falls through to the existing email.
+
+**Step 3 — Wire every sender to the resolver**
+
+- Initial Request (`send-request`) and the "UPDATED:" notice
+  (`send-request-update`, email-only today) use `request`.
+- Day before / Day of / Day after (`cron/tick` A1, A1b, B), Minutes before
+  (`cron/minutes-before`, Request branch) and the manual Send Reminder
+  (`send-reminder`) use `request_reminder`.
+- ToDo phases (A2, A2b, A3, Minutes before ToDo branch) switch from
+  `notify_via` to `todo_reminder`, gaining Text. New short ToDo SMS body in
+  `sms.ts`.
+- Push to a recipient opens `/requests/[id]/respond`.
+
+**Step 4 — Screens**
+
+- Profile: First/Last on one row, Sending and Receiving sections, phone +
+  consent checkbox, "This device" line (app only). Replaces the Send by /
+  Send Notifications for section.
+- Add Contact / Contact Detail: two rows; Add Contact pre-fills from the
+  Profile defaults. Choosing Text on either row starts the existing Contact
+  approval email (once).
+- Contacts list shows Text if either row is Text.
+
+**Step 5 — Texting the account holder**
+
+- Saving Text with a new number sends: "Would You Please: reply YES to get
+  your Requests and Reminders by text. Reply STOP to stop." A YES reply
+  confirms it.
+- `sms/inbound` matches `profiles.sms_phone` as well as Contacts for
+  YES / STOP / START.
+- Twilio: confirm the "Low Volume Mixed" campaign covers texts to account
+  holders who opt in on Profile; update the opt-in description and add a
+  Profile screenshot if needed (Jim).
+
+**Step 6 — Wording**
+
+- Subscription Features: "Receiving Messages Control — choose Email, Text
+  or Device Notification for the Requests and Reminders sent to you,
+  whoever sends them." Comparison row: Free "Email (ToDo Reminders also by
+  Device Notification)", Subscriber "Email, Text or Device Notification".
+  `SubscriptionPanels.tsx` plus the hand-synced landing mockup, one-pager
+  and Subscribe mockup.
+- Privacy Policy: account holders can choose texts to their own number.
+- Help topics that describe Reminder delivery.
+
+**Build order:** Steps 1–2, then 4 (screens, so settings can be saved),
+then 3, then 5, then 6. Each step is shippable on its own because the
+resolver falls back to email.
+
+**Resolved (Jim, 2026-12-02)**
+
+1. The section is titled **"Overrides for Receiving Messages"** and each row
+   starts with a **None** chip (the default): no override, the sender's
+   choice stands. Stored as null. For ToDo Reminders, None means email.
+2. The account holder's number is confirmed by a reply of **YES**.
+
+**Progress (2026-12-02):**
+- Step 1: migration 109 confirmed run.
+- Step 2: `app/src/lib/delivery.ts` written, not yet called by any sender.
+- Step 4 (screens): Profile, Add Contact, Contact Detail and the Contacts
+  list built. Profile still writes `notify_via` (push when ToDo Reminders =
+  Device Notification) so today's cron keeps working until step 3.
+- Part of step 5 done early so Profile works end to end:
+  `/api/sms/confirm-own-phone` texts "reply YES," and `sms/inbound` now
+  also confirms (YES/START) or pauses (STOP) an account holder's own
+  number.
+- Next: step 3, switch every sender to the resolver.
 
 ## Push, as built 2026-12-01
 

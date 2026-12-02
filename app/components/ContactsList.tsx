@@ -32,6 +32,7 @@ type Contact = {
   phone: string | null
   phone_ext: string | null
   send_by: 'email' | 'text'
+  reminder_send_by: 'email' | 'text' | null
   time_zone: string | null
   notes: string | null
   sms_consent_given_at: string | null
@@ -95,6 +96,12 @@ function TextAwaitingIcon() {
 // contacts.phone_ext column (migration 034) exists only because E.164
 // itself has no room for one, not because this needs its own presentation
 // slot.
+// 2026-12-02 (migration 109): a Contact uses Text if either Requests by
+// (send_by) or Reminders by (reminder_send_by) is Text.
+function usesText(c: Contact): boolean {
+  return c.send_by === 'text' || c.reminder_send_by === 'text'
+}
+
 function phoneWithExt(phone: string, ext: string | null): string {
   return ext ? `${phone} ${ext}` : phone
 }
@@ -153,7 +160,7 @@ export default function ContactsList() {
         const { data, error } = await supabase
           .from('contacts')
           .select(
-            'id, display_name, email, phone, phone_ext, send_by, time_zone, notes, sms_consent_given_at, sms_opted_out_at'
+            'id, display_name, email, phone, phone_ext, send_by, reminder_send_by, time_zone, notes, sms_consent_given_at, sms_opted_out_at'
           )
           .order('display_name')
         if (cancelled) return
@@ -253,10 +260,10 @@ export default function ContactsList() {
           {!loading && !loadError && contacts.length > 0 && (
             <div className="hkrows">
               {contacts.map((c) => {
-                const value = c.send_by === 'text'
+                const value = usesText(c)
                   ? (c.phone ? phoneWithExt(c.phone, c.phone_ext) : '—')
                   : c.email
-                const icon = c.send_by === 'text'
+                const icon = usesText(c)
                   ? (c.sms_consent_given_at && !c.sms_opted_out_at ? <TextApprovedIcon /> : <TextAwaitingIcon />)
                   : <EmailIcon />
                 return (
@@ -312,9 +319,9 @@ export default function ContactsList() {
           <div className="pcon-rows">
             {contacts.length === 0 && <div className="pempty">No Contacts to print.</div>}
             {contacts.map((c) => {
-              const emailText = c.send_by === 'email' ? `${c.email} *` : c.email
+              const emailText = !usesText(c) ? `${c.email} *` : c.email
               const phoneRaw = c.phone ? phoneWithExt(c.phone, c.phone_ext) : ''
-              const phoneText = c.phone ? (c.send_by === 'text' ? `${phoneRaw} *` : phoneRaw) : ''
+              const phoneText = c.phone ? (usesText(c) ? `${phoneRaw} *` : phoneRaw) : ''
               const cnt = counts[c.id]
               return (
                 <div key={c.id} className="pcon-row">

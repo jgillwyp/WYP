@@ -107,7 +107,7 @@ export default function ContactDetailForm() {
   // directly, so clicking Text's confirmation dialog (which sets it
   // immediately, before Save) already counts as a change with no
   // special-casing needed.
-  const [initialForm, setInitialForm] = useState<(ContactFormState & { sendBy: 'email' | 'text' }) | null>(null)
+  const [initialForm, setInitialForm] = useState<(ContactFormState & { sendBy: 'email' | 'text'; reminderSendBy: 'email' | 'text' }) | null>(null)
   // sendBy, SMS consent status (2026-10-13, migration 079) — Text unlocks
   // for subscribers (see the `tier` gate on the chip below); the chip
   // itself only stages the choice, same as every other field here. Save
@@ -116,6 +116,12 @@ export default function ContactDetailForm() {
   // text in Jim's own mockup ("Awaiting a text messaging approval for:
   // [phone]" / "Contact-verified text-to number: [number]").
   const [sendBy, setSendBy] = useState<'email' | 'text'>('email')
+  // Reminders by (2026-12-02, migration 109) — second row beside Requests
+  // by (send_by). One text approval covers both rows; anyText drives every
+  // consent/approval check that used to look at sendBy alone.
+  const [reminderSendBy, setReminderSendBy] = useState<'email' | 'text'>('email')
+  const [smsDialogTarget, setSmsDialogTarget] = useState<'request' | 'reminder'>('request')
+  const anyText = sendBy === 'text' || reminderSendBy === 'text'
   const [smsConsent, setSmsConsent] = useState<{
     given_at: string | null
     phone: string | null
@@ -227,6 +233,7 @@ export default function ContactDetailForm() {
         notes: string | null
         time_zone: string | null
         send_by: 'email' | 'text' | null
+        reminder_send_by: 'email' | 'text' | null
         sms_consent_given_at: string | null
         sms_consent_phone: string | null
         sms_consent_requested_at: string | null
@@ -241,7 +248,7 @@ export default function ContactDetailForm() {
         const result = await supabase
           .from('contacts')
           .select(
-            'display_name, email, phone, phone_ext, notes, time_zone, send_by, sms_consent_given_at, sms_consent_phone, sms_consent_requested_at, sms_opted_out_at'
+            'display_name, email, phone, phone_ext, notes, time_zone, send_by, reminder_send_by, sms_consent_given_at, sms_consent_phone, sms_consent_requested_at, sms_opted_out_at'
           )
           .eq('id', contactId)
           .single()
@@ -262,6 +269,8 @@ export default function ContactDetailForm() {
 
       const loadedSendBy = data.send_by === 'text' ? 'text' : 'email'
       setSendBy(loadedSendBy)
+      const loadedReminderSendBy = data.reminder_send_by === 'text' ? 'text' : 'email'
+      setReminderSendBy(loadedReminderSendBy)
       setSmsConsent({
         given_at: data.sms_consent_given_at,
         phone: data.sms_consent_phone,
@@ -292,7 +301,7 @@ export default function ContactDetailForm() {
         timeZone: resolvedZone,
       }
       setForm(loaded)
-      setInitialForm({ ...loaded, sendBy: loadedSendBy })
+      setInitialForm({ ...loaded, sendBy: loadedSendBy, reminderSendBy: loadedReminderSendBy })
       setSelectedTimeZone(resolvedZone)
       setLoading(false)
 
@@ -322,7 +331,8 @@ export default function ContactDetailForm() {
       form.phoneExt !== initialForm.phoneExt ||
       form.notes !== initialForm.notes ||
       form.timeZone !== initialForm.timeZone ||
-      sendBy !== initialForm.sendBy)
+      sendBy !== initialForm.sendBy ||
+      reminderSendBy !== initialForm.reminderSendBy)
 
   const timeZoneQueryEmpty = form.timeZone.trim() === ''
 
@@ -376,7 +386,7 @@ export default function ContactDetailForm() {
     setError(null)
     if (!validate()) return
 
-    if (sendBy === 'text' && phoneChanged()) {
+    if (anyText && phoneChanged()) {
       setSmsPhoneChangeDialogOpen(true)
       return
     }
@@ -395,6 +405,7 @@ export default function ContactDetailForm() {
         phone: form.phone.trim() || null,
         phone_ext: form.phoneExt.trim() || null,
         send_by: sendBy,
+        reminder_send_by: reminderSendBy,
         notes: form.notes.trim() || null,
         time_zone: selectedTimeZone,
       })
@@ -421,7 +432,7 @@ export default function ContactDetailForm() {
     // Feature-usage tracking (2026-11-23, migration 104) — fired whenever
     // Text is the saved send method at all, independent of the narrower
     // "only re-request consent under these conditions" gate just below.
-    if (sendBy === 'text') {
+    if (anyText) {
       void supabase
         .rpc('log_feature_usage', { p_feature: 'request_texting' })
         .then(({ error }) => {
@@ -429,7 +440,7 @@ export default function ContactDetailForm() {
         })
     }
 
-    if (sendBy === 'text' && ((!smsConsent.given_at && !smsConsent.requested_at) || phoneChanged())) {
+    if (anyText && ((!smsConsent.given_at && !smsConsent.requested_at) || phoneChanged())) {
       try {
         const { data: consentToken } = await supabase.rpc('request_sms_consent', {
           p_contact_id: contactId,
@@ -607,7 +618,7 @@ export default function ContactDetailForm() {
             already built for exactly this "Strip background, text plus a
             button" shape. Resend added 2026-10-21, owner-reported: a
             tester may not easily find the original email. */}
-        {tier === 'subscriber' && sendBy === 'text' && smsConsent.requested_at && !smsConsent.given_at && !smsConsent.opted_out_at && (
+        {tier === 'subscriber' && anyText && smsConsent.requested_at && !smsConsent.given_at && !smsConsent.opted_out_at && (
           <div className="linkband">
             <span style={{ flex: '1 1 220px', minWidth: 0 }}>
               A text messaging approval request was sent on {new Date(smsConsent.requested_at).toLocaleDateString('en-US')}.
@@ -679,7 +690,7 @@ export default function ContactDetailForm() {
                 </button>
                 <span className="ffloat" style={{ flex: '1 1 auto', minWidth: 0, display: 'block' }}>
                   <input
-                    className={`finput${sendBy === 'email' ? ' opt' : ''}`}
+                    className={`finput${anyText ? '' : ' opt'}`}
                     id="ph"
                     type="tel"
                     autoComplete="tel-national"
@@ -699,7 +710,7 @@ export default function ContactDetailForm() {
                   style={{ flex: '0 0 84px', minWidth: 0, display: 'block' }}
                 >
                   <input
-                    className={`finput${sendBy === 'email' ? ' opt' : ''}`}
+                    className={`finput${anyText ? '' : ' opt'}`}
                     id="pext"
                     type="text"
                     autoComplete="off"
@@ -778,47 +789,64 @@ export default function ContactDetailForm() {
               </div>
             </div>
 
+            {/* Send Messages to this Contact (2026-12-02, Jim's approved
+                mockup, migration 109): Requests by (send_by) and Reminders
+                by (reminder_send_by), Email / Text. Text is Subscriber-only.
+                The first Text choice on either row opens the approval
+                dialog; once approval was asked for (or given), or the other
+                row is already Text, Text just selects. */}
             <div className="fgroup">
-              <span className="flabel" id="sendby-label">
-                Send Requests by
-              </span>
-              <div className="sendrow">
-                <div className="chippair" role="radiogroup" aria-labelledby="sendby-label">
-                  <button
-                    className={`chip${sendBy === 'email' ? ' selected' : ''}`}
-                    type="button"
-                    aria-pressed={sendBy === 'email'}
-                    onClick={() => setSendBy('email')}
-                  >
-                    Email
-                  </button>
-                  {/* Unlocked for subscribers 2026-10-13 (migration 079) —
-                      see this file's header comment. Clicking it opens the
-                      explanation dialog rather than selecting Text
-                      immediately; Confirm there is what actually sets
-                      sendBy. Free tier keeps the original .is-locked chip,
-                      unchanged. */}
-                  {tier === 'subscriber' ? (
-                    <button
-                      className={`chip${sendBy === 'text' ? ' selected' : ''}`}
-                      type="button"
-                      aria-pressed={sendBy === 'text'}
-                      onClick={() => {
-                        if (sendBy !== 'text') setSmsDialogOpen(true)
-                      }}
-                    >
-                      Text
-                    </button>
-                  ) : (
-                    <button className="chip is-locked" type="button" aria-disabled="true" aria-pressed={false}>
-                      <svg className="lockglyph" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                        <rect x="4" y="10.5" width="16" height="10" rx="2" stroke="currentColor" strokeWidth="2.2" />
-                        <path d="M8 10.5V7.5a4 4 0 1 1 8 0v3" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-                      </svg>
-                      Text
-                    </button>
-                  )}
-                </div>
+              <span className="flabel">Send Messages to this Contact</span>
+              <div className="sendrow stacked">
+                {([
+                  ['request', 'Requests by', sendBy, setSendBy],
+                  ['reminder', 'Reminders by', reminderSendBy, setReminderSendBy],
+                ] as const).map(([target, label, value, setValue]) => (
+                  <div className="dlvrow" key={target}>
+                    <span className="sublabel" id={`sendby-${target}`}>
+                      {label}
+                    </span>
+                    <div className="chippair" role="radiogroup" aria-labelledby={`sendby-${target}`}>
+                      <button
+                        className={`chip${value === 'email' ? ' selected' : ''}`}
+                        type="button"
+                        aria-pressed={value === 'email'}
+                        onClick={() => setValue('email')}
+                      >
+                        Email
+                      </button>
+                      {tier === 'subscriber' ? (
+                        <button
+                          className={`chip${value === 'text' ? ' selected' : ''}`}
+                          type="button"
+                          aria-pressed={value === 'text'}
+                          onClick={() => {
+                            if (value === 'text') return
+                            const approvalUnderway =
+                              anyText ||
+                              ((smsConsent.given_at || smsConsent.requested_at) && !smsConsent.opted_out_at)
+                            if (approvalUnderway) {
+                              setValue('text')
+                            } else {
+                              setSmsDialogTarget(target)
+                              setSmsDialogOpen(true)
+                            }
+                          }}
+                        >
+                          Text
+                        </button>
+                      ) : (
+                        <button className="chip is-locked" type="button" aria-disabled="true">
+                          <svg className="lockglyph" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <rect x="4" y="10.5" width="16" height="10" rx="2" stroke="currentColor" strokeWidth="2.2" />
+                            <path d="M8 10.5V7.5a4 4 0 1 1 8 0v3" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+                          </svg>
+                          Text
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
                 {tier === 'subscriber' && smsConsent.opted_out_at ? (
                   // Shown regardless of sendBy (2026-11-24, Jim's own
                   // wording): a STOP reply flips send_by back to 'email'
@@ -830,7 +858,7 @@ export default function ContactDetailForm() {
                     {`Texting stopped by ${form.name.trim() || 'this Contact'} on ${formatMDYYYYLocal(smsConsent.opted_out_at)}`}
                   </div>
                 ) : tier === 'subscriber' ? (
-                  sendBy === 'text' &&
+                  anyText &&
                   // Awaiting approval has its own .noticeband above instead
                   // of this inline note (2026-10-20) — null here, not a
                   // duplicate message.
@@ -843,9 +871,13 @@ export default function ContactDetailForm() {
                   )
                 ) : (
                   <div className="gatenote">
-                    Request Texting is available with a subscription &mdash; see the banner below.
+                    Sending by Text is available with a subscription, see Subscription Features below.
                   </div>
                 )}
+                <div className="gatenote">
+                  If this Contact has a Would You Please account, their own Profile settings decide how they
+                  receive messages.
+                </div>
               </div>
             </div>
 
@@ -854,12 +886,12 @@ export default function ContactDetailForm() {
                 <div className="scrim" onClick={() => setSmsDialogOpen(false)} />
                 <div className="modal" role="dialog" aria-modal="true" aria-labelledby="sms-dialog-title">
                   <p className="modal-title" id="sms-dialog-title">
-                    Send Requests by Text
+                    Send Messages by Text
                   </p>
                   <p className="promo-p" style={{ margin: '0 0 12px' }}>
                     This Contact must approve receiving text messages before any will be sent. Saving will
                     email them a link to confirm their phone number and approve Text Messaging &mdash; until
-                    they approve, Requests will keep going by Email.
+                    they approve, messages will keep going by Email.
                   </p>
                   <label className="checkrow">
                     <input
@@ -885,7 +917,8 @@ export default function ContactDetailForm() {
                       type="button"
                       className="btn"
                       onClick={() => {
-                        setSendBy('text')
+                        if (smsDialogTarget === 'reminder') setReminderSendBy('text')
+                        else setSendBy('text')
                         setSmsDialogOpen(false)
                       }}
                     >
@@ -905,12 +938,12 @@ export default function ContactDetailForm() {
                 <div className="scrim" onClick={() => setSmsPhoneChangeDialogOpen(false)} />
                 <div className="modal" role="dialog" aria-modal="true" aria-labelledby="sms-phone-change-title">
                   <p className="modal-title" id="sms-phone-change-title">
-                    Send Requests by Text
+                    Send Messages by Text
                   </p>
                   <p className="promo-p" style={{ margin: '0 0 12px' }}>
                     This Contact must approve receiving text messages at this new phone number. Saving will
                     email them a link to confirm the phone number and approve Text Messaging &mdash; until
-                    they approve, Requests will be sent by Email.
+                    they approve, messages will be sent by Email.
                   </p>
                   <label className="checkrow">
                     <input

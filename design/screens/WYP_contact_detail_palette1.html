@@ -123,6 +123,12 @@ html,body{margin:0;height:100%;background:#fff;}
   font-weight:700;box-shadow:0 1px 2px rgba(42,95,200,.18);}
 .chip:focus-visible{outline:2px solid var(--brand-blue);outline-offset:2px;}
 .gatenote{flex:1 1 auto;min-width:0;font-size:12px;line-height:1.4;color:var(--ink-soft);}
+/* 2026-12-02: stacked variant, label above each chip row (matches Profile). */
+.sendrow.stacked{display:block;padding:8px 10px;}
+.sendrow.stacked .gatenote{margin-top:8px;}
+.dlvrow + .dlvrow{margin-top:9px;padding-top:9px;border-top:1px solid rgba(31,41,51,.10);}
+.sublabel{display:block;font-size:12px;font-weight:600;color:var(--ink);margin-bottom:5px;}
+.chip{display:inline-flex;align-items:center;gap:6px;}
 
 .subbanner{flex:0 0 auto;display:flex;align-items:center;justify-content:center;min-height:40px;
   background:#fff;border-top:1px solid var(--rule);cursor:pointer;
@@ -181,14 +187,27 @@ html,body{margin:0;height:100%;background:#fff;}
         </div>
       </div>
 
+      <!-- 2026-12-02 (Jim's mockup, PROPOSED): two rows, Requests by and
+           Reminders by, Email / Text only. Pre-filled from Profile's Sending
+           Messages when the Contact is added. No Device Notification: a
+           Contact with a WYP account chooses that on their own Profile, which
+           overrides these. -->
       <div class="fgroup">
-        <span class="flabel" id="sendby-label">Send Requests by</span>
-        <div class="sendrow">
-          <div class="chippair" role="radiogroup" aria-labelledby="sendby-label">
-            <button class="chip selected" type="button" aria-pressed="true">Email</button>
-            <button class="chip is-locked" type="button" aria-disabled="true" aria-pressed="false"><svg class="lockglyph" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10" rx="2" stroke="currentColor" stroke-width="2.2"/><path d="M8 10.5V7.5a4 4 0 1 1 8 0v3" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>Text</button>
+        <span class="flabel">Send Messages to this Contact</span>
+        <div class="sendrow stacked">
+          <div class="dlvrow"><span class="sublabel" id="sr-label">Requests by</span>
+            <div class="chippair" role="radiogroup" aria-labelledby="sr-label">
+              <button class="chip selected" type="button" aria-pressed="true">Email</button>
+              <button class="chip is-locked" type="button" aria-disabled="true"><svg class="lockglyph" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10" rx="2" stroke="currentColor" stroke-width="2.2"/><path d="M8 10.5V7.5a4 4 0 1 1 8 0v3" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>Text</button>
+            </div>
           </div>
-          <div class="gatenote">Request Texting is available with a subscription &#8212; see the banner below.</div>
+          <div class="dlvrow"><span class="sublabel" id="rr-label">Reminders by</span>
+            <div class="chippair" role="radiogroup" aria-labelledby="rr-label">
+              <button class="chip selected" type="button" aria-pressed="true">Email</button>
+              <button class="chip is-locked" type="button" aria-disabled="true"><svg class="lockglyph" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10" rx="2" stroke="currentColor" stroke-width="2.2"/><path d="M8 10.5V7.5a4 4 0 1 1 8 0v3" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>Text</button>
+            </div>
+          </div>
+          <div class="gatenote">Sending by Text is available with a subscription, see Subscription Features below. If this Contact has a Would You Please account, their own Profile settings decide how they receive messages.</div>
         </div>
       </div>
       <div class="fgroup ffloat">

@@ -14,12 +14,26 @@
 
   Reached from Housekeeping > Tasks > Profile, and from Account Options.
 
-  Delivery (Jim, 2026-12-01): Email, or Device Notification (free; only inside
-  the installed app) in two flavors, "Reminders" (Overdue notices count as
-  Reminders; the rest by email) or "All". Text was dropped the same day.
-  The Reminders and Notifications section ships with push notifications,
-  not in the first build. The demo control below the frame shows the screen
-  with and without it; it is not part of the screen.
+  Delivery, revised 2026-12-02 (Jim's own mockup, PROPOSED, not built).
+  Supersedes the 2026-12-01 "Send by Email / Device Notification" +
+  "Reminders / All" section:
+  - Sending Messages: the defaults copied onto each new Contact (changeable
+    per Contact on Contact Detail). Email / Text only. Device Notification
+    is not a sending choice: a recipient with a WYP account decides that
+    themselves under Receiving Messages, and anyone else can only get email
+    or text.
+  - Receiving Messages: overrides whatever the sender chose. Requests by /
+    Request Reminders by / ToDo Reminders by, each Email / Text / Device
+    Notification. Subscriber-only, except ToDo Reminders by Device
+    Notification, which is free.
+  - Phone + text approval appear only once Text is chosen in a Receiving row.
+  - Shown in the browser too (Windows/Mac); Device Notification still needs
+    the app on a phone, so the note says so. "This device" shows only inside
+    the app.
+  - Other messages (your Requests marked Done, summaries, account notices)
+    stay email. The old Reminders / All choice goes away.
+  Demo controls below the frame switch Free/Subscriber and app/browser; they
+  are not part of the screen.
 -->
 <style>
 html,body{margin:0;height:100%;background:#fff;}
@@ -140,6 +154,16 @@ html,body{margin:0;height:100%;background:#fff;}
   padding-top:8px;border-top:1px solid rgba(31,41,51,.10);}
 .sublabel{font-size:12px;font-weight:600;color:var(--ink);}
 
+/* 2026-12-02: each choice row is a small label above its chips, rows
+   separated by a hairline inside the one Strip panel (PROPOSED §6.50). */
+.dlvrow + .dlvrow{margin-top:9px;padding-top:9px;border-top:1px solid rgba(31,41,51,.10);}
+.dlvrow .sublabel{display:block;margin-bottom:5px;}
+.sectnote{font-size:12px;line-height:1.4;color:var(--ink-soft);margin:-2px 2px 8px;}
+/* Text-receiving phone block, shown only once Text is chosen. */
+.textblock{margin-top:10px;padding-top:10px;border-top:1px solid rgba(31,41,51,.10);}
+.checkrow{display:flex;gap:8px;align-items:flex-start;margin-top:8px;font-size:12px;line-height:1.4;color:var(--ink);}
+.checkrow input{margin-top:2px;flex:0 0 auto;width:16px;height:16px;}
+
 /* Locked control (§6.22) */
 .chip.is-locked{background:var(--locked);color:var(--locked-ink);
   border:1px solid var(--locked-border);cursor:not-allowed;box-shadow:none;font-weight:600;}
@@ -192,15 +216,13 @@ html,body{margin:0;height:100%;background:#fff;}
         <div class="lockrow">Your email address is also your sign-in ID.</div>
       </div>
 
-      <div class="fgroup" style="margin-top:14px;">
-        <span class="ffloat">
+      <!-- 2026-12-02 (Jim): First and Last Name share one row to save space. -->
+      <div class="fgroup frow" style="margin-top:14px;">
+        <span class="ffloat" style="flex:1 1 0%;min-width:0;">
           <input class="finput req" id="pfn" type="text" autocomplete="given-name" placeholder=" " value="Jim">
           <label class="flabel" for="pfn">First Name</label>
         </span>
-      </div>
-
-      <div class="fgroup">
-        <span class="ffloat">
+        <span class="ffloat" style="flex:1 1 0%;min-width:0;">
           <input class="finput req" id="pln" type="text" autocomplete="family-name" placeholder=" " value="Gillon">
           <label class="flabel" for="pln">Last Name</label>
         </span>
@@ -227,36 +249,47 @@ html,body{margin:0;height:100%;background:#fff;}
         <div class="lockrow">Your ToDo Reminders are sent by this time zone.</div>
       </div>
 
-      <!-- Reminders and Notifications — ships with push notifications (step 3
-           of docs/WYP_Notifications_Plan.md), and only inside the installed
-           app. Not part of the first build. Text was dropped 2026-12-01. -->
-      <div id="pushSection">
-        <div class="fsection">Reminders and Notifications</div>
-
-        <div class="fgroup">
-          <!-- 2026-12-01 (Jim): "Send by" sits inside the panel, left of the
-               chips, sized like "Send Notifications for". -->
-          <div class="sendrow">
-            <div class="sendline">
-              <span class="sublabel" id="reach-label">Send by</span>
-              <div class="chippair" role="radiogroup" aria-labelledby="reach-label">
-                <button class="chip selected" type="button" data-ch="email" aria-pressed="true">Email</button>
-                <button class="chip" type="button" data-ch="push" aria-pressed="false">Device Notification</button>
-              </div>
-            </div>
-            <!-- Device Notification flavor (2026-12-01, Jim): Reminders only,
-                 or All. Overdue notices count as Reminders. -->
-            <div class="subchoice" id="pushScope" hidden>
-              <span class="sublabel" id="scope-label">Send Notifications for</span>
-              <div class="chippair" role="radiogroup" aria-labelledby="scope-label">
-                <button class="chip selected" type="button" data-scope="reminders" aria-pressed="true">Reminders</button>
-                <button class="chip" type="button" data-scope="all" aria-pressed="false">All</button>
-              </div>
-            </div>
-            <div class="gatenote" id="reachNote"></div>
-          </div>
+      <!-- Sending Messages (2026-12-02): defaults for each new Contact. -->
+      <div class="fsection">Sending Messages</div>
+      <div class="sectnote">Used for each new Contact. You can change them on the Contact.</div>
+      <div class="fgroup">
+        <div class="sendrow">
+          <div class="dlvrow" data-group="send-req"><span class="sublabel">Requests by</span><div class="chippair" role="radiogroup"></div></div>
+          <div class="dlvrow" data-group="send-rem"><span class="sublabel">Reminders by</span><div class="chippair" role="radiogroup"></div></div>
+          <div class="gatenote" id="sendNote"></div>
         </div>
       </div>
+
+      <!-- Receiving Messages (2026-12-02): overrides the sender's choice. -->
+      <!-- 2026-12-02 (Jim): "None" = no override, the sender's choice stands
+           (for ToDo Reminders, None means email). Stored as null. -->
+      <div class="fsection">Overrides for Receiving Messages</div>
+      <div class="sectnote">How you get Requests and Reminders, whoever sends them.</div>
+      <div class="fgroup">
+        <div class="sendrow">
+          <div class="dlvrow" data-group="recv-req"><span class="sublabel">Requests by</span><div class="chippair" role="radiogroup"></div></div>
+          <div class="dlvrow" data-group="recv-rem"><span class="sublabel">Request Reminders by</span><div class="chippair" role="radiogroup"></div></div>
+          <div class="dlvrow" data-group="recv-todo"><span class="sublabel">ToDo Reminders by</span><div class="chippair" role="radiogroup"></div></div>
+
+          <!-- Phone + approval: only once Text is chosen in a Receiving row. -->
+          <div class="textblock" id="textBlock" hidden>
+            <div class="phone-row">
+              <button class="ccode opt" type="button" aria-label="Country code, United States, +1">US&nbsp;+1 <span class="caret">&#9662;</span></button>
+              <span class="ffloat">
+                <input class="finput req" id="pph" type="tel" autocomplete="tel-national" inputmode="tel" placeholder=" ">
+                <label class="flabel" for="pph">Mobile Phone</label>
+              </span>
+            </div>
+            <label class="checkrow"><input type="checkbox">
+              <span>I agree to receive text messages from Would You Please at this number for Requests and Reminders. Message frequency varies. Message and data rates may apply. Reply STOP to stop, HELP for help.</span></label>
+            <div class="gatenote">Saving sends a confirmation text to this number. Until it's confirmed, these come by email.</div>
+          </div>
+
+          <div class="gatenote" id="recvNote"></div>
+          <div class="lockrow" id="deviceLine">This device: notifications allowed.</div>
+        </div>
+      </div>
+      <div class="lockrow">Other messages (your Requests marked Done, summaries, account notices) come by email.</div>
 
     </div>
 
@@ -276,33 +309,59 @@ html,body{margin:0;height:100%;background:#fff;}
 
 <div class="demo">
   Demo:
+  <button type="button" data-tier="free">Free</button>
+  <button type="button" data-tier="subscriber" class="on">Subscriber</button>
+  &nbsp;
   <button type="button" data-view="app" class="on">Installed app</button>
-  <button type="button" data-view="web">Browser (first build)</button>
+  <button type="button" data-view="web">Browser</button>
 </div>
 
 <script>
 (function(){
-  var channel='email', scope='reminders';
-  var notes={
-    email:'Reminders and everything else come by email.',
-    push_reminders:'Reminders (including Overdue notices) come as notifications on this phone. Everything else comes by email.',
-    push_all:'Reminders and everything else come as notifications on this phone.'
+  var LOCK='<svg class="lockglyph" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10" rx="2" stroke="currentColor" stroke-width="2.2"/><path d="M8 10.5V7.5a4 4 0 1 1 8 0v3" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+  var LABEL={none:'None',email:'Email',text:'Text',push:'Device Notification'};
+  // Which choices each row offers, and which need a subscription.
+  var GROUPS={
+    'send-req':{opts:['email','text'],sub:['text']},
+    'send-rem':{opts:['email','text'],sub:['text']},
+    'recv-req':{opts:['none','email','text','push'],sub:['text','push']},
+    'recv-rem':{opts:['none','email','text','push'],sub:['text','push']},
+    'recv-todo':{opts:['none','email','text','push'],sub:['text']}
   };
-  var pushTail=' If the app can\'t be reached, we use email. Your phone\'s own notification settings control how they appear.';
-  var chips=document.querySelectorAll('.chip[data-ch]');
-  var scopeChips=document.querySelectorAll('.chip[data-scope]');
+  var tier='subscriber', view='app';
+  var sel={'send-req':'email','send-rem':'email','recv-req':'email','recv-rem':'none','recv-todo':'push'};
+
   function render(){
-    chips.forEach(function(c){var on=c.dataset.ch===channel;c.classList.toggle('selected',on);c.setAttribute('aria-pressed',on);});
-    scopeChips.forEach(function(c){var on=c.dataset.scope===scope;c.classList.toggle('selected',on);c.setAttribute('aria-pressed',on);});
-    document.getElementById('pushScope').hidden=channel!=='push';
-    document.getElementById('reachNote').textContent=channel==='push'?notes['push_'+scope]+pushTail:notes.email;
+    Object.keys(GROUPS).forEach(function(g){
+      var box=document.querySelector('[data-group="'+g+'"] .chippair');
+      if(tier!=='subscriber' && GROUPS[g].sub.indexOf(sel[g])>=0) sel[g]='none';
+      box.innerHTML='';
+      GROUPS[g].opts.forEach(function(o){
+        var locked=tier!=='subscriber' && GROUPS[g].sub.indexOf(o)>=0;
+        var b=document.createElement('button');b.type='button';
+        b.className='chip'+(locked?' is-locked':'')+(sel[g]===o?' selected':'');
+        b.setAttribute(locked?'aria-disabled':'aria-pressed',locked?'true':String(sel[g]===o));
+        b.innerHTML=(locked?LOCK:'')+LABEL[o];
+        if(!locked) b.addEventListener('click',function(){sel[g]=o;render();});
+        box.appendChild(b);
+      });
+    });
+    var anyRecvText=['recv-req','recv-rem','recv-todo'].some(function(g){return sel[g]==='text';});
+    var anyPush=['recv-req','recv-rem','recv-todo'].some(function(g){return sel[g]==='push';});
+    document.getElementById('textBlock').hidden=!anyRecvText;
+    document.getElementById('sendNote').textContent = tier==='subscriber'
+      ? 'Texting a Contact starts after they approve it; until then, email is used. A Contact with their own Would You Please account chooses how they receive messages.'
+      : 'Sending by Text is available with a subscription, see Subscription Features below.';
+    var r = tier==='subscriber' ? '' : 'Receiving by Text, and Requests or Request Reminders by Device Notification, are available with a subscription. ';
+    if(anyPush) r+='Device Notifications need the Would You Please app on your phone with notifications allowed; otherwise they come by email.';
+    else if(tier!=='subscriber') r+='ToDo Reminders by Device Notification are free in the Would You Please app.';
+    document.getElementById('recvNote').textContent=r;
+    document.getElementById('deviceLine').hidden=!(view==='app' && anyPush);
   }
-  chips.forEach(function(c){c.addEventListener('click',function(){channel=c.dataset.ch;render();});});
-  scopeChips.forEach(function(c){c.addEventListener('click',function(){scope=c.dataset.scope;render();});});
+  document.querySelectorAll('.demo [data-tier]').forEach(function(b){b.addEventListener('click',function(){
+    tier=b.dataset.tier;document.querySelectorAll('.demo [data-tier]').forEach(function(x){x.classList.toggle('on',x===b);});render();});});
   document.querySelectorAll('.demo [data-view]').forEach(function(b){b.addEventListener('click',function(){
-    document.querySelectorAll('.demo [data-view]').forEach(function(x){x.classList.toggle('on',x===b);});
-    document.getElementById('pushSection').hidden=b.dataset.view!=='app';
-  });});
+    view=b.dataset.view;document.querySelectorAll('.demo [data-view]').forEach(function(x){x.classList.toggle('on',x===b);});render();});});
   render();
 })();
 </script>

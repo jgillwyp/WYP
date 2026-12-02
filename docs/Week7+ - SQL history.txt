@@ -2925,3 +2925,245 @@ grant update (notify_via, push_scope) on public.profiles to authenticated;
 --   select proname from pg_proc
 --   where proname in ('register_device_token', 'unregister_device_token'); -- 2 rows
 -- ============================================================================
+
+-- ============================================================================
+-- Migration 109 (2026-12-02) -- delivery choices: Sending Messages defaults,
+-- Overrides for Receiving Messages, and the account holder's own text number.
+-- docs/WYP_Notifications_Plan.md, "Delivery choices -- build plan", step 1.
+-- CONFIRMED RUN by Jim, 2026-12-02.
+--
+-- Jim (2026-12-02, approved mockups WYP_profile_palette1.html and
+-- WYP_contact_detail_palette1.html):
+--   * A Contact gets two choices, Requests by and Reminders by (Email/Text).
+--     contacts.send_by keeps its name and now means "Requests by";
+--     contacts.reminder_send_by is new, backfilled from send_by so nothing
+--     changes for existing Contacts. One text approval covers both.
+--   * Profile "Sending Messages": the two defaults copied onto each new
+--     Contact.
+--   * Profile "Overrides for Receiving Messages": Requests by / Request
+--     Reminders by / ToDo Reminders by. null = "None" (no override: the
+--     sender's choice stands; for ToDo Reminders, None means email).
+--     Backfills ToDo Reminders = 'push' for anyone already on Device
+--     Notification (notify_via = 'push', migration 108). notify_via and
+--     push_scope are left in place, unused, for one cycle.
+--   * Text and Device Notification are Subscriber-only, except ToDo
+--     Reminders by Device Notification (free). For receiving, the
+--     recipient's own tier decides. The trigger below refuses a NEW
+--     Subscriber-only choice from a Free account by silently keeping the old
+--     value. It never clears an existing one, so a lapsed subscriber's
+--     settings come back on resubscribe; the send-time check is what stops
+--     delivery while lapsed.
+--   * The account holder's own number (sms_phone + consent columns) is
+--     written only through the functions below, never a column grant, same
+--     posture as contacts.sms_consent_*. Confirmed by a reply of YES.
+-- ============================================================================
+
+-- Contacts: Reminders by. contacts uses table-level grants, nothing to add.
+alter table public.contacts
+  add column if not exists reminder_send_by text not null default 'email'
+    check (reminder_send_by in ('email', 'text'));
+
+update public.contacts set reminder_send_by = send_by
+  where send_by = 'text' and reminder_send_by = 'email';
+
+-- Profile: Sending Messages defaults and Receiving overrides.
+alter table public.profiles
+  add column if not exists default_request_send_by text not null default 'email'
+    check (default_request_send_by in ('email', 'text')),
+  add column if not exists default_reminder_send_by text not null default 'email'
+    check (default_reminder_send_by in ('email', 'text')),
+  add column if not exists receive_requests_by text
+    check (receive_requests_by in ('email', 'text', 'push')),
+  add column if not exists receive_request_reminders_by text
+    check (receive_request_reminders_by in ('email', 'text', 'push')),
+  add column if not exists receive_todo_reminders_by text
+    check (receive_todo_reminders_by in ('email', 'text', 'push')),
+  add column if not exists sms_phone text,
+  add column if not exists sms_consent_requested_at timestamptz,
+  add column if not exists sms_consent_given_at timestamptz,
+  add column if not exists sms_opted_out_at timestamptz;
+
+update public.profiles set receive_todo_reminders_by = 'push'
+  where notify_via = 'push' and receive_todo_reminders_by is null;
+
+grant update (default_request_send_by, default_reminder_send_by,
+              receive_requests_by, receive_request_reminders_by,
+              receive_todo_reminders_by)
+  on public.profiles to authenticated;
+
+create index if not exists profiles_sms_phone_idx on public.profiles (sms_phone)
+  where sms_phone is not null;
+
+-- Subscriber-only choices: a Free account can't newly pick one.
+create or replace function public.enforce_delivery_choice_tier()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if new.tier = 'subscriber' then
+    return new;
+  end if;
+  if new.default_request_send_by is distinct from old.default_request_send_by
+     and new.default_request_send_by = 'text' then
+    new.default_request_send_by := old.default_request_send_by;
+  end if;
+  if new.default_reminder_send_by is distinct from old.default_reminder_send_by
+     and new.default_reminder_send_by = 'text' then
+    new.default_reminder_send_by := old.default_reminder_send_by;
+  end if;
+  if new.receive_requests_by is distinct from old.receive_requests_by
+     and new.receive_requests_by in ('text', 'push') then
+    new.receive_requests_by := old.receive_requests_by;
+  end if;
+  if new.receive_request_reminders_by is distinct from old.receive_request_reminders_by
+     and new.receive_request_reminders_by in ('text', 'push') then
+    new.receive_request_reminders_by := old.receive_request_reminders_by;
+  end if;
+  if new.receive_todo_reminders_by is distinct from old.receive_todo_reminders_by
+     and new.receive_todo_reminders_by = 'text' then
+    new.receive_todo_reminders_by := old.receive_todo_reminders_by;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists profiles_enforce_delivery_choice_tier on public.profiles;
+create trigger profiles_enforce_delivery_choice_tier
+  before update of default_request_send_by, default_reminder_send_by,
+                   receive_requests_by, receive_request_reminders_by,
+                   receive_todo_reminders_by
+  on public.profiles
+  for each row execute function public.enforce_delivery_choice_tier();
+
+-- The caller asks to receive texts at p_phone (already +1XXXXXXXXXX; the app
+-- normalizes it). Subscriber only. Starts (or restarts) confirmation; the
+-- server route then texts "reply YES", and nothing else is texted until YES.
+-- Returns true when a confirmation text should go out, false when this
+-- number is already confirmed (nothing to do).
+create or replace function public.request_my_sms_confirmation(p_phone text)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_tier text;
+  v_phone text;
+  v_given timestamptz;
+  v_opted timestamptz;
+begin
+  if auth.uid() is null then
+    raise exception 'Not signed in.';
+  end if;
+  if p_phone !~ '^\+1[0-9]{10}$' then
+    raise exception 'Invalid phone number.';
+  end if;
+  select tier, sms_phone, sms_consent_given_at, sms_opted_out_at
+    into v_tier, v_phone, v_given, v_opted
+    from public.profiles where id = auth.uid();
+  if v_tier is distinct from 'subscriber' then
+    raise exception 'Text messages are a Subscriber feature.';
+  end if;
+  if v_phone = p_phone and v_given is not null and v_opted is null then
+    return false;
+  end if;
+  update public.profiles
+    set sms_phone = p_phone,
+        sms_consent_requested_at = now(),
+        sms_consent_given_at = null,
+        sms_opted_out_at = null
+    where id = auth.uid();
+  return true;
+end;
+$$;
+
+-- Inbound YES/START from p_phone: confirms (or re-confirms after STOP) every
+-- account that asked for texts at this number.
+create or replace function public.confirm_profile_sms_by_phone(p_phone text)
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_count integer;
+begin
+  update public.profiles
+    set sms_consent_given_at = coalesce(sms_consent_given_at, now()),
+        sms_opted_out_at = null
+    where sms_phone = p_phone
+      and sms_consent_requested_at is not null
+      and (sms_consent_given_at is null or sms_opted_out_at is not null);
+  get diagnostics v_count = row_count;
+  return v_count;
+end;
+$$;
+
+-- Inbound STOP from p_phone. Settings are kept; the send-time check falls
+-- back to email while sms_opted_out_at is set.
+create or replace function public.set_profile_sms_opt_out_by_phone(p_phone text)
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_count integer;
+begin
+  update public.profiles
+    set sms_opted_out_at = now()
+    where sms_phone = p_phone and sms_opted_out_at is null;
+  get diagnostics v_count = row_count;
+  return v_count;
+end;
+$$;
+
+-- Server-side lookup: does this Contact email belong to a WYP account, and
+-- if so how does that account want to receive messages? service_role only
+-- (the sender must never see the recipient's phone or settings). sms_phone
+-- is returned only once confirmed and not opted out.
+create or replace function public.get_recipient_delivery(p_email text)
+returns table (
+  user_id uuid,
+  tier text,
+  receive_requests_by text,
+  receive_request_reminders_by text,
+  sms_phone text
+)
+language sql
+security definer
+set search_path = public
+as $$
+  select p.id,
+         p.tier,
+         p.receive_requests_by,
+         p.receive_request_reminders_by,
+         case when p.sms_consent_given_at is not null and p.sms_opted_out_at is null
+              then p.sms_phone end
+    from auth.users u
+    join public.profiles p on p.id = u.id
+   where lower(u.email) = lower(p_email)
+   limit 1;
+$$;
+
+revoke all on function public.request_my_sms_confirmation(text) from public;
+revoke all on function public.confirm_profile_sms_by_phone(text) from public;
+revoke all on function public.set_profile_sms_opt_out_by_phone(text) from public;
+revoke all on function public.get_recipient_delivery(text) from public;
+grant execute on function public.request_my_sms_confirmation(text) to authenticated;
+grant execute on function public.confirm_profile_sms_by_phone(text) to service_role;
+grant execute on function public.set_profile_sms_opt_out_by_phone(text) to service_role;
+grant execute on function public.get_recipient_delivery(text) to service_role;
+
+-- Verify:
+--   select column_name from information_schema.columns
+--   where table_schema = 'public' and table_name = 'profiles'
+--     and (column_name like 'receive\_%' or column_name like 'default\_%send_by'
+--          or column_name like 'sms\_%');                        -- expect 9 rows
+--   select count(*) from public.contacts where reminder_send_by <> send_by;  -- expect 0
+--   select proname from pg_proc where proname in (
+--     'request_my_sms_confirmation', 'confirm_profile_sms_by_phone',
+--     'set_profile_sms_opt_out_by_phone', 'get_recipient_delivery',
+--     'enforce_delivery_choice_tier');                            -- expect 5 rows
+-- ============================================================================

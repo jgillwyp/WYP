@@ -828,7 +828,9 @@ body {
 }
 
 /* Validation */
-.fgroup.is-invalid .finput {
+.fgroup.is-invalid .finput,
+.ffloat.is-invalid .finput,
+.phone-row.is-invalid .finput {
   border-color: var(--alert-red);
 }
 
@@ -2562,6 +2564,30 @@ body {
   font-size: 12px;
   font-weight: 600;
   color: var(--ink);
+}
+/* Delivery choice rows (2026-12-02, Profile "Sending Messages" / "Overrides
+   for Receiving Messages" and Contact Detail "Send Messages to this
+   Contact", PROPOSED §6.50): a small label above each chip row, rows split by
+   a hairline inside one Strip panel. */
+.dlvrow + .dlvrow {
+  margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1px solid rgba(31, 41, 51, 0.1);
+}
+.dlvrow .sublabel {
+  display: block;
+  margin-bottom: 5px;
+}
+.sectnote {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ink-soft);
+  margin: -2px 2px 8px;
+}
+.textblock {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(31, 41, 51, 0.1);
 }
 
 /* ============================================================================
