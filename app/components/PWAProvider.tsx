@@ -220,7 +220,9 @@ export default function PWAProvider({ children }: { children: React.ReactNode })
 
     installPushListeners((path) => {
       window.location.href = path
-    }).then(() => syncPushRegistration())
+    })
+      .then(() => syncPushRegistration())
+      .catch((err) => console.error('[push] setup failed', err))
 
     const appState = CapacitorApp.addListener('appStateChange', ({ isActive }) => {
       if (isActive) syncPushRegistration()

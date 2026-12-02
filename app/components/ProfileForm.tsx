@@ -87,15 +87,25 @@ export default function ProfileForm() {
   const [pushCapable, setPushCapable] = useState(false)
   const [devicePermission, setDevicePermission] = useState<PushPermission | null>(null)
   const [askingPermission, setAskingPermission] = useState(false)
+  // Shown in the "This device" line if the phone's permission check fails,
+  // so a broken native setup is visible instead of silently hiding the
+  // section (2026-12-01, first Android test).
+  const [pushError, setPushError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!isPushCapable()) return
     let cancelled = false
-    getPushPermission().then((perm) => {
-      if (cancelled) return
-      setPushCapable(true)
-      setDevicePermission(perm)
-    })
+    getPushPermission()
+      .then((perm) => {
+        if (cancelled) return
+        setPushCapable(true)
+        setDevicePermission(perm)
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return
+        setPushCapable(true)
+        setPushError(err instanceof Error ? err.message : String(err))
+      })
     return () => {
       cancelled = true
     }
@@ -104,11 +114,17 @@ export default function ProfileForm() {
   async function chooseAppNotifications() {
     if (form.notifyVia === 'push') return
     setAskingPermission(true)
-    let perm = await getPushPermission()
-    if (perm === 'prompt') perm = await requestPushPermission()
-    setDevicePermission(perm)
-    setAskingPermission(false)
-    if (perm === 'granted') set('notifyVia', 'push')
+    try {
+      let perm = await getPushPermission()
+      if (perm === 'prompt') perm = await requestPushPermission()
+      setDevicePermission(perm)
+      setPushError(null)
+      if (perm === 'granted') set('notifyVia', 'push')
+    } catch (err) {
+      setPushError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setAskingPermission(false)
+    }
   }
 
   useEffect(() => {
@@ -465,7 +481,9 @@ export default function ProfileForm() {
                     </div>
                     <div className="lockrow">
                       <span>
-                        {devicePermission === 'granted'
+                        {pushError
+                          ? `This device: notifications could not be checked (${pushError}).`
+                          : devicePermission === 'granted'
                           ? 'This device: notifications are allowed.'
                           : devicePermission === 'denied'
                             ? 'This device: notifications are turned off for Would You Please, so Reminders come by email. To turn them on, open the phone’s Settings, then Notifications, then Would You Please.'
