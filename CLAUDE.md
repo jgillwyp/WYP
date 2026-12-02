@@ -10944,4 +10944,18 @@ link is built only after the stack is proven on Add Contact.
   `.dlvrow`, `.sectnote`, `.textblock`; `.is-invalid` now also applies on
   `.ffloat`/`.phone-row`. **Jim to do**: confirm the Twilio campaign covers
   texts to account holders who opt in on Profile. `npx tsc --noEmit`/`npm
-  run lint` clean; not yet tried in a browser.
+  run lint` clean; not yet tried in a browser. **Senders switched over,
+  same day**: Initial Request (`send-request`), "UPDATED:" notice
+  (`send-request-update`, previously email-only — now follows Requests by),
+  manual Send Reminder (`send-reminder`), `cron/tick` Phases A1/A1b/B
+  (Request) and A2/A2b/A3 (ToDo), and both branches of
+  `cron/minutes-before` (the Request branch previously email-only) all call
+  `planRequestDelivery`/`planTodoReminderDelivery` + `sendByPlan`
+  (`delivery.ts`), with the existing email as the fallback. The
+  user-triggered routes get a service-role client only for
+  `get_recipient_delivery` and push (`getDeliveryServiceClient()`). Contact
+  texting now also requires the sender to still be a Subscriber (lapsed =
+  email). New SMS bodies in `sms.ts`: `minutes_before` kind,
+  `buildUpdatedRequestSmsBody`, `buildTodoReminderSmsBody`. The cron no
+  longer reads `notify_via`/`push_scope`; `wantsPush`/`contactSmsNumber` are
+  now unused (left in place).

@@ -10,6 +10,9 @@ import {
   sanitizeChangedFields,
   hasStatsWorthyChange,
 } from '@/lib/email'
+import { buildUpdatedRequestSmsBody, shortenSmsLink } from '@/lib/sms'
+import { shortenForPush } from '@/lib/push'
+import { lookupRecipientDelivery, planRequestDelivery, pushMonthDay, sendByPlan } from '@/lib/delivery'
 
 // nodemailer needs Node's net/tls modules — see send-request/route.ts's own
 // comment, same reasoning applies here verbatim.
@@ -105,7 +108,7 @@ export async function POST(request: Request) {
 
   const { data: reqRes, error: reqError } = await sb
     .from('requests')
-    .select('id, description, due_date, due_time, done_date, receipt_confirmation_requested, receipt_confirmed_at, contacts(email)')
+    .select('id, description, due_date, due_time, done_date, receipt_confirmation_requested, receipt_confirmed_at, contacts(email, send_by, reminder_send_by, sms_consent_phone, sms_consent_given_at, sms_opted_out_at)')
     .eq('id', requestId)
     .single()
 
@@ -117,7 +120,14 @@ export async function POST(request: Request) {
     done_date: string | null
     receipt_confirmation_requested: boolean
     receipt_confirmed_at: string | null
-    contacts: { email: string } | null
+    contacts: {
+      email: string
+      send_by: 'email' | 'text'
+      reminder_send_by: 'email' | 'text' | null
+      sms_consent_phone: string | null
+      sms_consent_given_at: string | null
+      sms_opted_out_at: string | null
+    } | null
   }
   const reqRow = reqRes as unknown as Row | null
 
@@ -179,7 +189,7 @@ export async function POST(request: Request) {
     return Response.json({ sent: false, reason: 'not_found' }, { status: 404 })
   }
 
-  const { data: profile } = await sb.from('profiles').select('display_name').single()
+  const { data: profile } = await sb.from('profiles').select('display_name, tier').single()
   const ownerName = profile?.display_name ?? null
   const ownerEmail = userData.user.email ?? ''
 
@@ -210,6 +220,38 @@ export async function POST(request: Request) {
   }
   const html = buildRequestEmailHtml(emailBodyFields)
   const text = buildRequestEmailText(emailBodyFields)
+
+  // Delivery choices (2026-12-02, migration 109): an update follows the
+  // Recipient's "Requests by" (their own override if they have an account,
+  // else this Contact's Requests by), same as the Initial Request. Push or
+  // text replaces the email; any failure falls through to it.
+  {
+    const svc = getServiceRoleClient()
+    const recipient = await lookupRecipientDelivery(svc, recipientEmail)
+    const plan = planRequestDelivery('request', reqRow.contacts, profile?.tier, recipient)
+    const dueDate = reqRow.due_date
+    const sentOther = await sendByPlan(svc, plan, {
+      push: {
+        category: 'new_requests',
+        title: `Request updated — due ${pushMonthDay(dueDate)}`,
+        subtitle: ownerName ? `Request from ${ownerName}` : 'Request',
+        body: shortenForPush(`Changed: ${changedFields.join(', ')}. ${reqRow.description}`),
+        path: `/requests/${reqRow.id}/respond`,
+        threadId: reqRow.id,
+      },
+      smsBody: async () =>
+        buildUpdatedRequestSmsBody({
+          ownerName,
+          dueDate,
+          dueTime: reqRow.due_time,
+          changedFields,
+          link: await shortenSmsLink(sb, link),
+        }),
+    })
+    if (sentOther) {
+      return Response.json({ sent: true, channel: plan.channel }, { status: 200 })
+    }
+  }
 
   const transporter = getSmtpTransport()
   if (!transporter) {

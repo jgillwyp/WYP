@@ -10,7 +10,9 @@ import {
   type ReminderUrgency,
 } from '@/lib/email'
 import { hasLocalDateTimePassed } from '@/lib/cronTime'
-import { buildReminderSmsBody, confirmLinkFor, contactSmsNumber, sendSms, shortenSmsLink } from '@/lib/sms'
+import { buildReminderSmsBody, confirmLinkFor, shortenSmsLink } from '@/lib/sms'
+import { shortenForPush } from '@/lib/push'
+import { getDeliveryServiceClient, lookupRecipientDelivery, planRequestDelivery, pushMonthDay, sendByPlan } from '@/lib/delivery'
 
 // nodemailer needs Node's net/tls — see send-request/route.ts's identical
 // comment.
@@ -125,7 +127,7 @@ export async function POST(request: Request) {
   const { data: reqRes, error: reqError } = await sb
     .from('requests')
     .select(
-      'id, description, due_date, due_time, done_date, archived_at, receipt_confirmation_requested, receipt_confirmed_at, contacts(email, time_zone, send_by, sms_consent_phone, sms_consent_given_at, sms_opted_out_at)'
+      'id, description, due_date, due_time, done_date, archived_at, receipt_confirmation_requested, receipt_confirmed_at, contacts(email, time_zone, send_by, reminder_send_by, sms_consent_phone, sms_consent_given_at, sms_opted_out_at)'
     )
     .eq('id', requestId)
     .single()
@@ -143,6 +145,7 @@ export async function POST(request: Request) {
       email: string
       time_zone: string | null
       send_by: 'email' | 'text'
+      reminder_send_by: 'email' | 'text' | null
       sms_consent_phone: string | null
       sms_consent_given_at: string | null
       sms_opted_out_at: string | null
@@ -170,7 +173,7 @@ export async function POST(request: Request) {
     return Response.json({ sent: false, reason: 'not_overdue' }, { status: 200 })
   }
 
-  const { data: profile } = await sb.from('profiles').select('display_name, time_zone, request_reminders_enabled').single()
+  const { data: profile } = await sb.from('profiles').select('display_name, time_zone, request_reminders_enabled, tier').single()
   const ownerName = profile?.display_name ?? null
   const ownerEmail = userData.user.email ?? ''
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? new URL(link).origin
@@ -221,19 +224,36 @@ export async function POST(request: Request) {
   // own added clause rather than losing that distinction. A failed SMS
   // send falls through to email instead of just failing, same reasoning
   // as send-request/route.ts.
-  const smsNumber = contactSmsNumber(reqRow.contacts)
-  if (smsNumber) {
-    const smsBody = buildReminderSmsBody({
-      kind: isPastDue ? 'overdue' : 'day_before',
-      ownerName,
-      dueDate: reqRow.due_date,
-      dueTime: reqRow.due_time,
-      link: await shortenSmsLink(sb, confirmLinkFor(link, urgency === 'awaiting_confirmation')),
-      offerReceiptConfirmation: urgency === 'awaiting_confirmation',
+  // Delivery choices (2026-12-02, migration 109): same as a scheduled
+  // Reminder — the Recipient's own "Request Reminders by" override, else
+  // this Contact's Reminders by and the sender's tier (delivery.ts).
+  const svc = getDeliveryServiceClient()
+  if (svc) {
+    const recipient = await lookupRecipientDelivery(svc, recipientEmail)
+    const plan = planRequestDelivery('request_reminder', reqRow.contacts, profile?.tier, recipient)
+    const awaiting = urgency === 'awaiting_confirmation'
+    const dueDate = reqRow.due_date
+    const sentOther = await sendByPlan(svc, plan, {
+      push: {
+        category: isPastDue ? 'overdue' : 'reminders',
+        title: isPastDue ? `Overdue — was due ${pushMonthDay(dueDate)}` : `Reminder — due ${pushMonthDay(dueDate)}`,
+        subtitle: ownerName ? `Request from ${ownerName}` : 'Request',
+        body: shortenForPush(reqRow.description),
+        path: `/requests/${reqRow.id}/respond`,
+        threadId: reqRow.id,
+      },
+      smsBody: async () =>
+        buildReminderSmsBody({
+          kind: isPastDue ? 'overdue' : 'day_before',
+          ownerName,
+          dueDate,
+          dueTime: reqRow.due_time,
+          link: await shortenSmsLink(sb, confirmLinkFor(link, awaiting)),
+          offerReceiptConfirmation: awaiting,
+        }),
     })
-    const result = await sendSms(smsNumber, smsBody)
-    if (result.sent) {
-      return Response.json(result, { status: 200 })
+    if (sentOther) {
+      return Response.json({ sent: true, channel: plan.channel }, { status: 200 })
     }
   }
 

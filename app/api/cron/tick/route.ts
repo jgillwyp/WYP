@@ -33,8 +33,16 @@ import {
   type DigestItem,
 } from '@/lib/email'
 import { addDaysISO, hasLocalDateTimePassed, localDateISO, localHour } from '@/lib/cronTime'
-import { buildReminderSmsBody, confirmLinkFor, contactSmsNumber, sendSms, shortenSmsLink } from '@/lib/sms'
-import { type PushCategory, sendPushToUser, shortenForPush, wantsPush } from '@/lib/push'
+import { buildReminderSmsBody, buildTodoReminderSmsBody, confirmLinkFor, shortenSmsLink, type ReminderSmsKind } from '@/lib/sms'
+import { type PushCategory, shortenForPush } from '@/lib/push'
+import {
+  type RecipientDelivery,
+  lookupRecipientDelivery,
+  planRequestDelivery,
+  planTodoReminderDelivery,
+  pushMonthDay,
+  sendByPlan,
+} from '@/lib/delivery'
 
 // nodemailer needs Node's net/tls — see send-request/route.ts's identical
 // comment.
@@ -206,41 +214,93 @@ type ProfileRow = {
   storage_limit_override_bytes: number | null
   // Push notifications (2026-12-01, migration 108) — Profile "Reach me by"
   // setting, and whether ToDo Categories are shown (for the push
-  // subtitle). See sendTodoNoticePush below.
+  // subtitle). notify_via/push_scope are no longer read here (migration 109 replaced them with receive_todo_reminders_by).
   notify_via: string | null
   push_scope: string | null
   todo_category_enabled: boolean | null
-}
-
-/** "2026-12-03" -> "12/03", for push titles. */
-function pushMonthDay(iso: string): string {
-  const [, m, d] = iso.split('-')
-  return `${m}/${d}`
+  // Delivery choices (2026-12-02, migration 109) — see app/src/lib/delivery.ts.
+  receive_todo_reminders_by: 'email' | 'text' | 'push' | null
+  sms_phone: string | null
+  sms_consent_given_at: string | null
+  sms_opted_out_at: string | null
 }
 
 /**
- * ToDo Reminder/Overdue as a phone notification (2026-12-01, migration 108,
- * docs/WYP_Notifications_Plan.md). Only when the owner chose App
- * notifications on Profile; returns false otherwise, or when no device
- * could be reached, so the caller sends the usual email instead. The
- * Description is the body, so the notice makes sense without opening it.
+ * ToDo Reminder/Overdue by the owner's own "ToDo Reminders by" choice
+ * (Profile, migration 109): Device Notification or Text. Returns false for
+ * email (None/Email) or when nothing could be reached, so the caller sends
+ * the usual email. The Description is the push body / part of the text.
  */
-async function sendTodoNoticePush(
+async function sendTodoNotice(
   sb: SupabaseClient,
-  row: { id: string; owner_id: string; description: string; categories: { name: string } | null },
+  row: { id: string; owner_id: string; description: string; due_date: string; categories: { name: string } | null },
   profile: ProfileRow | null,
   category: PushCategory,
-  title: string
+  title: string,
+  smsKind: ReminderSmsKind
 ): Promise<boolean> {
-  if (!wantsPush(profile, category)) return false
-  const categoryName = profile?.todo_category_enabled ? row.categories?.name : null
-  return sendPushToUser(sb, row.owner_id, {
-    category,
-    title,
-    subtitle: categoryName ? `ToDo · ${categoryName}` : 'ToDo',
-    body: shortenForPush(row.description),
-    path: `/todos/${row.id}`,
-    threadId: row.id,
+  if (!profile) return false
+  const plan = planTodoReminderDelivery({ ...profile, id: row.owner_id })
+  const categoryName = profile.todo_category_enabled ? row.categories?.name : null
+  return sendByPlan(sb, plan, {
+    push: {
+      category,
+      title,
+      subtitle: categoryName ? `ToDo · ${categoryName}` : 'ToDo',
+      body: shortenForPush(row.description),
+      path: `/todos/${row.id}`,
+      threadId: row.id,
+    },
+    smsBody: () =>
+      buildTodoReminderSmsBody({
+        kind: smsKind,
+        description: row.description,
+        dueDate: row.due_date,
+        dueTime: null,
+        link: `${siteUrl()}/todos/${row.id}`,
+      }),
+  })
+}
+
+/**
+ * Request Reminder/Overdue to the Recipient by push or text, per
+ * delivery.ts: the Recipient's own override if they have a WYP account,
+ * else the sender's per-Contact Reminders by choice. Returns false for
+ * email or on failure, so the caller sends the usual email.
+ */
+async function sendRequestReminderNotice(
+  sb: SupabaseClient,
+  row: RequestRow,
+  profile: ProfileRow | null,
+  recipient: RecipientDelivery | null,
+  link: string,
+  category: PushCategory,
+  title: string,
+  smsKind: ReminderSmsKind,
+  awaitingConfirmation: boolean
+): Promise<boolean> {
+  if (!row.contacts || !row.due_date) return false
+  const plan = planRequestDelivery('request_reminder', row.contacts, profile?.tier, recipient)
+  const ownerName = profile?.display_name ?? null
+  const dueDate = row.due_date
+  return sendByPlan(sb, plan, {
+    push: {
+      category,
+      title,
+      subtitle: ownerName ? `Request from ${ownerName}` : 'Request',
+      body: shortenForPush(row.description),
+      path: `/requests/${row.id}/respond`,
+      threadId: row.id,
+    },
+    smsBody: async () =>
+      buildReminderSmsBody({
+        kind: smsKind,
+        ownerName,
+        dueDate,
+        dueTime: row.due_time,
+        link: await shortenSmsLink(sb, confirmLinkFor(link, awaitingConfirmation)),
+        offerReceiptConfirmation: awaitingConfirmation,
+      }),
   })
 }
 
@@ -249,6 +309,7 @@ type ContactInfo = {
   display_name: string | null
   time_zone: string | null
   send_by: 'email' | 'text'
+  reminder_send_by: 'email' | 'text' | null
   sms_consent_phone: string | null
   sms_consent_given_at: string | null
   sms_opted_out_at: string | null
@@ -364,7 +425,7 @@ async function handle(request: Request) {
   const { data: reqData, error: reqError } = await sb
     .from('requests')
     .select(
-      'id, owner_id, contact_id, description, due_date, due_time, reminder_enabled, reminder_sent_at, reminder_day_of_enabled, reminder_day_of_sent_at, overdue_reminder_enabled, overdue_notified_at, receipt_confirmation_requested, receipt_confirmed_at, contacts(email, display_name, time_zone, send_by, sms_consent_phone, sms_consent_given_at, sms_opted_out_at)'
+      'id, owner_id, contact_id, description, due_date, due_time, reminder_enabled, reminder_sent_at, reminder_day_of_enabled, reminder_day_of_sent_at, overdue_reminder_enabled, overdue_notified_at, receipt_confirmation_requested, receipt_confirmed_at, contacts(email, display_name, time_zone, send_by, reminder_send_by, sms_consent_phone, sms_consent_given_at, sms_opted_out_at)'
     )
     .not('contact_id', 'is', null)
     .is('done_date', null)
@@ -415,7 +476,7 @@ async function handle(request: Request) {
     const { data: profileData } = await sb
       .from('profiles')
       .select(
-        'id, display_name, time_zone, todo_dates_enabled, reminder_digest_enabled, request_reminders_enabled, todo_reminders_enabled, tier, subscription_storage_gb, storage_limit_override_bytes, notify_via, push_scope, todo_category_enabled'
+        'id, display_name, time_zone, todo_dates_enabled, reminder_digest_enabled, request_reminders_enabled, todo_reminders_enabled, tier, subscription_storage_gb, storage_limit_override_bytes, notify_via, push_scope, todo_category_enabled, receive_todo_reminders_by, sms_phone, sms_consent_given_at, sms_opted_out_at'
       )
       .in('id', ownerIds)
     for (const p of (profileData ?? []) as ProfileRow[]) profileMap.set(p.id, p)
@@ -444,6 +505,8 @@ async function handle(request: Request) {
   // can recur across several rows in one cron run. Defaults to 'none' on
   // any lookup failure — never blocks a send over this.
   const recipientAccountStatusCache = new Map<string, 'none' | 'free' | 'subscriber'>()
+  // Delivery choices (migration 109): the Recipient's own account settings, per email.
+  const recipientDeliveryCache = new Map<string, RecipientDelivery | null>()
   async function getRecipientAccountStatus(
     sbc: SupabaseClient,
     email: string
@@ -575,22 +638,13 @@ async function handle(request: Request) {
     // number, Twilio outage, misconfigured env vars) falls through to
     // email instead, so a text-preferring Contact never silently gets
     // nothing.
-    const smsNumber = contactSmsNumber(row.contacts)
-    let sent = false
-    if (smsNumber) {
-      const result = await sendSms(
-        smsNumber,
-        buildReminderSmsBody({
-          kind: 'day_before',
-          ownerName,
-          dueDate: row.due_date,
-          dueTime: row.due_time,
-          link: await shortenSmsLink(sb, confirmLinkFor(link, awaitingConfirmation)),
-          offerReceiptConfirmation: awaitingConfirmation,
-        })
-      )
-      sent = result.sent
-    }
+    // Delivery choices (migration 109): push or text per delivery.ts,
+    // falling back to the email below.
+    const recipient = await lookupRecipientDelivery(sb, row.contacts.email, recipientDeliveryCache)
+    let sent = await sendRequestReminderNotice(
+      sb, row, profile, recipient, link, 'reminders',
+      `Due tomorrow — ${pushMonthDay(row.due_date)}`, 'day_before', awaitingConfirmation
+    )
     if (!sent) {
       sent = await sendMail({
         to: row.contacts.email,
@@ -692,22 +746,10 @@ async function handle(request: Request) {
     const awaitingConfirmation = row.receipt_confirmation_requested && !row.receipt_confirmed_at
     // Request Texting (2026-10-19) — see Phase A1's identical comment,
     // including the email fallback on a failed SMS send.
-    const smsNumber = contactSmsNumber(row.contacts)
-    let sent = false
-    if (smsNumber) {
-      const result = await sendSms(
-        smsNumber,
-        buildReminderSmsBody({
-          kind: 'day_of',
-          ownerName,
-          dueDate: row.due_date,
-          dueTime: row.due_time,
-          link: await shortenSmsLink(sb, confirmLinkFor(link, awaitingConfirmation)),
-          offerReceiptConfirmation: awaitingConfirmation,
-        })
-      )
-      sent = result.sent
-    }
+    const recipient = await lookupRecipientDelivery(sb, row.contacts.email, recipientDeliveryCache)
+    let sent = await sendRequestReminderNotice(
+      sb, row, profile, recipient, link, 'reminders', 'Due today', 'day_of', awaitingConfirmation
+    )
     if (!sent) {
       sent = await sendMail({
         to: row.contacts.email,
@@ -747,8 +789,8 @@ async function handle(request: Request) {
     const tomorrow = addDaysISO(localDateISO(zone, now), 1)
     if (row.due_date !== tomorrow || localHour(zone, now) !== MORNING_HOUR) continue
 
-    // Push first (migration 108), email if not wanted or not reachable.
-    let sent = await sendTodoNoticePush(sb, row, profile, 'reminders', `Due tomorrow — ${pushMonthDay(row.due_date)}`)
+    // Push or text per ToDo Reminders by (migration 109), else email.
+    let sent = await sendTodoNotice(sb, row, profile, 'reminders', `Due tomorrow — ${pushMonthDay(row.due_date)}`, 'day_before')
     if (!sent) {
       const ownerEmail = await getOwnerEmail(sb, row.owner_id)
       if (!ownerEmail) {
@@ -797,8 +839,8 @@ async function handle(request: Request) {
     const zone = profile.time_zone
     if (row.due_date !== localDateISO(zone, now) || localHour(zone, now) !== MORNING_HOUR) continue
 
-    // Push first (migration 108), email if not wanted or not reachable.
-    let sent = await sendTodoNoticePush(sb, row, profile, 'reminders', 'Due today')
+    // Push or text per ToDo Reminders by (migration 109), else email.
+    let sent = await sendTodoNotice(sb, row, profile, 'reminders', 'Due today', 'day_of')
     if (!sent) {
       const ownerEmail = await getOwnerEmail(sb, row.owner_id)
       if (!ownerEmail) {
@@ -852,8 +894,8 @@ async function handle(request: Request) {
     if (localHour(zone, now) !== OVERDUE_HOUR) continue
     if (localDateISO(zone, now) <= row.due_date) continue
 
-    // Push first (migration 108), email if not wanted or not reachable.
-    let sent = await sendTodoNoticePush(sb, row, profile, 'overdue', `Overdue — was due ${pushMonthDay(row.due_date)}`)
+    // Push or text per ToDo Reminders by (migration 109), else email.
+    let sent = await sendTodoNotice(sb, row, profile, 'overdue', `Overdue — was due ${pushMonthDay(row.due_date)}`, 'overdue')
     if (!sent) {
       const ownerEmail = await getOwnerEmail(sb, row.owner_id)
       if (!ownerEmail) {
@@ -943,22 +985,11 @@ async function handle(request: Request) {
 
     // Request Texting (2026-10-19) — see Phase A1's identical comment,
     // including the email fallback on a failed SMS send.
-    const smsNumber = contactSmsNumber(row.contacts)
-    let sent = false
-    if (smsNumber) {
-      const result = await sendSms(
-        smsNumber,
-        buildReminderSmsBody({
-          kind: 'overdue',
-          ownerName,
-          dueDate: row.due_date,
-          dueTime: row.due_time,
-          link: await shortenSmsLink(sb, confirmLinkFor(link, urgency === 'awaiting_confirmation')),
-          offerReceiptConfirmation: urgency === 'awaiting_confirmation',
-        })
-      )
-      sent = result.sent
-    }
+    const recipient = await lookupRecipientDelivery(sb, row.contacts.email, recipientDeliveryCache)
+    let sent = await sendRequestReminderNotice(
+      sb, row, profile, recipient, link, 'overdue',
+      `Overdue — was due ${pushMonthDay(row.due_date)}`, 'overdue', urgency === 'awaiting_confirmation'
+    )
     if (!sent) {
       sent = await sendMail({
         to: row.contacts.email,
@@ -1048,7 +1079,7 @@ async function handle(request: Request) {
     const { data: moreProfiles } = await sb
       .from('profiles')
       .select(
-        'id, display_name, time_zone, todo_dates_enabled, reminder_digest_enabled, request_reminders_enabled, todo_reminders_enabled, tier, subscription_storage_gb, storage_limit_override_bytes, notify_via, push_scope, todo_category_enabled'
+        'id, display_name, time_zone, todo_dates_enabled, reminder_digest_enabled, request_reminders_enabled, todo_reminders_enabled, tier, subscription_storage_gb, storage_limit_override_bytes, notify_via, push_scope, todo_category_enabled, receive_todo_reminders_by, sms_phone, sms_consent_given_at, sms_opted_out_at'
       )
       .in('id', Array.from(new Set(repeatOwnerIds)))
     for (const p of (moreProfiles ?? []) as ProfileRow[]) profileMap.set(p.id, p)

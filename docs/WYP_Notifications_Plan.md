@@ -137,7 +137,15 @@ resolver falls back to email.
   `/api/sms/confirm-own-phone` texts "reply YES," and `sms/inbound` now
   also confirms (YES/START) or pauses (STOP) an account holder's own
   number.
-- Next: step 3, switch every sender to the resolver.
+- Step 3 done (2026-12-02): Initial Request, "UPDATED:" notice, manual
+  Send Reminder, Day before / Day of / Day after and Minutes before (both
+  Request and ToDo) all go through `delivery.ts` (`planRequestDelivery` /
+  `planTodoReminderDelivery` + `sendByPlan`), email as the fallback. New
+  SMS bodies: Minutes before, "UPDATED:", and ToDo Reminders. Push to a
+  recipient opens Response Detail (`/requests/<id>/respond`). The cron no
+  longer reads `notify_via` / `push_scope`.
+- Next: step 6 (wording: Subscription Features, comparison row, Privacy,
+  Help).
 
 ## Push, as built 2026-12-01
 

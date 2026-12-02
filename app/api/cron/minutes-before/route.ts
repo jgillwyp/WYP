@@ -13,7 +13,16 @@ import {
   buildTodoMinutesBeforeEmailText,
 } from '@/lib/email'
 import { dueMomentUtc } from '@/lib/cronTime'
-import { sendPushToUser, shortenForPush, wantsPush } from '@/lib/push'
+import { shortenForPush } from '@/lib/push'
+import { buildReminderSmsBody, buildTodoReminderSmsBody, confirmLinkFor, shortenSmsLink } from '@/lib/sms'
+import {
+  type RecipientDelivery,
+  lookupRecipientDelivery,
+  planRequestDelivery,
+  planTodoReminderDelivery,
+  pushTime12h,
+  sendByPlan,
+} from '@/lib/delivery'
 
 // nodemailer needs Node's net/tls — see app/api/cron/tick/route.ts's
 // identical comment.
@@ -110,13 +119,6 @@ function siteUrl(): string {
 
 type SupabaseClient = ReturnType<typeof getServiceRoleClient>
 
-/** "14:00:00" -> "2:00 PM", for push titles. */
-function pushTime12h(t: string): string {
-  const [hStr, mStr] = t.split(':')
-  const h = Number(hStr)
-  return `${h % 12 === 0 ? 12 : h % 12}:${mStr} ${h < 12 ? 'AM' : 'PM'}`
-}
-
 type ProfileRow = {
   id: string
   display_name: string | null
@@ -128,9 +130,24 @@ type ProfileRow = {
   notify_via: string | null
   push_scope: string | null
   todo_category_enabled: boolean | null
+  // Delivery choices (2026-12-02, migration 109) — see app/src/lib/delivery.ts.
+  tier: string | null
+  receive_todo_reminders_by: 'email' | 'text' | 'push' | null
+  sms_phone: string | null
+  sms_consent_given_at: string | null
+  sms_opted_out_at: string | null
 }
 
-type ContactInfo = { email: string; display_name: string | null; time_zone: string | null } | null
+type ContactInfo = {
+  email: string
+  display_name: string | null
+  time_zone: string | null
+  send_by: 'email' | 'text'
+  reminder_send_by: 'email' | 'text' | null
+  sms_consent_phone: string | null
+  sms_consent_given_at: string | null
+  sms_opted_out_at: string | null
+} | null
 
 type CandidateRow = {
   id: string
@@ -147,7 +164,7 @@ type CandidateRow = {
 }
 
 const CANDIDATE_SELECT =
-  'id, owner_id, contact_id, description, due_date, due_time, reminder_minutes_before_value, receipt_confirmation_requested, receipt_confirmed_at, contacts(email, display_name, time_zone), categories(name)'
+  'id, owner_id, contact_id, description, due_date, due_time, reminder_minutes_before_value, receipt_confirmation_requested, receipt_confirmed_at, contacts(email, display_name, time_zone, send_by, reminder_send_by, sms_consent_phone, sms_consent_given_at, sms_opted_out_at), categories(name)'
 
 async function handle(request: Request) {
   const authHeader = request.headers.get('authorization')
@@ -216,7 +233,7 @@ async function handle(request: Request) {
   if (ownerIds.length > 0) {
     const { data: profileData } = await sb
       .from('profiles')
-      .select('id, display_name, time_zone, todo_dates_enabled, request_reminders_enabled, todo_reminders_enabled, notify_via, push_scope, todo_category_enabled')
+      .select('id, display_name, time_zone, todo_dates_enabled, request_reminders_enabled, todo_reminders_enabled, notify_via, push_scope, todo_category_enabled, tier, receive_todo_reminders_by, sms_phone, sms_consent_given_at, sms_opted_out_at')
       .in('id', ownerIds)
     for (const p of (profileData ?? []) as ProfileRow[]) profileMap.set(p.id, p)
   }
@@ -285,7 +302,7 @@ async function handle(request: Request) {
   if (missingOwnerIds.length > 0) {
     const { data: moreProfiles } = await sb
       .from('profiles')
-      .select('id, display_name, time_zone, todo_dates_enabled, request_reminders_enabled, todo_reminders_enabled, notify_via, push_scope, todo_category_enabled')
+      .select('id, display_name, time_zone, todo_dates_enabled, request_reminders_enabled, todo_reminders_enabled, notify_via, push_scope, todo_category_enabled, tier, receive_todo_reminders_by, sms_phone, sms_consent_given_at, sms_opted_out_at')
       .in('id', missingOwnerIds)
     for (const p of (moreProfiles ?? []) as ProfileRow[]) profileMap.set(p.id, p)
   }
@@ -308,6 +325,8 @@ async function handle(request: Request) {
     recipientAccountStatusCache.set(key, status)
     return status
   }
+
+  const recipientDeliveryCache = new Map<string, RecipientDelivery | null>()
 
   async function mintLink(sbc: SupabaseClient, requestId: string): Promise<string | null> {
     const { data, error } = await sbc.rpc('cron_issue_request_link', { p_request_id: requestId })
@@ -376,7 +395,33 @@ async function handle(request: Request) {
         due_time: row.due_time,
         owner_name: ownerName,
       }
-      const sent = await sendMail({
+      // Delivery choices (migration 109): push or text per delivery.ts,
+      // else the email below.
+      const recipient = await lookupRecipientDelivery(sb, row.contacts.email, recipientDeliveryCache)
+      const plan = planRequestDelivery('request_reminder', row.contacts, profile?.tier, recipient)
+      const awaitingConfirmation = row.receipt_confirmation_requested && !row.receipt_confirmed_at
+      const dueDate = row.due_date
+      const dueTime = row.due_time
+      let sent = await sendByPlan(sb, plan, {
+        push: {
+          category: 'reminders',
+          title: `Due at ${pushTime12h(dueTime)}`,
+          subtitle: ownerName ? `Request from ${ownerName}` : 'Request',
+          body: shortenForPush(row.description),
+          path: `/requests/${row.id}/respond`,
+          threadId: row.id,
+        },
+        smsBody: async () =>
+          buildReminderSmsBody({
+            kind: 'minutes_before',
+            ownerName,
+            dueDate,
+            dueTime,
+            link: await shortenSmsLink(sb, confirmLinkFor(link, awaitingConfirmation)),
+            offerReceiptConfirmation: awaitingConfirmation,
+          }),
+      })
+      if (!sent) sent = await sendMail({
         to: row.contacts.email,
         subject: buildMinutesBeforeEmailSubject(ownerName, row.due_date, row.due_time),
         html: buildMinutesBeforeEmailHtml(fields),
@@ -400,16 +445,29 @@ async function handle(request: Request) {
       // ToDo — to the owner: a phone notification if they chose App
       // notifications on Profile (migration 108), otherwise (or if no
       // device could be reached) their own account email.
+      // ToDo Reminders by (Profile, migration 109): push or text, else email.
       let sent = false
-      if (wantsPush(profile, 'reminders')) {
-        const categoryName = profile?.todo_category_enabled ? row.categories?.name : null
-        sent = await sendPushToUser(sb, row.owner_id, {
-          category: 'reminders',
-          title: `Due at ${pushTime12h(row.due_time)}`,
-          subtitle: categoryName ? `ToDo · ${categoryName}` : 'ToDo',
-          body: shortenForPush(row.description),
-          path: `/todos/${row.id}`,
-          threadId: row.id,
+      if (profile) {
+        const categoryName = profile.todo_category_enabled ? row.categories?.name : null
+        const dueDate = row.due_date
+        const dueTime = row.due_time
+        sent = await sendByPlan(sb, planTodoReminderDelivery({ ...profile, id: row.owner_id }), {
+          push: {
+            category: 'reminders',
+            title: `Due at ${pushTime12h(dueTime)}`,
+            subtitle: categoryName ? `ToDo · ${categoryName}` : 'ToDo',
+            body: shortenForPush(row.description),
+            path: `/todos/${row.id}`,
+            threadId: row.id,
+          },
+          smsBody: () =>
+            buildTodoReminderSmsBody({
+              kind: 'minutes_before',
+              description: row.description,
+              dueDate,
+              dueTime,
+              link: `${siteUrl()}/todos/${row.id}`,
+            }),
         })
       }
       if (!sent) {

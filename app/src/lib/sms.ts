@@ -70,7 +70,7 @@ export function buildInitialRequestSmsBody(opts: {
   )}.${confirmReceiptClause(opts.offerReceiptConfirmation)} ${opts.link} Reply STOP to opt out, HELP for help.`
 }
 
-export type ReminderSmsKind = 'day_before' | 'day_of' | 'overdue'
+export type ReminderSmsKind = 'day_before' | 'day_of' | 'overdue' | 'minutes_before'
 
 export function buildReminderSmsBody(opts: {
   kind: ReminderSmsKind
@@ -87,8 +87,52 @@ export function buildReminderSmsBody(opts: {
       ? `A task Request${owner}, due ${due}, is now overdue.`
       : opts.kind === 'day_of'
         ? `Reminder - a task Request${owner} is due today, ${due}.`
-        : `Reminder - a task Request${owner} is due tomorrow, ${due}.`
+        : opts.kind === 'minutes_before'
+          ? `Reminder - a task Request${owner} is due soon, ${due}.`
+          : `Reminder - a task Request${owner} is due tomorrow, ${due}.`
   return `Would You Please: ${lead}${confirmReceiptClause(opts.offerReceiptConfirmation)} ${opts.link} Reply STOP to opt out, HELP for help.`
+}
+
+// "UPDATED:" notice by text (2026-12-02, migration 109) — the approved
+// campaign's own Update sample message, for a Recipient whose Requests come
+// by text.
+export function buildUpdatedRequestSmsBody(opts: {
+  ownerName: string | null
+  dueDate: string
+  dueTime: string | null
+  changedFields: string[]
+  link: string
+}): string {
+  const what = opts.changedFields.length > 0 ? ` (${opts.changedFields.join(', ')})` : ''
+  return `Would You Please: A task Request${ownerClause(opts.ownerName)}, due ${dueClause(
+    opts.dueDate,
+    opts.dueTime
+  )}, was updated${what}. ${opts.link} Reply STOP to opt out, HELP for help.`
+}
+
+// ToDo Reminders by text, to the account holder's own confirmed number
+// (Profile "ToDo Reminders by: Text", 2026-12-02, migration 109). Includes
+// the Description, since there's no sender to name and the account holder
+// asked for these on their own phone.
+export function buildTodoReminderSmsBody(opts: {
+  kind: ReminderSmsKind
+  description: string
+  dueDate: string
+  dueTime: string | null
+  link: string
+}): string {
+  const due = dueClause(opts.dueDate, opts.dueTime)
+  const lead =
+    opts.kind === 'overdue'
+      ? `Your ToDo, due ${due}, is overdue`
+      : opts.kind === 'day_of'
+        ? `Your ToDo is due today, ${due}`
+        : opts.kind === 'minutes_before'
+          ? `Your ToDo is due soon, ${due}`
+          : `Your ToDo is due tomorrow, ${due}`
+  const desc = opts.description.replace(/\s+/g, ' ').trim()
+  const short = desc.length > 80 ? desc.slice(0, 79).trimEnd() + '…' : desc
+  return `Would You Please: ${lead}: ${short} ${opts.link} Reply STOP to opt out, HELP for help.`
 }
 
 // ----------------------------------------------------------------------------

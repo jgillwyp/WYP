@@ -23,6 +23,11 @@
 //   * Lapsed tiers keep their settings but fall back to email at send time.
 // ============================================================================
 
+import { createClient } from '@supabase/supabase-js'
+
+import { type PushMessage, sendPushToUser } from './push'
+import { sendSms } from './sms'
+
 export type DeliveryKind = 'request' | 'request_reminder' | 'todo_reminder'
 export type Tier = 'free' | 'subscriber'
 type Choice = 'email' | 'text' | 'push'
@@ -121,6 +126,54 @@ export function planRequestDelivery(
     return { channel: 'text', to: contact.sms_consent_phone }
   }
   return EMAIL
+}
+
+/**
+ * Sends by push or text according to plan. Returns true only if it really
+ * went out; false for an email plan or any failure, so the caller sends its
+ * usual email. sb must be a service-role client (push reads another
+ * account's device tokens). smsBody is only built when actually texting.
+ */
+export async function sendByPlan(
+  sb: Parameters<typeof sendPushToUser>[0],
+  plan: DeliveryPlan,
+  opts: { push: PushMessage; smsBody: () => Promise<string> | string }
+): Promise<boolean> {
+  try {
+    if (plan.channel === 'push') return await sendPushToUser(sb, plan.userId, opts.push)
+    if (plan.channel === 'text') return (await sendSms(plan.to, await opts.smsBody())).sent
+  } catch {
+    return false
+  }
+  return false
+}
+
+/**
+ * A service-role client for the user-triggered routes (send-request etc.),
+ * which otherwise run as the caller. Used only for get_recipient_delivery
+ * and push — never to read or write the caller's own Request data. Returns
+ * null when the key isn't configured, which just means "email as before."
+ */
+export function getDeliveryServiceClient() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!url || !key) return null
+  return createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  })
+}
+
+/** "2026-12-03" -> "12/03", for push titles. */
+export function pushMonthDay(iso: string): string {
+  const [, m, d] = iso.split('-')
+  return `${m}/${d}`
+}
+
+/** "14:00:00" -> "2:00 PM", for push titles. */
+export function pushTime12h(t: string): string {
+  const [hStr, mStr] = t.split(':')
+  const h = Number(hStr)
+  return `${h % 12 === 0 ? 12 : h % 12}:${mStr} ${h < 12 ? 'AM' : 'PM'}`
 }
 
 type RpcClient = {
