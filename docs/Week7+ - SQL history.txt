@@ -3167,3 +3167,39 @@ grant execute on function public.get_recipient_delivery(text) to service_role;
 --     'set_profile_sms_opt_out_by_phone', 'get_recipient_delivery',
 --     'enforce_delivery_choice_tier');                            -- expect 5 rows
 -- ============================================================================
+
+-- ============================================================================
+-- Migration 110 (2026-12-03) -- email fallback for texts that fail after
+-- Twilio accepted them. CONFIRMED RUN by Jim, 2026-12-03.
+--
+-- Twilio accepts a message first (the API call succeeds) and only reports a
+-- failure afterward, through the message's StatusCallback. Found 2026-12-03:
+-- the new Messaging Service had no phone number yet, Twilio accepted two
+-- texts and then failed them (error 21704), and since the app had already
+-- counted them as sent, no email went out either -- the recipient got
+-- nothing.
+--
+-- Each text that has an email alternative now stores that email here, keyed
+-- by Twilio's Message SID, and asks Twilio to report its status to
+-- /api/sms/status. That route deletes the row when the text is delivered and
+-- sends the stored email when Twilio reports failed or undelivered. Rows
+-- older than 7 days are swept by the same route.
+--
+-- service_role only (the cron routes, the send routes' service-role client,
+-- and the status webhook). RLS on with no policies, same deny-all posture as
+-- stripe_webhook_events. New table, so explicit grants.
+-- ============================================================================
+
+create table if not exists public.sms_fallback_emails (
+  message_sid text primary key,
+  email jsonb not null,
+  created_at timestamptz not null default now()
+);
+
+alter table public.sms_fallback_emails enable row level security;
+
+grant select, insert, update, delete on public.sms_fallback_emails to service_role;
+
+-- Verify:
+--   select count(*) from public.sms_fallback_emails;   -- expect 0, no error
+-- ============================================================================

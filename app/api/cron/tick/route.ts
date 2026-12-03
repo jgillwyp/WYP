@@ -43,6 +43,7 @@ import {
   pushMonthDay,
   sendByPlan,
 } from '@/lib/delivery'
+import type { FallbackEmail } from '@/lib/fallbackEmail'
 
 // nodemailer needs Node's net/tls — see send-request/route.ts's identical
 // comment.
@@ -237,12 +238,14 @@ async function sendTodoNotice(
   profile: ProfileRow | null,
   category: PushCategory,
   title: string,
-  smsKind: ReminderSmsKind
+  smsKind: ReminderSmsKind,
+  fallbackEmail: FallbackEmail | undefined
 ): Promise<boolean> {
   if (!profile) return false
   const plan = planTodoReminderDelivery({ ...profile, id: row.owner_id })
   const categoryName = profile.todo_category_enabled ? row.categories?.name : null
   return sendByPlan(sb, plan, {
+    fallbackEmail,
     push: {
       category,
       title,
@@ -277,13 +280,15 @@ async function sendRequestReminderNotice(
   category: PushCategory,
   title: string,
   smsKind: ReminderSmsKind,
-  awaitingConfirmation: boolean
+  awaitingConfirmation: boolean,
+  fallbackEmail: FallbackEmail
 ): Promise<boolean> {
   if (!row.contacts || !row.due_date) return false
   const plan = planRequestDelivery('request_reminder', row.contacts, profile?.tier, recipient)
   const ownerName = profile?.display_name ?? null
   const dueDate = row.due_date
   return sendByPlan(sb, plan, {
+    fallbackEmail,
     push: {
       category,
       title,
@@ -540,15 +545,7 @@ async function handle(request: Request) {
     map.set(ownerId, list)
   }
 
-  async function sendMail(opts: {
-    to: string
-    subject: string
-    html: string
-    text: string
-    fromName: string
-    replyTo: string | null
-    icsContent?: string
-  }): Promise<boolean> {
+  async function sendMail(opts: FallbackEmail): Promise<boolean> {
     try {
       await transporter!.sendMail({
         from: `"${opts.fromName}" <${EMAIL_FROM_ADDRESS}>`,
@@ -641,23 +638,22 @@ async function handle(request: Request) {
     // Delivery choices (migration 109): push or text per delivery.ts,
     // falling back to the email below.
     const recipient = await lookupRecipientDelivery(sb, row.contacts.email, recipientDeliveryCache)
+    const email: FallbackEmail = {
+      to: row.contacts.email,
+      subject: awaitingConfirmation
+        ? buildReminderNoticeSubject('awaiting_confirmation', ownerName, row.due_date, row.due_time)
+        : buildRequestEmailSubject('reminder', ownerName, row.due_date, row.due_time),
+      html: awaitingConfirmation ? buildReminderNoticeHtml('awaiting_confirmation', bodyFields) : buildRequestEmailHtml(bodyFields),
+      text: awaitingConfirmation ? buildReminderNoticeText('awaiting_confirmation', bodyFields) : buildRequestEmailText(bodyFields),
+      fromName: buildRequestEmailFromName(ownerName),
+      replyTo: ownerEmail,
+      icsContent: buildIcsContent(icsFields, link),
+    }
     let sent = await sendRequestReminderNotice(
       sb, row, profile, recipient, link, 'reminders',
-      `Due tomorrow — ${pushMonthDay(row.due_date)}`, 'day_before', awaitingConfirmation
+      `Due tomorrow — ${pushMonthDay(row.due_date)}`, 'day_before', awaitingConfirmation, email
     )
-    if (!sent) {
-      sent = await sendMail({
-        to: row.contacts.email,
-        subject: awaitingConfirmation
-          ? buildReminderNoticeSubject('awaiting_confirmation', ownerName, row.due_date, row.due_time)
-          : buildRequestEmailSubject('reminder', ownerName, row.due_date, row.due_time),
-        html: awaitingConfirmation ? buildReminderNoticeHtml('awaiting_confirmation', bodyFields) : buildRequestEmailHtml(bodyFields),
-        text: awaitingConfirmation ? buildReminderNoticeText('awaiting_confirmation', bodyFields) : buildRequestEmailText(bodyFields),
-        fromName: buildRequestEmailFromName(ownerName),
-        replyTo: ownerEmail,
-        icsContent: buildIcsContent(icsFields, link),
-      })
-    }
+    if (!sent) sent = await sendMail(email)
 
     if (sent) {
       await sb.from('requests').update({ reminder_sent_at: now.toISOString() }).eq('id', row.id)
@@ -747,22 +743,21 @@ async function handle(request: Request) {
     // Request Texting (2026-10-19) — see Phase A1's identical comment,
     // including the email fallback on a failed SMS send.
     const recipient = await lookupRecipientDelivery(sb, row.contacts.email, recipientDeliveryCache)
-    let sent = await sendRequestReminderNotice(
-      sb, row, profile, recipient, link, 'reminders', 'Due today', 'day_of', awaitingConfirmation
-    )
-    if (!sent) {
-      sent = await sendMail({
-        to: row.contacts.email,
-        subject: awaitingConfirmation
-          ? buildReminderNoticeSubject('awaiting_confirmation', ownerName, row.due_date, row.due_time)
-          : buildRequestEmailSubject('reminder_day_of', ownerName, row.due_date, row.due_time),
-        html: awaitingConfirmation ? buildReminderNoticeHtml('awaiting_confirmation', bodyFields) : buildRequestEmailHtml(bodyFields),
-        text: awaitingConfirmation ? buildReminderNoticeText('awaiting_confirmation', bodyFields) : buildRequestEmailText(bodyFields),
-        fromName: buildRequestEmailFromName(ownerName),
-        replyTo: ownerEmail,
-        icsContent: buildIcsContent(icsFields, link),
-      })
+    const email: FallbackEmail = {
+      to: row.contacts.email,
+      subject: awaitingConfirmation
+        ? buildReminderNoticeSubject('awaiting_confirmation', ownerName, row.due_date, row.due_time)
+        : buildRequestEmailSubject('reminder_day_of', ownerName, row.due_date, row.due_time),
+      html: awaitingConfirmation ? buildReminderNoticeHtml('awaiting_confirmation', bodyFields) : buildRequestEmailHtml(bodyFields),
+      text: awaitingConfirmation ? buildReminderNoticeText('awaiting_confirmation', bodyFields) : buildRequestEmailText(bodyFields),
+      fromName: buildRequestEmailFromName(ownerName),
+      replyTo: ownerEmail,
+      icsContent: buildIcsContent(icsFields, link),
     }
+    let sent = await sendRequestReminderNotice(
+      sb, row, profile, recipient, link, 'reminders', 'Due today', 'day_of', awaitingConfirmation, email
+    )
+    if (!sent) sent = await sendMail(email)
 
     if (sent) {
       await sb.from('requests').update({ reminder_day_of_sent_at: now.toISOString() }).eq('id', row.id)
@@ -790,30 +785,35 @@ async function handle(request: Request) {
     if (row.due_date !== tomorrow || localHour(zone, now) !== MORNING_HOUR) continue
 
     // Push or text per ToDo Reminders by (migration 109), else email.
-    let sent = await sendTodoNotice(sb, row, profile, 'reminders', `Due tomorrow — ${pushMonthDay(row.due_date)}`, 'day_before')
+    // The email is built first so it can also stand in for a text that
+    // fails after Twilio accepts it (migration 110).
+    const ownerEmail = await getOwnerEmail(sb, row.owner_id)
+    // remindersShown (2026-09-28) — see reminderNoticeLinkText's own
+    // comment in app/src/lib/email.ts; the ToDo-side equivalent toggle.
+    const fields = {
+      description: row.description,
+      dueDate: row.due_date,
+      link: `${siteUrl()}/todos/${row.id}`,
+      siteUrl: siteUrl(),
+      remindersShown: profile?.todo_reminders_enabled ?? false,
+    }
+    const email: FallbackEmail | undefined = ownerEmail
+      ? {
+          to: ownerEmail,
+          subject: buildTodoReminderEmailSubject(row.due_date),
+          html: buildTodoReminderEmailHtml(fields),
+          text: buildTodoReminderEmailText(fields),
+          fromName: 'Would You Please',
+          replyTo: null,
+        }
+      : undefined
+    let sent = await sendTodoNotice(sb, row, profile, 'reminders', `Due tomorrow — ${pushMonthDay(row.due_date)}`, 'day_before', email)
     if (!sent) {
-      const ownerEmail = await getOwnerEmail(sb, row.owner_id)
-      if (!ownerEmail) {
+      if (!email) {
         counts.errors += 1
         continue
       }
-      // remindersShown (2026-09-28) — see reminderNoticeLinkText's own
-      // comment in app/src/lib/email.ts; the ToDo-side equivalent toggle.
-      const fields = {
-        description: row.description,
-        dueDate: row.due_date,
-        link: `${siteUrl()}/todos/${row.id}`,
-        siteUrl: siteUrl(),
-        remindersShown: profile?.todo_reminders_enabled ?? false,
-      }
-      sent = await sendMail({
-        to: ownerEmail,
-        subject: buildTodoReminderEmailSubject(row.due_date),
-        html: buildTodoReminderEmailHtml(fields),
-        text: buildTodoReminderEmailText(fields),
-        fromName: 'Would You Please',
-        replyTo: null,
-      })
+      sent = await sendMail(email)
     }
     if (sent) {
       await sb.from('requests').update({ reminder_sent_at: now.toISOString() }).eq('id', row.id)
@@ -840,30 +840,33 @@ async function handle(request: Request) {
     if (row.due_date !== localDateISO(zone, now) || localHour(zone, now) !== MORNING_HOUR) continue
 
     // Push or text per ToDo Reminders by (migration 109), else email.
-    let sent = await sendTodoNotice(sb, row, profile, 'reminders', 'Due today', 'day_of')
+    const ownerEmail = await getOwnerEmail(sb, row.owner_id)
+    // remindersShown (2026-09-28) — see reminderNoticeLinkText's own
+    // comment in app/src/lib/email.ts; the ToDo-side equivalent toggle.
+    const fields = {
+      description: row.description,
+      dueDate: row.due_date,
+      link: `${siteUrl()}/todos/${row.id}`,
+      siteUrl: siteUrl(),
+      remindersShown: profile?.todo_reminders_enabled ?? false,
+    }
+    const email: FallbackEmail | undefined = ownerEmail
+      ? {
+          to: ownerEmail,
+          subject: buildTodoDayOfEmailSubject(row.due_date),
+          html: buildTodoDayOfEmailHtml(fields),
+          text: buildTodoDayOfEmailText(fields),
+          fromName: 'Would You Please',
+          replyTo: null,
+        }
+      : undefined
+    let sent = await sendTodoNotice(sb, row, profile, 'reminders', 'Due today', 'day_of', email)
     if (!sent) {
-      const ownerEmail = await getOwnerEmail(sb, row.owner_id)
-      if (!ownerEmail) {
+      if (!email) {
         counts.errors += 1
         continue
       }
-      // remindersShown (2026-09-28) — see reminderNoticeLinkText's own
-      // comment in app/src/lib/email.ts; the ToDo-side equivalent toggle.
-      const fields = {
-        description: row.description,
-        dueDate: row.due_date,
-        link: `${siteUrl()}/todos/${row.id}`,
-        siteUrl: siteUrl(),
-        remindersShown: profile?.todo_reminders_enabled ?? false,
-      }
-      sent = await sendMail({
-        to: ownerEmail,
-        subject: buildTodoDayOfEmailSubject(row.due_date),
-        html: buildTodoDayOfEmailHtml(fields),
-        text: buildTodoDayOfEmailText(fields),
-        fromName: 'Would You Please',
-        replyTo: null,
-      })
+      sent = await sendMail(email)
     }
     if (sent) {
       await sb.from('requests').update({ reminder_day_of_sent_at: now.toISOString() }).eq('id', row.id)
@@ -895,30 +898,33 @@ async function handle(request: Request) {
     if (localDateISO(zone, now) <= row.due_date) continue
 
     // Push or text per ToDo Reminders by (migration 109), else email.
-    let sent = await sendTodoNotice(sb, row, profile, 'overdue', `Overdue — was due ${pushMonthDay(row.due_date)}`, 'overdue')
+    const ownerEmail = await getOwnerEmail(sb, row.owner_id)
+    // remindersShown (2026-09-28) — see reminderNoticeLinkText's own
+    // comment in app/src/lib/email.ts; the ToDo-side equivalent toggle.
+    const fields = {
+      description: row.description,
+      dueDate: row.due_date,
+      link: `${siteUrl()}/todos/${row.id}`,
+      siteUrl: siteUrl(),
+      remindersShown: profile?.todo_reminders_enabled ?? false,
+    }
+    const email: FallbackEmail | undefined = ownerEmail
+      ? {
+          to: ownerEmail,
+          subject: buildTodoOverdueEmailSubject(row.due_date),
+          html: buildTodoOverdueEmailHtml(fields),
+          text: buildTodoOverdueEmailText(fields),
+          fromName: 'Would You Please',
+          replyTo: null,
+        }
+      : undefined
+    let sent = await sendTodoNotice(sb, row, profile, 'overdue', `Overdue — was due ${pushMonthDay(row.due_date)}`, 'overdue', email)
     if (!sent) {
-      const ownerEmail = await getOwnerEmail(sb, row.owner_id)
-      if (!ownerEmail) {
+      if (!email) {
         counts.errors += 1
         continue
       }
-      // remindersShown (2026-09-28) — see reminderNoticeLinkText's own
-      // comment in app/src/lib/email.ts; the ToDo-side equivalent toggle.
-      const fields = {
-        description: row.description,
-        dueDate: row.due_date,
-        link: `${siteUrl()}/todos/${row.id}`,
-        siteUrl: siteUrl(),
-        remindersShown: profile?.todo_reminders_enabled ?? false,
-      }
-      sent = await sendMail({
-        to: ownerEmail,
-        subject: buildTodoOverdueEmailSubject(row.due_date),
-        html: buildTodoOverdueEmailHtml(fields),
-        text: buildTodoOverdueEmailText(fields),
-        fromName: 'Would You Please',
-        replyTo: null,
-      })
+      sent = await sendMail(email)
     }
     if (sent) {
       await sb.from('requests').update({ overdue_notified_at: now.toISOString() }).eq('id', row.id)
@@ -986,20 +992,19 @@ async function handle(request: Request) {
     // Request Texting (2026-10-19) — see Phase A1's identical comment,
     // including the email fallback on a failed SMS send.
     const recipient = await lookupRecipientDelivery(sb, row.contacts.email, recipientDeliveryCache)
+    const email: FallbackEmail = {
+      to: row.contacts.email,
+      subject: buildReminderNoticeSubject(urgency, ownerName, row.due_date, row.due_time),
+      html: buildReminderNoticeHtml(urgency, fields),
+      text: buildReminderNoticeText(urgency, fields),
+      fromName: buildRequestEmailFromName(ownerName),
+      replyTo: ownerEmail,
+    }
     let sent = await sendRequestReminderNotice(
       sb, row, profile, recipient, link, 'overdue',
-      `Overdue — was due ${pushMonthDay(row.due_date)}`, 'overdue', urgency === 'awaiting_confirmation'
+      `Overdue — was due ${pushMonthDay(row.due_date)}`, 'overdue', urgency === 'awaiting_confirmation', email
     )
-    if (!sent) {
-      sent = await sendMail({
-        to: row.contacts.email,
-        subject: buildReminderNoticeSubject(urgency, ownerName, row.due_date, row.due_time),
-        html: buildReminderNoticeHtml(urgency, fields),
-        text: buildReminderNoticeText(urgency, fields),
-        fromName: buildRequestEmailFromName(ownerName),
-        replyTo: ownerEmail,
-      })
-    }
+    if (!sent) sent = await sendMail(email)
 
     if (sent) {
       await sb.from('requests').update({ overdue_notified_at: now.toISOString() }).eq('id', row.id)

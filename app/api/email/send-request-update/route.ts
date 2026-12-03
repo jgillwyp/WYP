@@ -231,6 +231,14 @@ export async function POST(request: Request) {
     const plan = planRequestDelivery('request', reqRow.contacts, profile?.tier, recipient)
     const dueDate = reqRow.due_date
     const sentOther = await sendByPlan(svc, plan, {
+      fallbackEmail: {
+        to: recipientEmail,
+        subject,
+        html,
+        text,
+        fromName: buildRequestEmailFromName(ownerName),
+        replyTo: ownerEmail || null,
+      },
       push: {
         category: 'new_requests',
         title: `Request updated — due ${pushMonthDay(dueDate)}`,

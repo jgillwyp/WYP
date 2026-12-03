@@ -11014,3 +11014,31 @@ link is built only after the stack is proven on Add Contact.
   Fallback if the new campaign ever has trouble with Contact texting: run
   two Messaging Services (old campaign for Contact texts, new for account
   holders) — needs a code change and a second env var; not built.
+  **Switchover, 2026-12-03**: new number +1 925-393-0124 (old: 925-433-8625,
+  service …6dd8, to be retired after a few days so STOP replies to old texts
+  still register). `TWILIO_MESSAGING_SERVICE_SID` now points at …4b1b in
+  Vercel; the app never reads `TWILIO_PHONE_NUMBER` (Twilio sends from the
+  service's Sender Pool). The first two test texts failed with Twilio error
+  21704 (number added to the wrong service) — confirmed by listing recent
+  messages through Twilio's API with the `.env.local` credentials.
+- **Email fallback for texts that fail after Twilio accepts them —
+  migration 110, confirmed run by Jim, 2026-12-03.** The 21704
+  failures above showed the gap: Twilio accepts a text, then fails it, and
+  the app had already counted it sent, so nobody got anything. Every place
+  that texts (send-request, send-request-update, send-reminder, cron/tick
+  Phases A1/A1b/B/A2/A2b/A3, both cron/minutes-before branches) now builds
+  its email first and passes it to `sendByPlan` as `fallbackEmail`. When
+  Twilio accepts the text, `sendByPlan` stores that email in new
+  `sms_fallback_emails` (service_role only, keyed by Message SID) and asks
+  Twilio for status callbacks at new `/api/sms/status` (signature-verified
+  like `/api/sms/inbound`; no Twilio console setting needed). Delivered →
+  row deleted; failed/undelivered → row claimed with delete-returning (so a
+  repeated callback can't double-send) and the email sent via new
+  `app/src/lib/fallbackEmail.ts`; rows older than 7 days swept. The status
+  route retries the lookup briefly, since an instant failure can report
+  back before the row is stored. `sendSms` now returns Twilio's `sid` and
+  takes an optional `statusCallback`. The account-holder confirmation text
+  (`confirm-own-phone`) has no email alternative and is unchanged. Before
+  migration 110 runs, the insert just logs a warning and texting works as
+  before. Also added 2026-12-03: `[send-request]`/`[delivery]` log lines for
+  each delivery decision and result.

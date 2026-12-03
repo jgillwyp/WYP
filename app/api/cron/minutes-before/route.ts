@@ -23,6 +23,7 @@ import {
   pushTime12h,
   sendByPlan,
 } from '@/lib/delivery'
+import type { FallbackEmail } from '@/lib/fallbackEmail'
 
 // nodemailer needs Node's net/tls — see app/api/cron/tick/route.ts's
 // identical comment.
@@ -334,15 +335,7 @@ async function handle(request: Request) {
     return `${siteUrl()}/r/${data}`
   }
 
-  async function sendMail(opts: {
-    to: string
-    subject: string
-    html: string
-    text: string
-    fromName: string
-    replyTo: string | null
-    icsContent?: string
-  }): Promise<boolean> {
+  async function sendMail(opts: FallbackEmail): Promise<boolean> {
     try {
       await transporter!.sendMail({
         from: `"${opts.fromName}" <${EMAIL_FROM_ADDRESS}>`,
@@ -402,7 +395,17 @@ async function handle(request: Request) {
       const awaitingConfirmation = row.receipt_confirmation_requested && !row.receipt_confirmed_at
       const dueDate = row.due_date
       const dueTime = row.due_time
+      const email: FallbackEmail = {
+        to: row.contacts.email,
+        subject: buildMinutesBeforeEmailSubject(ownerName, row.due_date, row.due_time),
+        html: buildMinutesBeforeEmailHtml(fields),
+        text: buildMinutesBeforeEmailText(fields),
+        fromName: buildRequestEmailFromName(ownerName),
+        replyTo: ownerEmail,
+        icsContent: buildIcsContent(icsFields, link),
+      }
       let sent = await sendByPlan(sb, plan, {
+        fallbackEmail: email,
         push: {
           category: 'reminders',
           title: `Due at ${pushTime12h(dueTime)}`,
@@ -421,15 +424,7 @@ async function handle(request: Request) {
             offerReceiptConfirmation: awaitingConfirmation,
           }),
       })
-      if (!sent) sent = await sendMail({
-        to: row.contacts.email,
-        subject: buildMinutesBeforeEmailSubject(ownerName, row.due_date, row.due_time),
-        html: buildMinutesBeforeEmailHtml(fields),
-        text: buildMinutesBeforeEmailText(fields),
-        fromName: buildRequestEmailFromName(ownerName),
-        replyTo: ownerEmail,
-        icsContent: buildIcsContent(icsFields, link),
-      })
+      if (!sent) sent = await sendMail(email)
       if (sent) {
         await sb.from('requests').update({ reminder_minutes_before_sent_at: now.toISOString() }).eq('id', row.id)
         // Marks the queue row sent rather than deleting it immediately —
@@ -446,12 +441,35 @@ async function handle(request: Request) {
       // notifications on Profile (migration 108), otherwise (or if no
       // device could be reached) their own account email.
       // ToDo Reminders by (Profile, migration 109): push or text, else email.
+      // The email is built first so it can also stand in for a text that
+      // fails after Twilio accepts it (migration 110).
+      const ownerEmail = await getOwnerEmail(sb, row.owner_id)
+      const fields = {
+        description: row.description,
+        dueDate: row.due_date,
+        dueTime: row.due_time,
+        minutesBefore: minutes,
+        link: `${siteUrl()}/todos/${row.id}`,
+        siteUrl: siteUrl(),
+        remindersShown: profile?.todo_reminders_enabled ?? false,
+      }
+      const email: FallbackEmail | undefined = ownerEmail
+        ? {
+            to: ownerEmail,
+            subject: buildTodoMinutesBeforeEmailSubject(row.due_date, row.due_time),
+            html: buildTodoMinutesBeforeEmailHtml(fields),
+            text: buildTodoMinutesBeforeEmailText(fields),
+            fromName: 'Would You Please',
+            replyTo: null,
+          }
+        : undefined
       let sent = false
       if (profile) {
         const categoryName = profile.todo_category_enabled ? row.categories?.name : null
         const dueDate = row.due_date
         const dueTime = row.due_time
         sent = await sendByPlan(sb, planTodoReminderDelivery({ ...profile, id: row.owner_id }), {
+          fallbackEmail: email,
           push: {
             category: 'reminders',
             title: `Due at ${pushTime12h(dueTime)}`,
@@ -471,28 +489,11 @@ async function handle(request: Request) {
         })
       }
       if (!sent) {
-        const ownerEmail = await getOwnerEmail(sb, row.owner_id)
-        if (!ownerEmail) {
+        if (!email) {
           counts.errors += 1
           continue
         }
-        const fields = {
-          description: row.description,
-          dueDate: row.due_date,
-          dueTime: row.due_time,
-          minutesBefore: minutes,
-          link: `${siteUrl()}/todos/${row.id}`,
-          siteUrl: siteUrl(),
-          remindersShown: profile?.todo_reminders_enabled ?? false,
-        }
-        sent = await sendMail({
-          to: ownerEmail,
-          subject: buildTodoMinutesBeforeEmailSubject(row.due_date, row.due_time),
-          html: buildTodoMinutesBeforeEmailHtml(fields),
-          text: buildTodoMinutesBeforeEmailText(fields),
-          fromName: 'Would You Please',
-          replyTo: null,
-        })
+        sent = await sendMail(email)
       }
       if (sent) {
         await sb.from('requests').update({ reminder_minutes_before_sent_at: now.toISOString() }).eq('id', row.id)

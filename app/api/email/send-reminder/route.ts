@@ -234,6 +234,14 @@ export async function POST(request: Request) {
     const awaiting = urgency === 'awaiting_confirmation'
     const dueDate = reqRow.due_date
     const sentOther = await sendByPlan(svc, plan, {
+      fallbackEmail: {
+        to: recipientEmail,
+        subject: buildReminderNoticeSubject(urgency, ownerName, reqRow.due_date, reqRow.due_time),
+        html: buildReminderNoticeHtml(urgency, fields),
+        text: buildReminderNoticeText(urgency, fields),
+        fromName: buildRequestEmailFromName(ownerName),
+        replyTo: ownerEmail || null,
+      },
       push: {
         category: isPastDue ? 'overdue' : 'reminders',
         title: isPastDue ? `Overdue — was due ${pushMonthDay(dueDate)}` : `Reminder — due ${pushMonthDay(dueDate)}`,

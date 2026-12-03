@@ -170,7 +170,11 @@ export function contactSmsNumber(contact: SmsEligibleContact | null | undefined)
 // email route's own "never let a notification failure surface as an error
 // to someone who already successfully saved" posture.
 // ----------------------------------------------------------------------------
-export type SmsSendResult = { sent: boolean; reason?: string; detail?: string }
+// sid is Twilio's Message SID when the message was accepted. "Accepted" is
+// not "delivered": Twilio can still fail it moments later (e.g. 21704, no
+// number in the Messaging Service) — see delivery.ts's fallbackEmail and
+// app/api/sms/status for how that case still reaches the recipient.
+export type SmsSendResult = { sent: boolean; reason?: string; detail?: string; sid?: string }
 
 // confirmLinkFor — mirrors email.ts's own showReceiptConfirmButton gate
 // (fields.link + '?confirm=1'). Added 2026-11-10: every SMS call site
@@ -213,7 +217,11 @@ export async function shortenSmsLink(
   }
 }
 
-export async function sendSms(to: string, body: string): Promise<SmsSendResult> {
+export async function sendSms(
+  to: string,
+  body: string,
+  opts?: { statusCallback?: string }
+): Promise<SmsSendResult> {
   const accountSid = process.env.TWILIO_ACCOUNT_SID
   const authToken = process.env.TWILIO_AUTH_TOKEN
   const messagingServiceSid = process.env.TWILIO_MESSAGING_SERVICE_SID
@@ -222,6 +230,7 @@ export async function sendSms(to: string, body: string): Promise<SmsSendResult> 
   }
 
   const params = new URLSearchParams({ To: to, MessagingServiceSid: messagingServiceSid, Body: body })
+  if (opts?.statusCallback) params.set('StatusCallback', opts.statusCallback)
   try {
     const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Messages.json`, {
       method: 'POST',
@@ -235,7 +244,8 @@ export async function sendSms(to: string, body: string): Promise<SmsSendResult> 
       const detail = await res.text().catch(() => '')
       return { sent: false, reason: 'send_failed', detail }
     }
-    return { sent: true }
+    const json = (await res.json().catch(() => null)) as { sid?: string } | null
+    return { sent: true, sid: json?.sid }
   } catch (err) {
     return { sent: false, reason: 'send_failed', detail: err instanceof Error ? err.message : String(err) }
   }

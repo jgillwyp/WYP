@@ -268,6 +268,15 @@ export async function POST(request: Request) {
     const offer = reqRow.receipt_confirmation_requested && !reqRow.receipt_confirmed_at
     const dueDate = reqRow.due_date
     const sentOther = await sendByPlan(svc, plan, {
+      fallbackEmail: {
+        to: recipientEmail,
+        subject,
+        html,
+        text,
+        fromName: buildRequestEmailFromName(ownerName),
+        replyTo: ownerEmail || null,
+        icsContent,
+      },
       push: {
         category: 'new_requests',
         title: `New Request — due ${pushMonthDay(dueDate)}`,

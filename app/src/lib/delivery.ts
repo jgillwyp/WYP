@@ -25,6 +25,7 @@
 
 import { createClient } from '@supabase/supabase-js'
 
+import type { FallbackEmail } from './fallbackEmail'
 import { type PushMessage, sendPushToUser } from './push'
 import { sendSms } from './sms'
 
@@ -137,7 +138,17 @@ export function planRequestDelivery(
 export async function sendByPlan(
   sb: Parameters<typeof sendPushToUser>[0],
   plan: DeliveryPlan,
-  opts: { push: PushMessage; smsBody: () => Promise<string> | string }
+  opts: {
+    push: PushMessage
+    smsBody: () => Promise<string> | string
+    /**
+     * The email the caller would send instead (2026-12-03, migration 110).
+     * Twilio can fail a text after accepting it; when that happens,
+     * app/api/sms/status sends this email. Optional only so a caller with
+     * no email alternative can still text.
+     */
+    fallbackEmail?: FallbackEmail
+  }
 ): Promise<boolean> {
   // One log line per decision (2026-12-03): a fallback to email used to leave
   // no trace anywhere. Only the last 4 digits of a phone number are logged.
@@ -148,9 +159,19 @@ export async function sendByPlan(
       return ok
     }
     if (plan.channel === 'text') {
-      const result = await sendSms(plan.to, await opts.smsBody())
+      const statusCallback =
+        opts.fallbackEmail && process.env.NEXT_PUBLIC_SITE_URL
+          ? `${process.env.NEXT_PUBLIC_SITE_URL}/api/sms/status`
+          : undefined
+      const result = await sendSms(plan.to, await opts.smsBody(), { statusCallback })
       if (result.sent) {
-        console.log(`[delivery] text sent to ...${plan.to.slice(-4)}`)
+        console.log(`[delivery] text accepted by Twilio for ...${plan.to.slice(-4)} (${result.sid ?? 'no sid'})`)
+        if (statusCallback && result.sid) {
+          const { error } = await sb
+            .from('sms_fallback_emails')
+            .insert({ message_sid: result.sid, email: opts.fallbackEmail })
+          if (error) console.warn(`[delivery] could not store fallback email for ${result.sid}: ${error.message}`)
+        }
       } else {
         console.warn(
           `[delivery] text to ...${plan.to.slice(-4)} failed (${result.reason}), falling back to email: ${result.detail ?? ''}`
