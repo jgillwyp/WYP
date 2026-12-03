@@ -10966,3 +10966,51 @@ link is built only after the stack is proven on Add Contact.
   and About mockups); Request Texting now reads "Requests and Reminders."
   Privacy Policy gains a "How you want to be reached" data item and updated
   Twilio/push entries; four Help topics mention Profile delivery choices.
+- **New Twilio A2P 10DLC campaign approved — covers Contact texting and
+  account-holder texting from Profile (2026-12-02/03), no migration.** Only
+  failed or suspended campaigns can be edited, so the migration-109 account-
+  holder texting needed a whole new campaign. Approved 2026-12-02: Campaign
+  SID `CM870ef4ed1f0001a273e4370d2c1fcc74`, use case Low Volume Mixed, on
+  Messaging Service `MGa78418453f479a8aac05dc4f220b4b1b` (Brand "Would You
+  Please"). That SID is not the one in `.env.local`, so it's a new Messaging
+  Service: the phone number has to be moved into it, and
+  `TWILIO_MESSAGING_SERVICE_SID` changed in Vercel (and `.env.local`), before
+  the app sends on the new campaign. The new service also needs its own
+  inbound webhook (`/api/sms/inbound`, POST). Twilio rejected the submission
+  several times; each fix shipped to production:
+  - **Opt-in proof, no screenshot upload**: new public
+    `/textmessaging/demo/profile` (`ProfileTextDemoForm.tsx`, Server
+    Component page, no auth/Suspense/Supabase, so a crawler sees the full
+    form) replicating Profile's "Overrides for Receiving Messages" Text
+    opt-in, consent box, confirmation text, and post-YES state. Saves
+    nothing, sends nothing. Keep its wording in sync with `ProfileForm.tsx`
+    and `api/sms/confirm-own-phone`.
+  - **Legal pages**: `/privacy` retitled "Privacy Policy" (was "Terms and
+    Privacy Policy"), names Would You Please, Inc., links to Terms, and adds
+    "We do not sell or share your SMS opt-in data or personal information
+    with third parties for marketing purposes." New `/terms`
+    (`app/terms/page.tsx`, same layout/CSS as /privacy, effective
+    2026-12-02) with an SMS Terms section (program name, frequency, "Message
+    and data rates may apply," consent not a condition of purchase,
+    STOP/START/YES/HELP, carrier liability). Both get `layout.tsx` tab
+    titles. Not legal advice — a lawyer should review /terms.
+  - **Consent wording**: Twilio read the Contact consent as consent to
+    messages from "affiliates or other companies." `TextMessagingForm.tsx`,
+    `TextMessagingDemoForm.tsx`, and the consent email (`email.ts`) now say
+    the texts come from Would You Please itself, about Requests `<name>`
+    sends through it, plus "Consent is not a condition of purchase."
+  - **Call to action**: new landing-page section `#text-messages` ("Get your
+    Requests and Reminders by text," `LandingPage.tsx`) describing the
+    user-initiated Profile opt-in, with disclosures and Terms/Privacy links.
+    Footer links split into Terms of Service and Privacy Policy.
+  - **Landing page didn't scroll** — since 2026-11-16's
+    `html, body { overflow: hidden }`. `.wyp-landing` now scrolls itself
+    (`height: 100dvh; overflow-y: auto`); a mount effect jumps to the URL's
+    `#hash` (the page renders client-side after the session check), and
+    `#text-messages` has `scroll-margin-top` to clear the sticky header. A
+    missing space in the CTA paragraph (SWC bug) fixed with string literals.
+  - The campaign description had to fit 1,549 characters (Twilio counts line
+    breaks; Word doesn't).
+  Fallback if the new campaign ever has trouble with Contact texting: run
+  two Messaging Services (old campaign for Contact texts, new for account
+  holders) — needs a code change and a second env var; not built.
