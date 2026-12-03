@@ -97,6 +97,8 @@ export async function POST(request: Request) {
     return Response.json({ sent: false, reason: 'bad_request' }, { status: 400 })
   }
 
+  console.log(`[send-request] called for request ${requestId}`)
+
   const authHeader = request.headers.get('authorization')
   if (!authHeader) {
     return Response.json({ sent: false, reason: 'unauthenticated' }, { status: 401 })
@@ -164,6 +166,7 @@ export async function POST(request: Request) {
   const reqRow = reqRes as unknown as Row | null
 
   if (reqError || !reqRow || !reqRow.due_date) {
+    console.warn(`[send-request] request ${requestId} not found or has no due date: ${reqError?.message ?? ''}`)
     return Response.json({ sent: false, reason: 'not_found' }, { status: 404 })
   }
 
@@ -257,6 +260,11 @@ export async function POST(request: Request) {
   if (svc) {
     const recipient = await lookupRecipientDelivery(svc, recipientEmail)
     const plan = planRequestDelivery('request', reqRow.contacts, profile?.tier, recipient)
+    console.log(
+      `[send-request] request ${reqRow.id}: recipient account ${recipient ? 'found' : 'none'}` +
+        (recipient ? ` (tier ${recipient.tier}, requests by ${recipient.receive_requests_by ?? 'none'}, confirmed phone ${recipient.sms_phone ? 'yes' : 'no'})` : '') +
+        `, plan ${plan.channel}`
+    )
     const offer = reqRow.receipt_confirmation_requested && !reqRow.receipt_confirmed_at
     const dueDate = reqRow.due_date
     const sentOther = await sendByPlan(svc, plan, {
@@ -284,6 +292,7 @@ export async function POST(request: Request) {
 
   const transporter = getSmtpTransport()
   if (!transporter) {
+    console.warn('[send-request] SMTP not configured, nothing sent')
     return Response.json({ sent: false, reason: 'not_configured' }, { status: 200 })
   }
 
@@ -309,8 +318,10 @@ export async function POST(request: Request) {
       ],
     })
 
+    console.log(`[send-request] email sent for request ${reqRow.id}`)
     return Response.json({ sent: true }, { status: 200 })
   } catch (err) {
+    console.warn(`[send-request] email failed for request ${reqRow.id}: ${err instanceof Error ? err.message : String(err)}`)
     return Response.json(
       { sent: false, reason: 'send_failed', detail: err instanceof Error ? err.message : String(err) },
       { status: 200 }

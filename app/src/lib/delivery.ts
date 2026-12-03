@@ -139,10 +139,28 @@ export async function sendByPlan(
   plan: DeliveryPlan,
   opts: { push: PushMessage; smsBody: () => Promise<string> | string }
 ): Promise<boolean> {
+  // One log line per decision (2026-12-03): a fallback to email used to leave
+  // no trace anywhere. Only the last 4 digits of a phone number are logged.
   try {
-    if (plan.channel === 'push') return await sendPushToUser(sb, plan.userId, opts.push)
-    if (plan.channel === 'text') return (await sendSms(plan.to, await opts.smsBody())).sent
-  } catch {
+    if (plan.channel === 'push') {
+      const ok = await sendPushToUser(sb, plan.userId, opts.push)
+      console.log(`[delivery] push ${ok ? 'sent' : 'not delivered, falling back to email'}`)
+      return ok
+    }
+    if (plan.channel === 'text') {
+      const result = await sendSms(plan.to, await opts.smsBody())
+      if (result.sent) {
+        console.log(`[delivery] text sent to ...${plan.to.slice(-4)}`)
+      } else {
+        console.warn(
+          `[delivery] text to ...${plan.to.slice(-4)} failed (${result.reason}), falling back to email: ${result.detail ?? ''}`
+        )
+      }
+      return result.sent
+    }
+    console.log('[delivery] plan is email')
+  } catch (err) {
+    console.warn(`[delivery] ${plan.channel} threw, falling back to email: ${err instanceof Error ? err.message : String(err)}`)
     return false
   }
   return false
