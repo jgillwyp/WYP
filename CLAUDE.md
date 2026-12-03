@@ -11014,9 +11014,13 @@ link is built only after the stack is proven on Add Contact.
   Fallback if the new campaign ever has trouble with Contact texting: run
   two Messaging Services (old campaign for Contact texts, new for account
   holders) — needs a code change and a second env var; not built.
-  **Switchover, 2026-12-03**: new number +1 925-393-0124 (old: 925-433-8625,
-  service …6dd8, to be retired after a few days so STOP replies to old texts
-  still register). `TWILIO_MESSAGING_SERVICE_SID` now points at …4b1b in
+  **Switchover, 2026-12-03**: new number +1 925-393-0124. The old setup was
+  retired the same day (only one other tester was texting): old number
+  925-433-8625 released, and the two old campaigns deleted — CMbc5fab6b…
+  (service …6dd8, "WYP Request Texting," Oct 19) and CM39233851… (service
+  …63f1c, Oct 14). What remains in Twilio is campaign CM870ef4…, service
+  …4b1b and 925-393-0124. A STOP reply to a text sent from the old number
+  no longer reaches the app. `TWILIO_MESSAGING_SERVICE_SID` now points at …4b1b in
   Vercel; the app never reads `TWILIO_PHONE_NUMBER` (Twilio sends from the
   service's Sender Pool). The first two test texts failed with Twilio error
   21704 (number added to the wrong service) — confirmed by listing recent
