@@ -30,8 +30,13 @@ const buildId = vercelSha
       encoding: 'utf8',
     }).trim()
 
+// 2026-12-03: APP_VERSION (commit ID) stays the internal build identity
+// the update banner compares against /api/version. What people see is
+// PUBLIC_VERSION from app/src/release.ts (an incrementing number written
+// at commit time by .githooks/pre-commit). BUILD_ID is the bare commit ID,
+// shown small on About so a reported version can be traced to its commit.
 const versionPath = resolve(projectRoot, 'app/src/version.ts')
-const contents = `export const APP_VERSION = '1.03.${buildId}'\nexport const BUILD_DATE = '${new Date().toISOString()}'\n`
+const contents = `export const APP_VERSION = '1.03.${buildId}'\nexport const BUILD_ID = '${buildId}'\nexport const BUILD_DATE = '${new Date().toISOString()}'\n`
 
 mkdirSync(dirname(versionPath), { recursive: true })
 writeFileSync(versionPath, contents, 'utf8')

@@ -6,7 +6,8 @@ import { useRouter } from 'next/navigation'
 import WypHeader from './WypHeader'
 import AppFooter from './AppFooter'
 import WelcomeDialog from './WelcomeDialog'
-import { APP_VERSION, BUILD_DATE } from '@/version'
+import { BUILD_ID, BUILD_DATE } from '@/version'
+import { PUBLIC_VERSION } from '@/release'
 import { supabase, getCurrentUser } from '@/lib/supabaseClient'
 import { useSpeechDictation } from '@/lib/useSpeechDictation'
 import { useFeedbackImages } from '@/lib/useFeedbackImages'
@@ -134,7 +135,11 @@ export default function AboutForm() {
           <div className="about-idblock">
             <div className="about-idrow">
               <span className="about-idlab">Version</span>
-              <span className="about-idval">{APP_VERSION}</span>
+              <span className="about-idval">{PUBLIC_VERSION}</span>
+            </div>
+            <div className="about-idrow">
+              <span className="about-idlab">Build</span>
+              <span className="about-idval">{BUILD_ID}</span>
             </div>
             <div className="about-idrow">
               <span className="about-idlab">Date</span>

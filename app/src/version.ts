@@ -1,2 +1,3 @@
-export const APP_VERSION = '1.03.5917684'
-export const BUILD_DATE = '2026-10-31T00:00:00.000Z'
+export const APP_VERSION = '1.03.c2f3b1b'
+export const BUILD_ID = 'c2f3b1b'
+export const BUILD_DATE = '2026-12-03T00:00:00.000Z'

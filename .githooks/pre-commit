@@ -1,0 +1,24 @@
+#!/bin/sh
+# Writes the public release number into app/src/release.ts and stages it
+# with every commit (2026-12-03). The number is this commit's position in
+# the history (the commit count once it lands), so it goes up by one per
+# commit and never needs a git call on Vercel, whose checkout is shallow.
+#
+# To find the commit for a release number N:
+#   git rev-list --reverse HEAD | sed -n 'Np'
+#
+# One-time setup per clone:  git config core.hooksPath .githooks
+# If a commit is made without the hook, the next hooked commit corrects
+# the number, since it's recomputed from the count each time.
+
+n=$(( $(git rev-list --count HEAD 2>/dev/null || echo 0) + 1 ))
+f=app/src/release.ts
+
+printf '%s\n' \
+  '// Written by .githooks/pre-commit on every commit -- do not edit by hand.' \
+  '// RELEASE_NUMBER is the commit count at this commit; to find the commit:' \
+  "//   git rev-list --reverse HEAD | sed -n '${n}p'" \
+  "export const RELEASE_NUMBER = ${n}" \
+  "export const PUBLIC_VERSION = \`1.03.\${RELEASE_NUMBER}\`" > "$f"
+
+git add "$f"

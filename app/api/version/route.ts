@@ -1,4 +1,5 @@
 import { APP_VERSION, BUILD_DATE } from '@/version'
+import { PUBLIC_VERSION } from '@/release'
 
 /**
  * GET /api/version — the currently-deployed build's own version stamp,
@@ -19,7 +20,7 @@ import { APP_VERSION, BUILD_DATE } from '@/version'
  */
 export async function GET() {
   return Response.json(
-    { version: APP_VERSION, buildDate: BUILD_DATE },
+    { version: APP_VERSION, publicVersion: PUBLIC_VERSION, buildDate: BUILD_DATE },
     { headers: { 'Cache-Control': 'no-store, must-revalidate' } }
   )
 }
