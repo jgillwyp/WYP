@@ -149,6 +149,10 @@ export default function ProfileForm() {
   // so a broken native setup is visible instead of silently hiding the
   // section (2026-12-01, first Android test).
   const [pushError, setPushError] = useState<string | null>(null)
+  // Set when a Device Notification tap is refused (phone notifications off,
+  // or the check failed), so the "This device" line explains why the chip
+  // didn't select instead of doing nothing (2026-12-03).
+  const [pushTapRefused, setPushTapRefused] = useState(false)
 
   const [tier, setTier] = useState<'free' | 'subscriber'>('free')
   const [sms, setSms] = useState<SmsStatus>({ phone: null, requestedAt: null, givenAt: null, optedOutAt: null })
@@ -193,8 +197,10 @@ export default function ProfileForm() {
       setDevicePermission(perm)
       setPushError(null)
       if (perm === 'granted') set(key, 'push')
+      setPushTapRefused(perm !== 'granted')
     } catch (err) {
       setPushError(err instanceof Error ? err.message : String(err))
+      setPushTapRefused(true)
     } finally {
       setAskingPermission(false)
     }
@@ -735,7 +741,7 @@ export default function ProfileForm() {
                         otherwise they come by email.
                       </div>
                     )}
-                    {pushCapable && anyRecvPush && (
+                    {pushCapable && (anyRecvPush || pushTapRefused) && (
                       <div className="lockrow">
                         <span>
                           {pushError
