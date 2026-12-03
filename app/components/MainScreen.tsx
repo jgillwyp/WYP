@@ -14,6 +14,7 @@ import { scrollLookupFieldToTop } from '@/lib/lookupField'
 import { useSpeechDictation } from '@/lib/useSpeechDictation'
 import { useFeedbackImages } from '@/lib/useFeedbackImages'
 import { isDoneLate } from '@/lib/lateDone'
+import { useShortLabelWhenTight } from '@/lib/useShortLabelWhenTight'
 import { markLocalChecklistUsage } from '@/lib/featureUsage'
 import {
   isIOSDevice,
@@ -827,9 +828,10 @@ function ColSort({
 }: {
   className: string
   label: string
-  // Abbreviated label shown instead of `label` on a narrow screen only
-  // (.lbl-short/.lbl-full, globals.css) — 2026-11-25, ToDos' Category
-  // heading while Priority's pill is active. aria-label keeps the full word.
+  // Abbreviated label shown instead of `label` only when the full one
+  // doesn't fit (measured, 2026-12-03; was a fixed 440px screen width,
+  // 2026-11-25) — ToDos' Category heading while Priority's pill is active.
+  // aria-label keeps the full word.
   shortLabel?: string
   active: boolean
   dir: SortDir
@@ -847,8 +849,12 @@ function ColSort({
   // the same information sighted users get.
   const showActive = active && !disabled
   const stateLabel = showActive ? `, currently sorted ${dir === 'asc' ? 'ascending' : 'descending'}` : ''
+  // Short label only when the full one doesn't fit (2026-12-03) — see
+  // useShortLabelWhenTight.ts.
+  const [fitButtonRef, fitMeasureRef, showShort] = useShortLabelWhenTight(!showActive && !!shortLabel)
   return (
     <button
+      ref={fitButtonRef}
       type="button"
       className={className}
       onClick={disabled ? undefined : onClick}
@@ -859,8 +865,10 @@ function ColSort({
         <span className="pill">{label}&nbsp;{dir === 'asc' ? '▲' : '▼'}</span>
       ) : shortLabel ? (
         <>
-          <span className="lbl-full">{label}</span>
-          <span className="lbl-short">{shortLabel}</span>
+          {showShort ? shortLabel : label}
+          <span ref={fitMeasureRef} className="lbl-measure" aria-hidden="true">
+            {label}
+          </span>
         </>
       ) : (
         label

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 /**
  * DateTimeField (2026-10-08) — shared Date field with an opt-in Time field,
@@ -48,6 +48,134 @@ function openPicker(e: React.MouseEvent<HTMLInputElement>) {
     // pre-16.4 Safari has no showPicker() — clicking still focuses the
     // input and opens the native picker via its own default behavior.
   }
+}
+
+// Desktop time picker (2026-12-03) — Jim: Android and iPhone close their
+// time chooser with a ✓ or "Set," but Chrome/Edge on Windows only close it
+// by clicking elsewhere. On a mouse-and-keyboard device the Time field now
+// opens WYP's own small picker (Hour, Minute, AM/PM, Set, Cancel) instead
+// of the browser's. Phones keep their own pickers. Checked at click time,
+// not render time, so server and first client render always match.
+function isDesktopPointer(): boolean {
+  if (typeof window === 'undefined' || !window.matchMedia) return false
+  return window.matchMedia('(hover: hover) and (pointer: fine)').matches
+}
+
+const HOURS = Array.from({ length: 12 }, (_, i) => i + 1)
+const MINUTE_STEPS = Array.from({ length: 12 }, (_, i) => i * 5)
+
+function pad2(n: number): string {
+  return String(n).padStart(2, '0')
+}
+
+/** "HH:MM" (24-hour) -> picker parts; empty or unreadable -> 9:00 AM. */
+function splitTime(value: string): { hour: number; minute: number; pm: boolean } {
+  const m = /^(\d{1,2}):(\d{2})/.exec(value.trim())
+  if (!m) return { hour: 9, minute: 0, pm: false }
+  const h24 = Math.min(23, parseInt(m[1], 10))
+  const minute = Math.min(59, parseInt(m[2], 10))
+  return { hour: h24 % 12 === 0 ? 12 : h24 % 12, minute, pm: h24 >= 12 }
+}
+
+function joinTime(hour: number, minute: number, pm: boolean): string {
+  const h24 = (hour % 12) + (pm ? 12 : 0)
+  return `${pad2(h24)}:${pad2(minute)}`
+}
+
+function DesktopTimePicker({
+  value,
+  label,
+  onSet,
+  onClose,
+  anchorRef,
+}: {
+  value: string
+  label: string
+  onSet: (value: string) => void
+  onClose: () => void
+  anchorRef: React.RefObject<HTMLInputElement | null>
+}) {
+  const start = splitTime(value)
+  const [hour, setHour] = useState(start.hour)
+  const [minute, setMinute] = useState(start.minute)
+  const [pm, setPm] = useState(start.pm)
+  const popRef = useRef<HTMLDivElement>(null)
+  const hourRef = useRef<HTMLSelectElement>(null)
+
+  useEffect(() => {
+    hourRef.current?.focus()
+    popRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [])
+
+  useEffect(() => {
+    // A click anywhere else closes it without changing the time, same as
+    // Cancel.
+    function onDown(e: MouseEvent) {
+      const t = e.target as Node
+      if (popRef.current?.contains(t) || anchorRef.current?.contains(t)) return
+      onClose()
+    }
+    document.addEventListener('mousedown', onDown)
+    return () => document.removeEventListener('mousedown', onDown)
+  }, [anchorRef, onClose])
+
+  const minutes = MINUTE_STEPS.includes(minute) ? MINUTE_STEPS : [...MINUTE_STEPS, minute].sort((a, b) => a - b)
+
+  function set() {
+    onSet(joinTime(hour, minute, pm))
+  }
+
+  return (
+    <div
+      ref={popRef}
+      className="timepop"
+      role="dialog"
+      aria-label={`Choose ${label}`}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault()
+          onClose()
+        } else if (e.key === 'Enter' && (e.target as HTMLElement).tagName !== 'BUTTON') {
+          e.preventDefault()
+          set()
+        }
+      }}
+    >
+      <div className="timepop-row">
+        <select ref={hourRef} aria-label="Hour" value={hour} onChange={(e) => setHour(Number(e.target.value))}>
+          {HOURS.map((h) => (
+            <option key={h} value={h}>
+              {h}
+            </option>
+          ))}
+        </select>
+        <span className="timepop-colon">:</span>
+        <select aria-label="Minute" value={minute} onChange={(e) => setMinute(Number(e.target.value))}>
+          {minutes.map((m) => (
+            <option key={m} value={m}>
+              {pad2(m)}
+            </option>
+          ))}
+        </select>
+        <div className="chips" role="group" aria-label="AM or PM">
+          <button type="button" className={`chip${!pm ? ' sel' : ''}`} aria-pressed={!pm} onClick={() => setPm(false)}>
+            AM
+          </button>
+          <button type="button" className={`chip${pm ? ' sel' : ''}`} aria-pressed={pm} onClick={() => setPm(true)}>
+            PM
+          </button>
+        </div>
+      </div>
+      <div className="timepop-acts">
+        <button type="button" className="btn-secondary" onClick={onClose}>
+          Cancel
+        </button>
+        <button type="button" className="btn" onClick={set}>
+          Set
+        </button>
+      </div>
+    </div>
+  )
 }
 
 function CalendarGlyph() {
@@ -144,9 +272,16 @@ export default function DateTimeField({
     queueMicrotask(() => setTimeExpanded(true))
   }, [timeValue])
 
+  const [timePopOpen, setTimePopOpen] = useState(false)
+  const closeTimePop = useCallback(() => setTimePopOpen(false), [])
+
   useEffect(() => {
     if (timeExpanded && addedByUserRef.current) {
       addedByUserRef.current = false
+      if (isDesktopPointer()) {
+        queueMicrotask(() => setTimePopOpen(true))
+        return
+      }
       try {
         timeInputRef.current?.showPicker?.()
       } catch {
@@ -154,6 +289,15 @@ export default function DateTimeField({
       }
     }
   }, [timeExpanded])
+
+  function handleTimeClick(e: React.MouseEvent<HTMLInputElement>) {
+    if (isDesktopPointer()) {
+      e.preventDefault()
+      setTimePopOpen(true)
+      return
+    }
+    openPicker(e)
+  }
 
   function handleAddTime() {
     addedByUserRef.current = true
@@ -201,7 +345,7 @@ export default function DateTimeField({
               type="time"
               value={timeValue}
               onChange={(e) => onTimeChange(e.target.value)}
-              onClick={openPicker}
+              onClick={handleTimeClick}
               disabled={disabled}
             />
             <label className="flabel" htmlFor={timeId}>
@@ -234,6 +378,18 @@ export default function DateTimeField({
             >
               &times;
             </button>
+            {timePopOpen && !disabled && (
+              <DesktopTimePicker
+                value={timeValue}
+                label={timeLabel}
+                anchorRef={timeInputRef}
+                onClose={closeTimePop}
+                onSet={(v) => {
+                  onTimeChange(v)
+                  setTimePopOpen(false)
+                }}
+              />
+            )}
           </div>
         ) : (
           !disabled && (

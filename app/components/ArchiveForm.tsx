@@ -9,6 +9,7 @@ import { supabase, getCurrentUser } from '@/lib/supabaseClient'
 import { type RepeatRule, describeRepeat } from '@/lib/repeatRule'
 import { printWithExpandedWindow } from '@/lib/platform'
 import { isDoneLate } from '@/lib/lateDone'
+import { useShortLabelWhenTight } from '@/lib/useShortLabelWhenTight'
 import { isKeyboardDevice, scrollLookupFieldToTop, scrollActiveLookupFieldToTop } from '@/lib/lookupField'
 
 /**
@@ -489,12 +490,16 @@ function ColSort({
   active: boolean
   dir: SortDir
   onClick: () => void
-  // Narrow-screen-only abbreviation — see MainScreen.tsx's identical prop.
+  // Shown only when the full label doesn't fit — see MainScreen.tsx's identical prop.
   shortLabel?: string
 }) {
   const stateLabel = active ? `, currently sorted ${dir === 'asc' ? 'ascending' : 'descending'}` : ''
+  // Short label only when the full one doesn't fit (2026-12-03) — see
+  // useShortLabelWhenTight.ts.
+  const [fitButtonRef, fitMeasureRef, showShort] = useShortLabelWhenTight(!active && !!shortLabel)
   return (
     <button
+      ref={fitButtonRef}
       type="button"
       className={className}
       onClick={onClick}
@@ -504,8 +509,10 @@ function ColSort({
         <span className="pill">{label}&nbsp;{dir === 'asc' ? '▲' : '▼'}</span>
       ) : shortLabel ? (
         <>
-          <span className="lbl-full">{label}</span>
-          <span className="lbl-short">{shortLabel}</span>
+          {showShort ? shortLabel : label}
+          <span ref={fitMeasureRef} className="lbl-measure" aria-hidden="true">
+            {label}
+          </span>
         </>
       ) : (
         label

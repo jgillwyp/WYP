@@ -1018,6 +1018,56 @@ body {
   outline-offset: 1px;
 }
 
+/* Desktop time picker (2026-12-03, PROPOSED) — Jim: Windows' own time
+   chooser has no Set button and only closes by clicking elsewhere. On a
+   mouse-and-keyboard device DateTimeField.tsx opens this instead: Hour,
+   Minute, AM/PM, then Cancel/Set. Phones keep their own pickers. The
+   browser's own clock icon is hidden on desktop so it can't open the old
+   chooser alongside this one. */
+@media (hover: hover) and (pointer: fine) {
+  .ffloat.picker.native input[type="time"]::-webkit-calendar-picker-indicator {
+    display: none;
+  }
+}
+.timepop {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 4px);
+  z-index: 30;
+  background: #fff;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .14);
+  padding: 12px;
+}
+.timepop-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.timepop-row select {
+  font: inherit;
+  font-size: 16px;
+  color: var(--ink);
+  padding: 6px 8px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: #fff;
+}
+.timepop-row .chips {
+  margin: 0 0 0 6px;
+}
+.timepop-colon {
+  font-weight: 700;
+  color: var(--ink);
+}
+.timepop-acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
 /* ============================================================================
    FIELD ROW (§6.16) — two or more fields plus a button on one line.
    ========================================================================= */
@@ -1818,15 +1868,23 @@ body {
   transform: translateX(-50%);
 }
 
-/* Narrow-screen column-heading abbreviation (2026-11-25) — owner, Android:
-   with Priority's sort pill active, ToDos' "Category" heading overlapped
-   "Created." ColSort renders both spellings when given a shortLabel (only
-   passed while Priority is the active sort); the short one shows only on a
-   narrow screen. A ~480px desktop window still fits the full word. */
-.lbl-short { display: none; }
-@media (max-width: 440px) {
-  .colbar .lbl-full { display: none; }
-  .colbar .lbl-short { display: inline; }
+/* Column-heading abbreviation (2026-11-25) — owner, Android: with
+   Priority's sort pill active, ToDos' "Category" heading overlapped
+   "Created." Revised 2026-12-03: the short spelling ("Ctgry") now shows only
+   when the full word doesn't fit, measured by useShortLabelWhenTight.ts,
+   instead of below a fixed 440px screen width (an iPhone 14 at 390px had
+   room and still got "Ctgry"). .lbl-measure holds the full word, invisible,
+   so it can be measured while the short one shows. .namecell may shrink
+   (min-width: 0) so its width is the room actually available. */
+.colbar.dcols.catcol .namecell { min-width: 0; }
+.colbar button:has(.lbl-measure) { position: relative; }
+.lbl-measure {
+  position: absolute;
+  left: 0;
+  top: 0;
+  visibility: hidden;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 /* Add/Edit Repeat dialog (2026-11-25) — owner, Android: "Edit Repeat
