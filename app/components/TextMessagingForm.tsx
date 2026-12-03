@@ -196,8 +196,8 @@ export default function TextMessagingForm() {
           <div className="scroll">
             <div style={{ padding: '18px var(--pad)' }}>
               <p className="promo-p">
-                Text messaging from {ownerName} has been stopped. You will not receive any further text
-                messages.
+                Text messages from Would You Please about Requests from {ownerName} have been stopped. You will
+                not receive any further text messages.
               </p>
               <p className="promo-p" style={{ marginTop: 12 }}>
                 Questions? <a href="mailto:help@wouldyouplease.com">help@wouldyouplease.com</a>
@@ -227,7 +227,8 @@ export default function TextMessagingForm() {
                 </div>
               )}
               <p className="promo-p">
-                You are set up to receive task requests, task updates, and reminders by text message from{' '}
+                You are set up to receive text messages from Would You Please about Requests and Reminders
+                from{' '}
                 {ownerName}
                 {data.phone ? ` at ${formatE164ForDisplay(data.phone)}` : ''}.
               </p>
@@ -262,8 +263,8 @@ export default function TextMessagingForm() {
         <div className="scroll">
           <div style={{ padding: '18px var(--pad)' }}>
             <p className="promo-p" style={{ marginBottom: 16 }}>
-              {ownerName} uses Would You Please to track Requests and ToDos, and would like to send you
-              Request updates and reminders by text message.
+              {ownerName} uses Would You Please to send you Requests. Would You Please can text you about
+              those Requests and their Reminders instead of emailing you.
             </p>
 
             <div className="fgroup">
@@ -292,10 +293,10 @@ export default function TextMessagingForm() {
                 onChange={(e) => setConsentChecked(e.target.checked)}
               />
               <label htmlFor="tm-consent" className="checktext">
-                By checking this box and approving or modifying my phone number above, I agree to receive
-                task requests, task updates, and reminders from Would You Please on behalf of {ownerName}.
-                Consent is not a condition of purchase. Message and data rates may apply. Message frequency
-                varies based on task requests from {ownerName}.
+                By checking this box, I agree to receive text messages from Would You Please at the number
+                above about Requests and Reminders that {ownerName} sends me through Would You Please. Message
+                frequency varies. Message and data rates may apply. Reply STOP to stop, HELP for help.
+                Consent is not a condition of purchase.
               </label>
             </div>
 

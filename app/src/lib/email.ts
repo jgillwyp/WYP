@@ -1382,7 +1382,7 @@ type SmsConsentEmailFields = {
 }
 
 export function buildSmsConsentEmailSubject(ownerName: string): string {
-  return `${ownerName} would like to send you Request updates by text`
+  return `Would You Please: get ${ownerName}'s Requests by text?`
 }
 
 export const SMS_CONSENT_LINK_TEXT = 'Approve Text Messaging'
@@ -1391,7 +1391,7 @@ export function buildSmsConsentEmailHtml(fields: SmsConsentEmailFields): string 
   const body = [
     `<p style="margin:0 0 18px;">${escapeHtml(
       fields.ownerName
-    )} uses Would You Please to track Requests and ToDos, and would like to send you Request updates and reminders by text message instead of email.</p>`,
+    )} uses Would You Please to send you Requests. Would You Please can text you about those Requests and their Reminders instead of emailing you.</p>`,
     `<p style="margin:0 0 18px;">${emailButton(fields.link, SMS_CONSENT_LINK_TEXT)}</p>`,
     `<p style="margin:0; font-size:13px; color:${EMAIL_INK};">Approving is optional and only takes a moment. If you'd rather keep receiving email instead, you can simply ignore this message.</p>`,
   ].join('\n')
@@ -1400,7 +1400,7 @@ export function buildSmsConsentEmailHtml(fields: SmsConsentEmailFields): string 
 
 export function buildSmsConsentEmailText(fields: SmsConsentEmailFields): string {
   return [
-    `${fields.ownerName} uses Would You Please to track Requests and ToDos, and would like to send you Request updates and reminders by text message instead of email.`,
+    `${fields.ownerName} uses Would You Please to send you Requests. Would You Please can text you about those Requests and their Reminders instead of emailing you.`,
     '',
     `${SMS_CONSENT_LINK_TEXT}:`,
     fields.link,
