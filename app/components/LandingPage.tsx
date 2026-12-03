@@ -144,6 +144,16 @@ export default function LandingPage({ errorMessage }: { errorMessage?: string | 
     })
   }, [])
 
+  // A link to a section (e.g. /#text-messages, cited in the Twilio campaign)
+  // can't be followed by the browser's own fragment jump: this page only
+  // renders after app/page.tsx's session check, so the target doesn't exist
+  // yet when the browser looks for it. Jump once it does.
+  useEffect(() => {
+    const id = window.location.hash.slice(1)
+    if (!id) return
+    requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView())
+  }, [])
+
   return (
     <div className="wyp-landing">
       <header className="topbar">

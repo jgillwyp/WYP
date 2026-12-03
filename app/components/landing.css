@@ -38,6 +38,13 @@
   -webkit-font-smoothing: antialiased;
   font-feature-settings: "tnum" 1;
   line-height: 1.4;
+  /* Its own scrolling region (2026-12-02): globals.css stops html/body from
+     ever scrolling (2026-11-16), and every app screen scrolls inside .scroll
+     instead — this page had no such region, so it couldn't scroll at all. */
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 .wyp-landing, .wyp-landing * { box-sizing: border-box; }
 .wyp-landing a { color: inherit; }
