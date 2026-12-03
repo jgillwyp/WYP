@@ -1,4 +1,4 @@
-import { createAttachmentUrls, getForwardedClient, getOwnerStorageStatus, getServiceRoleClient } from '../_shared'
+import { createViewUrls, getForwardedClient, getOwnerStorageStatus, getServiceRoleClient } from '../_shared'
 
 export const runtime = 'nodejs'
 
@@ -48,74 +48,67 @@ export async function POST(request: Request) {
 
   const admin = getServiceRoleClient()
 
-  const { usedBytes, limitBytes, tier } = await getOwnerStorageStatus(admin, ownerId)
-
-  const { data: ownedRequests } = await admin
-    .from('requests')
-    .select('id, description, contact_id, done_date, contacts(display_name)')
-    .eq('owner_id', ownerId)
-
-  type OwnedRequest = {
-    id: string
+  // 2026-12-03: the storage total and the attachment list now run side by
+  // side, the list is one query joined to its owning Request (it used to
+  // fetch every Request id and send them all back in the URL), and the view
+  // links are made in one Storage call instead of two calls per file. The
+  // download link is made only when Download is clicked
+  // (/api/attachments/download-url).
+  type OwningRequest = {
+    owner_id: string
     description: string | null
     contact_id: string | null
     done_date: string | null
     contacts: { display_name: string | null } | { display_name: string | null }[] | null
   }
-  const requestMap = new Map<string, OwnedRequest>()
-  for (const r of (ownedRequests ?? []) as OwnedRequest[]) requestMap.set(r.id, r)
-  const requestIds = Array.from(requestMap.keys())
-
-  if (requestIds.length === 0) {
-    return Response.json({ usedBytes, limitBytes, tier, attachments: [] })
-  }
-
-  const { data: rows, error } = await admin
-    .from('attachments')
-    .select('id, request_id, file_name, size_bytes, mime_type, uploaded_by_label, created_at, storage_path')
-    .in('request_id', requestIds)
-    .eq('kind', 'file')
-    .is('deleted_at', null)
+  const [status, listResult] = await Promise.all([
+    getOwnerStorageStatus(admin, ownerId),
+    admin
+      .from('attachments')
+      .select(
+        'id, request_id, file_name, size_bytes, mime_type, uploaded_by_label, created_at, storage_path, requests!inner(owner_id, description, contact_id, done_date, contacts(display_name))'
+      )
+      .eq('requests.owner_id', ownerId)
+      .eq('kind', 'file')
+      .is('deleted_at', null),
+  ])
+  const { usedBytes, limitBytes, tier } = status
+  const { data: rows, error } = listResult
 
   if (error || !rows) {
     return Response.json({ error: 'read_failed' }, { status: 500 })
   }
 
-  const attachments = await Promise.all(
-    rows.map(async (row) => {
-      let url: string | null = null
-      let downloadUrl: string | null = null
-      if (row.storage_path) {
-        const urls = await createAttachmentUrls(admin, row.storage_path, row.file_name ?? 'attachment')
-        url = urls.url
-        downloadUrl = urls.downloadUrl
-      }
-
-      const owningRequest = requestMap.get(row.request_id)
-      const contactField = owningRequest?.contacts
-      const contactName = Array.isArray(contactField)
-        ? (contactField[0]?.display_name ?? null)
-        : (contactField?.display_name ?? null)
-
-      return {
-        id: row.id,
-        request_id: row.request_id,
-        file_name: row.file_name,
-        size_bytes: row.size_bytes,
-        mime_type: row.mime_type,
-        uploaded_by_label: row.uploaded_by_label,
-        created_at: row.created_at,
-        url,
-        download_url: downloadUrl,
-        source: {
-          kind: (owningRequest?.contact_id ? 'request' : 'todo') as 'request' | 'todo',
-          description: owningRequest?.description ?? '',
-          contactName,
-          isOpen: !owningRequest?.done_date,
-        },
-      }
-    })
+  const viewUrls = await createViewUrls(
+    admin,
+    rows.map((r) => r.storage_path).filter((p): p is string => !!p)
   )
+
+  const attachments = rows.map((row) => {
+    const reqField = row.requests as unknown as OwningRequest | OwningRequest[] | null
+    const owningRequest = Array.isArray(reqField) ? reqField[0] : reqField
+    const contactField = owningRequest?.contacts
+    const contactName = Array.isArray(contactField)
+      ? (contactField[0]?.display_name ?? null)
+      : (contactField?.display_name ?? null)
+
+    return {
+      id: row.id,
+      request_id: row.request_id,
+      file_name: row.file_name,
+      size_bytes: row.size_bytes,
+      mime_type: row.mime_type,
+      uploaded_by_label: row.uploaded_by_label,
+      created_at: row.created_at,
+      url: row.storage_path ? (viewUrls.get(row.storage_path) ?? null) : null,
+      source: {
+        kind: (owningRequest?.contact_id ? 'request' : 'todo') as 'request' | 'todo',
+        description: owningRequest?.description ?? '',
+        contactName,
+        isOpen: !owningRequest?.done_date,
+      },
+    }
+  })
 
   return Response.json({ usedBytes, limitBytes, tier, attachments })
 }

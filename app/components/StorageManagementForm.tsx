@@ -72,7 +72,6 @@ type AttachmentRow = {
   uploaded_by_label: string | null
   created_at: string
   url: string | null
-  download_url: string | null
   source: {
     kind: 'request' | 'todo'
     description: string
@@ -191,6 +190,40 @@ export default function StorageManagementForm() {
   const usedPct = limitBytes > 0 ? Math.min(100, (usedBytes / limitBytes) * 100) : 0
   const availableBytes = Math.max(0, limitBytes - usedBytes)
   const isCritical = limitBytes > 0 && usedBytes / limitBytes >= 0.9
+
+  // Download link made on click (2026-12-03) — see
+  // /api/attachments/download-url. The link sends the file with a "save
+  // this" header, so going to it downloads without leaving the screen.
+  const [downloadingId, setDownloadingId] = useState<string | null>(null)
+  const [downloadError, setDownloadError] = useState<string | null>(null)
+
+  async function handleDownload(row: AttachmentRow) {
+    setDownloadingId(row.id)
+    setDownloadError(null)
+    try {
+      const { data: sessionData } = await supabase.auth.getSession()
+      const token = sessionData.session?.access_token
+      if (!token) {
+        setDownloadError('Not signed in.')
+        return
+      }
+      const res = await fetch('/api/attachments/download-url', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ attachmentId: row.id }),
+      })
+      const json = (await res.json().catch(() => ({}))) as { url?: string }
+      if (!res.ok || !json.url) {
+        setDownloadError(`Could not download “${row.file_name}”. Please try again.`)
+        return
+      }
+      window.location.assign(json.url)
+    } catch {
+      setDownloadError(`Could not download “${row.file_name}”. Please try again.`)
+    } finally {
+      setDownloadingId(null)
+    }
+  }
 
   async function handleRemoveConfirmed() {
     if (!removeTarget) return
@@ -379,17 +412,26 @@ export default function StorageManagementForm() {
                 </div>
               </div>
               <div className="aacts">
-                {(row.download_url || row.url) && (
-                  <a className="dl" href={row.download_url ?? row.url ?? undefined} rel="noreferrer">
-                    Download
-                  </a>
-                )}
+                <button
+                  className="dl"
+                  type="button"
+                  onClick={() => handleDownload(row)}
+                  disabled={downloadingId === row.id}
+                >
+                  {downloadingId === row.id ? 'Downloading…' : 'Download'}
+                </button>
                 <button className="x" type="button" aria-label={`Remove ${row.file_name}`} onClick={() => setRemoveTarget(row)}>
                   &#215;
                 </button>
               </div>
             </div>
           ))}
+
+          {downloadError && (
+            <p className="ferror" role="alert" style={{ padding: '6px var(--pad) 0' }}>
+              {downloadError}
+            </p>
+          )}
 
           <p className="subnote" style={{ padding: '10px var(--pad)' }}>
             Removing an attachment cannot be undone, and it removes the file for both you and the other party.
@@ -456,16 +498,17 @@ export default function StorageManagementForm() {
                 <button className="btn-secondary" type="button" onClick={() => setViewBlockedTarget(null)}>
                   Close
                 </button>
-                {(viewBlockedTarget.download_url || viewBlockedTarget.url) && (
-                  <a
-                    className="btn"
-                    href={viewBlockedTarget.download_url ?? viewBlockedTarget.url ?? undefined}
-                    rel="noreferrer"
-                    onClick={() => setViewBlockedTarget(null)}
-                  >
-                    Download
-                  </a>
-                )}
+                <button
+                  className="btn"
+                  type="button"
+                  onClick={() => {
+                    const target = viewBlockedTarget
+                    setViewBlockedTarget(null)
+                    handleDownload(target)
+                  }}
+                >
+                  Download
+                </button>
               </div>
             </div>
           </>

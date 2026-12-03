@@ -3203,3 +3203,44 @@ grant select, insert, update, delete on public.sms_fallback_emails to service_ro
 -- Verify:
 --   select count(*) from public.sms_fallback_emails;   -- expect 0, no error
 -- ============================================================================
+
+-- ============================================================================
+-- Migration 111 (2026-12-03) -- one database call for an account's storage
+-- used. DRAFTED, NOT YET CONFIRMED RUN.
+--
+-- The storage cap check (every upload, Repeat carry-forward, Storage
+-- Management) used to fetch the owner's full list of Request/ToDo ids, then
+-- send them all back inside one request's URL (.in('request_id', ...)) to add
+-- up attachment sizes. Past a few hundred Requests that URL is too long, the
+-- read fails, and the cap silently counted 0 bytes used. This sums in the
+-- database with a join instead: one round trip, no URL limit. Uses the
+-- existing requests_owner_idx and attachments_request_idx indexes.
+--
+-- Until this is run, the app falls back to the old method, now in chunks of
+-- 100 ids so it no longer hits the URL limit either.
+--
+-- service_role only: called from the attachments routes and the cron job.
+-- ============================================================================
+
+create or replace function public.owner_storage_used_bytes(p_owner uuid)
+returns bigint
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(sum(a.size_bytes), 0)::bigint
+    from public.attachments a
+    join public.requests r on r.id = a.request_id
+   where r.owner_id = p_owner
+     and a.kind = 'file'
+     and a.deleted_at is null;
+$$;
+
+revoke all on function public.owner_storage_used_bytes(uuid) from public;
+grant execute on function public.owner_storage_used_bytes(uuid) to service_role;
+
+-- Verify (replace the uuid with a real account id):
+--   select public.owner_storage_used_bytes('00000000-0000-0000-0000-000000000000');
+--   -- expect a number (0 for an account with no attachments), no error
+-- ============================================================================

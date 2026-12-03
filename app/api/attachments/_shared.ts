@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js'
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 
 import { FREE_TIER_STORAGE_LIMIT_BYTES } from '@/lib/attachments'
 
@@ -119,21 +119,57 @@ export async function getOwnerStorageStatus(
         ? (profile?.subscription_storage_gb ?? 5) * 1024 * 1024 * 1024
         : FREE_TIER_STORAGE_LIMIT_BYTES
 
+  const usedBytes = await sumOwnerStorageBytes(admin, ownerId)
+
+  return { usedBytes, limitBytes, tier }
+}
+
+/**
+ * Total size of an owner's file attachments (2026-12-03). One database call
+ * via owner_storage_used_bytes() (migration 111). The old way sent every
+ * Request id inside one URL, which fails past a few hundred Requests and
+ * then silently counted 0 bytes. If the function isn't there yet (migration
+ * not run), falls back to the old way in chunks of 100 ids. Also used by the
+ * cron job's Repeat carry-forward check.
+ */
+export async function sumOwnerStorageBytes(admin: SupabaseClient, ownerId: string): Promise<number> {
+  const { data, error } = await admin.rpc('owner_storage_used_bytes', { p_owner: ownerId })
+  if (!error && data != null) return Number(data)
+
   const { data: ownedRequests } = await admin.from('requests').select('id').eq('owner_id', ownerId)
   const requestIds = (ownedRequests ?? []).map((r) => r.id as string)
-
   let usedBytes = 0
-  if (requestIds.length > 0) {
+  for (let i = 0; i < requestIds.length; i += 100) {
     const { data: rows } = await admin
       .from('attachments')
       .select('size_bytes')
-      .in('request_id', requestIds)
+      .in('request_id', requestIds.slice(i, i + 100))
       .eq('kind', 'file')
       .is('deleted_at', null)
-    usedBytes = (rows ?? []).reduce((sum, r) => sum + (r.size_bytes ?? 0), 0)
+    usedBytes += (rows ?? []).reduce((sum, r) => sum + (r.size_bytes ?? 0), 0)
   }
+  return usedBytes
+}
 
-  return { usedBytes, limitBytes, tier }
+/**
+ * View links for many files in one Storage call (2026-12-03) — Storage
+ * Management used to make two links per file, each its own request. The
+ * download link is now made only when Download is clicked
+ * (/api/attachments/download-url).
+ */
+export async function createViewUrls(
+  admin: ReturnType<typeof getServiceRoleClient>,
+  storagePaths: string[]
+): Promise<Map<string, string>> {
+  const out = new Map<string, string>()
+  if (storagePaths.length === 0) return out
+  const { data } = await admin.storage
+    .from('attachments')
+    .createSignedUrls(storagePaths, ATTACHMENT_SIGNED_URL_TTL_SECONDS)
+  for (const item of data ?? []) {
+    if (item.path && item.signedUrl) out.set(item.path, item.signedUrl)
+  }
+  return out
 }
 
 /**

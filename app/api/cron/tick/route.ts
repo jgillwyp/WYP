@@ -6,6 +6,7 @@ import nodemailer from 'nodemailer'
 import { buildIcsContent, type IcsRequestFields } from '@/lib/ics'
 import { type RepeatRule, computeNextDueDate, shouldStopBeforeGenerating } from '@/lib/repeatRule'
 import { FREE_TIER_STORAGE_LIMIT_BYTES } from '@/lib/attachments'
+import { sumOwnerStorageBytes } from '../../attachments/_shared'
 import {
   EMAIL_FROM_ADDRESS,
   buildRequestEmailFromName,
@@ -1218,18 +1219,9 @@ async function handle(request: Request) {
           : profile?.tier === 'subscriber'
             ? (profile?.subscription_storage_gb ?? 5) * 1024 * 1024 * 1024
             : FREE_TIER_STORAGE_LIMIT_BYTES
-      const { data: ownedForStorage } = await sb.from('requests').select('id').eq('owner_id', row.owner_id)
-      const ownedIdsForStorage = (ownedForStorage ?? []).map((r) => r.id as string)
-      let usedBytes = 0
-      if (ownedIdsForStorage.length > 0) {
-        const { data: usageRows } = await sb
-          .from('attachments')
-          .select('size_bytes')
-          .in('request_id', ownedIdsForStorage)
-          .eq('kind', 'file')
-          .is('deleted_at', null)
-        usedBytes = (usageRows ?? []).reduce((sum, r) => sum + (r.size_bytes ?? 0), 0)
-      }
+      // One database call (migration 111) with a chunked fallback — see
+      // sumOwnerStorageBytes's own comment (2026-12-03).
+      const usedBytes = await sumOwnerStorageBytes(sb, row.owner_id)
       remainingBytes = storageLimitBytes - usedBytes
     }
 
