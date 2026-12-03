@@ -423,6 +423,32 @@ export default function LandingPage({ errorMessage }: { errorMessage?: string | 
           </div>
         </section>
 
+        {/* Text messages (2026-12-02) — the public call to action for SMS
+            opt-in, added for Twilio's A2P 10DLC campaign review, which
+            rejected the campaign for lacking a visible, end-user-initiated
+            CTA on our own website. Anchor id lets the campaign cite
+            wouldyouplease.com/#text-messages. Receiving by Text is a
+            Subscriber feature (Profile), so the CTA says so. */}
+        <section className="section" id="text-messages">
+          <div className="wrap">
+            <div className="slabel">
+              <span className="t">Get your Requests and Reminders by text</span>
+            </div>
+            <div className="benefits">
+              Create an account at wouldyouplease.com, open your <b>Profile</b>, choose <b>Text</b> under
+              &ldquo;Overrides for Receiving Messages,&rdquo; enter your mobile number, and check the box to
+              agree. We text you once to confirm; reply <b>YES</b> to start. Receiving by text is a
+              Subscriber feature.
+            </div>
+            <p className="smsfine">
+              By opting in, you agree to receive text messages from Would You Please about your Requests and
+              Reminders. Message frequency varies. Message and data rates may apply. Reply STOP to opt out,
+              HELP for help. Consent is not a condition of purchase.{' '}
+              <Link href="/terms">Terms of Service</Link> &middot; <Link href="/privacy">Privacy Policy</Link>
+            </p>
+          </div>
+        </section>
+
         {/* Subscription / Coming soon — subscription bullets (2026-08-27)
             render from SubscriptionPanels.tsx's own SUBSCRIBER_FEATURES, the
             same canonical list Account Options and /account/subscription
