@@ -172,7 +172,7 @@ export default function TextMessagingDemoForm() {
             </button>
 
             <p className="promo-p" style={{ marginTop: 12, textAlign: 'center' }}>
-              <Link href="/privacy">Terms and Privacy Policy</Link>
+              <Link href="/terms">Terms of Service</Link> &middot; <Link href="/privacy">Privacy Policy</Link>
             </p>
           </div>
         </div>

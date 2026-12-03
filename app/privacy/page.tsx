@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import WypHeader from '../components/WypHeader'
 import './privacy.css'
@@ -104,7 +105,7 @@ export default function PrivacyPolicyPage() {
       <WypHeader />
 
       <div className="band">
-        <h1 className="glabel">Terms and Privacy Policy</h1>
+        <h1 className="glabel">Privacy Policy</h1>
         <span className="bandcluster">
           <button className="btn-secondary" type="button" onClick={() => router.back()}>
             Close
@@ -117,10 +118,11 @@ export default function PrivacyPolicyPage() {
       <div className="privacy-scroll">
       <main className="wrap">
         <p className="intro">
-          Would You Please (&ldquo;WYP,&rdquo; &ldquo;we,&rdquo; &ldquo;us&rdquo;) helps people track
-          Requests they send to others and personal ToDos, with a formal response and a due date
-          for each. This page explains what information we collect, how we use it, who we share
-          it with, and the choices you have.
+          Would You Please, Inc. (&ldquo;Would You Please,&rdquo; &ldquo;WYP,&rdquo; &ldquo;we,&rdquo;
+          &ldquo;us&rdquo;) helps people track Requests they send to others and personal ToDos, with
+          a formal response and a due date for each. This page explains what information we
+          collect, how we use it, who we share it with, and the choices you have. Use of Would You
+          Please is also governed by our <Link href="/terms">Terms of Service</Link>.
         </p>
 
         <h2>Information we collect</h2>
@@ -167,7 +169,8 @@ export default function PrivacyPolicyPage() {
             attachments and Dialog entries to the people who are actually part of that Request.</li>
         </ul>
         <p>
-          We do not sell your personal information, and we do not use your Requests, ToDos, or
+          We do not sell or share your SMS opt-in data or personal information with third parties
+          for marketing purposes. We do not use your Requests, ToDos, or
           Dialog content to train any third-party AI model.
         </p>
 

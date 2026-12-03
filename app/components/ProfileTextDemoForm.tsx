@@ -217,7 +217,7 @@ export default function ProfileTextDemoForm() {
             )}
 
             <p className="promo-p" style={{ marginTop: 14, textAlign: 'center' }}>
-              <Link href="/privacy">Terms and Privacy Policy</Link>
+              <Link href="/terms">Terms of Service</Link> &middot; <Link href="/privacy">Privacy Policy</Link>
             </p>
           </div>
         </div>
