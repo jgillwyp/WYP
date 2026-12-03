@@ -399,3 +399,7 @@
   .wyp-landing .hero-line { font-size: 38px; }
   .wyp-landing .grid { grid-template-columns: 1fr 1fr 1fr; }
 }
+
+/* /#text-messages jump: keep the section heading clear of the sticky
+   .topbar instead of scrolling it underneath (2026-12-02). */
+.wyp-landing #text-messages { scroll-margin-top: 70px; }

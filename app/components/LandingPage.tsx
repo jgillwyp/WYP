@@ -445,10 +445,13 @@ export default function LandingPage({ errorMessage }: { errorMessage?: string | 
               <span className="t">Get your Requests and Reminders by text</span>
             </div>
             <div className="benefits">
-              Create an account at wouldyouplease.com, open your <b>Profile</b>, choose <b>Text</b> under
-              &ldquo;Overrides for Receiving Messages,&rdquo; enter your mobile number, and check the box to
-              agree. We text you once to confirm; reply <b>YES</b> to start. Receiving by text is a
-              Subscriber feature.
+              {'Create an account at wouldyouplease.com, open your '}
+              <b>Profile</b>
+              {', choose '}
+              <b>Text</b>
+              {' under “Overrides for Receiving Messages,” enter your mobile number, and check the box to agree. We text you once to confirm; reply '}
+              <b>YES</b>
+              {' to start. Receiving by text is a Subscriber feature.'}
             </div>
             <p className="smsfine">
               By opting in, you agree to receive text messages from Would You Please about your Requests and
