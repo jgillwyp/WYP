@@ -3,6 +3,9 @@ import { Webhook, WebhookVerificationError } from 'standardwebhooks'
 
 import {
   EMAIL_FROM_ADDRESS,
+  buildEmailChangeCodeHtml,
+  buildEmailChangeCodeSubject,
+  buildEmailChangeCodeText,
   buildSignInEmailHtml,
   buildSignInEmailSubject,
   buildSignInEmailText,
@@ -84,10 +87,12 @@ function failure(httpCode: number, message: string) {
 }
 
 type SendEmailHookPayload = {
-  user?: { email?: string }
+  user?: { email?: string; new_email?: string }
   email_data?: {
     token?: string
+    token_new?: string
     redirect_to?: string
+    email_action_type?: string
   }
 }
 
@@ -115,25 +120,77 @@ export async function POST(request: Request) {
 
   const email = payload.user?.email
   const emailData = payload.email_data
-  if (!email || !emailData?.token || !emailData?.redirect_to) {
+  if (!email || !emailData) {
     return failure(400, 'Malformed hook payload.')
   }
 
-  // redirect_to is only read here now for its origin, as a fallback if
+  // redirect_to is only read here for its origin, as a fallback if
   // NEXT_PUBLIC_SITE_URL somehow isn't set — the email itself is code-only
-  // (see this route's own header comment), so there's no verify link left
-  // to build from token_hash/email_action_type, and nothing left to decide
-  // based on redirect_to's own query string either.
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? new URL(emailData.redirect_to).origin
-
-  const fields = {
-    code: emailData.token,
-    siteUrl,
+  // (see this route's own header comment).
+  let siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? ''
+  if (!siteUrl && emailData.redirect_to) {
+    try {
+      siteUrl = new URL(emailData.redirect_to).origin
+    } catch {
+      // fall through to the check below
+    }
+  }
+  if (!siteUrl) {
+    return failure(500, 'Server misconfigured: NEXT_PUBLIC_SITE_URL is not set.')
   }
 
   const transporter = getSmtpTransport()
   if (!transporter) {
     return failure(500, 'Server misconfigured: SMTP credentials are not set.')
+  }
+
+  // Email-address change (2026-12-07, docs/WYP_Email_Change_Plan.md).
+  // Profile's Change dialog calls supabase.auth.updateUser({ email }), which
+  // triggers this hook with email_action_type 'email_change'. "Secure email
+  // change" is OFF for this project, so there is one confirmation, sent to
+  // the NEW address (user.new_email). Supabase's docs pair token/token_new
+  // with the two addresses confusingly, so this uses whichever one is set;
+  // if both ever arrive (the setting turned back on), the new address gets
+  // `token` and the current address gets `token_new`, per Supabase's own
+  // documented (reversed-looking) pairing.
+  if (emailData.email_action_type === 'email_change') {
+    const newEmail = payload.user?.new_email
+    if (!newEmail) {
+      return failure(400, 'Malformed hook payload: no new email.')
+    }
+    const sends: { to: string; code: string }[] = []
+    if (emailData.token && emailData.token_new) {
+      sends.push({ to: newEmail, code: emailData.token })
+      sends.push({ to: email, code: emailData.token_new })
+    } else {
+      const code = emailData.token || emailData.token_new
+      if (!code) return failure(400, 'Malformed hook payload: no code.')
+      sends.push({ to: newEmail, code })
+    }
+    try {
+      for (const s of sends) {
+        const fields = { code: s.code, siteUrl }
+        await transporter.sendMail({
+          from: `"Would You Please" <${EMAIL_FROM_ADDRESS}>`,
+          to: s.to,
+          subject: buildEmailChangeCodeSubject(),
+          text: buildEmailChangeCodeText(fields),
+          html: buildEmailChangeCodeHtml(fields),
+        })
+      }
+    } catch (err) {
+      return failure(500, err instanceof Error ? err.message : 'Failed to send confirmation email.')
+    }
+    return Response.json({}, { status: 200 })
+  }
+
+  if (!emailData.token) {
+    return failure(400, 'Malformed hook payload.')
+  }
+
+  const fields = {
+    code: emailData.token,
+    siteUrl,
   }
 
   try {

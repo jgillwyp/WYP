@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 
 import WypHeader from './WypHeader'
 import AppFooter from './AppFooter'
+import ChangeEmailDialog from './ChangeEmailDialog'
 import { supabase, getCurrentUser } from '@/lib/supabaseClient'
 import { detectBrowserTimeZone, getAllTimeZones } from '@/lib/timeZones'
 import { isKeyboardDevice, scrollLookupFieldToTop, scrollActiveLookupFieldToTop } from '@/lib/lookupField'
@@ -120,6 +121,24 @@ export default function ProfileForm() {
   const router = useRouter()
 
   const [email, setEmail] = useState('')
+  // Change Email dialog (2026-12-07, docs/WYP_Email_Change_Plan.md).
+  const [changeEmailOpen, setChangeEmailOpen] = useState(false)
+  // Shown only once migration 112 is live (its account_past_emails table
+  // answers a read). Before that, changing the address would drop Received
+  // history, so the link stays hidden.
+  const [emailChangeReady, setEmailChangeReady] = useState(false)
+  useEffect(() => {
+    let cancelled = false
+    supabase
+      .from('account_past_emails')
+      .select('email', { head: true, count: 'exact' })
+      .then(({ error }) => {
+        if (!cancelled) setEmailChangeReady(!error)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
   const [form, setForm] = useState<ProfileState>(emptyState)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -500,7 +519,14 @@ export default function ProfileForm() {
                     <span className="mval">{email}</span>
                   </div>
                   <div className="lockrow">
-                    <span>Your email address is also your sign-in ID.</span>
+                    <span>
+                      {'Your email address is also your sign-in ID. '}
+                      {emailChangeReady && (
+                        <button className="linkbtn" type="button" onClick={() => setChangeEmailOpen(true)}>
+                          Change
+                        </button>
+                      )}
+                    </span>
                   </div>
                 </div>
 
@@ -776,6 +802,14 @@ export default function ProfileForm() {
         </div>
 
         <AppFooter hidden={footerHidden} />
+
+        {changeEmailOpen && (
+          <ChangeEmailDialog
+            currentEmail={email}
+            onClose={() => setChangeEmailOpen(false)}
+            onChanged={(newEmail) => setEmail(newEmail)}
+          />
+        )}
       </div>
     </div>
   )

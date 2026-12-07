@@ -3206,7 +3206,7 @@ grant select, insert, update, delete on public.sms_fallback_emails to service_ro
 
 -- ============================================================================
 -- Migration 111 (2026-12-03) -- one database call for an account's storage
--- used. DRAFTED, NOT YET CONFIRMED RUN.
+-- used. CONFIRMED RUN by Jim, 2026-12-03.
 --
 -- The storage cap check (every upload, Repeat carry-forward, Storage
 -- Management) used to fetch the owner's full list of Request/ToDo ids, then
@@ -3243,4 +3243,370 @@ grant execute on function public.owner_storage_used_bytes(uuid) to service_role;
 -- Verify (replace the uuid with a real account id):
 --   select public.owner_storage_used_bytes('00000000-0000-0000-0000-000000000000');
 --   -- expect a number (0 for an account with no attachments), no error
+-- ============================================================================
+
+-- ============================================================================
+-- Migration 112 (2026-12-07) -- moving an account to a new email address.
+-- CONFIRMED RUN by Jim, 2026-12-07. Plan: docs/WYP_Email_Change_Plan.md.
+--
+-- Everything a person owns is keyed by account id, so changing the email in
+-- place keeps it all -- except Requests RECEIVED, which are found by matching
+-- the sign-in email against other people's Contacts. This migration keeps a
+-- list of each account's past addresses and makes every received-side check
+-- accept them.
+--
+--  1. public.account_past_emails -- one row per address an account moved off.
+--     Filled ONLY by a trigger on auth.users (below), never by the browser.
+--     released_at is set when someone else signs up with (or changes to) that
+--     address; from then on it only counts for Requests created before then.
+--     RLS: the owner can read their own rows; no client writes (the trigger
+--     and service_role write).
+--  2. public.is_my_email(email, request_created_at) -- true for the session's
+--     current email, an unreleased past email, or a released one when the
+--     Request predates the release.
+--  3. The nine received-side functions are rewritten IN PLACE from their live
+--     definitions (pg_get_functiondef), replacing the four comparison shapes
+--     with is_my_email(...). This avoids retyping long functions from the
+--     history files, which may differ from what is live. The block fails the
+--     whole migration if any old comparison remains.
+--  4. account_id_for_email() + get_account_status_by_email() and
+--     get_recipient_delivery() redefined to recognize a past, unreleased
+--     address (so a sender still using the old address reaches the person's
+--     Profile delivery choices, and the "thank you" footer still applies).
+--  5. Trigger on auth.users: on an email change, record the past address,
+--     move beta_allowlist / tier_toggle_allowlist rows to the new address, and
+--     log an events row; on any insert or change, release the address from
+--     any other account that used to own it.
+--
+-- Not changed: Admin's Received counts (admin_stats_contacts) still match
+-- current addresses only.
+--
+-- Supabase Dashboard, same day as running this: Authentication -> Providers
+-- -> Email -> "Secure email change" OFF (Jim's decision, 2026-12-07).
+-- ============================================================================
+
+begin;
+
+create table if not exists public.account_past_emails (
+  user_id        uuid        not null references auth.users (id) on delete cascade,
+  email          text        not null,   -- lowercased, trimmed
+  changed_at     timestamptz not null default now(),
+  released_at    timestamptz,
+  notice_sent_at timestamptz,            -- notice to the old address (route)
+  primary key (user_id, email)
+);
+create index if not exists account_past_emails_email_idx
+  on public.account_past_emails (email);
+
+alter table public.account_past_emails enable row level security;
+
+drop policy if exists "account_past_emails: select own" on public.account_past_emails;
+create policy "account_past_emails: select own"
+  on public.account_past_emails for select
+  to authenticated
+  using (user_id = auth.uid());
+-- No insert/update/delete policies: clients never write this table.
+
+grant select on public.account_past_emails to authenticated;
+grant select, insert, update, delete on public.account_past_emails to service_role;
+
+-- --- 2. the shared check -----------------------------------------------------
+
+create or replace function public.is_my_email(p_email text, p_request_created_at timestamptz default null)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select case
+    when p_email is null or trim(p_email) = '' then false
+    when lower(trim(p_email)) = lower(trim(coalesce(auth.jwt() ->> 'email', ''))) then true
+    else exists (
+      select 1 from public.account_past_emails pe
+       where pe.user_id = auth.uid()
+         and pe.email = lower(trim(p_email))
+         and (pe.released_at is null
+              or (p_request_created_at is not null and p_request_created_at < pe.released_at))
+    )
+  end;
+$$;
+
+revoke all on function public.is_my_email(text, timestamptz) from public;
+grant execute on function public.is_my_email(text, timestamptz) to authenticated;
+
+-- --- 3. rewrite the received-side functions in place --------------------------
+
+do $mig$
+declare
+  f record;
+  v_def text;
+  v_new text;
+  v_count int := 0;
+begin
+  for f in
+    select p.oid, p.proname
+      from pg_proc p
+     where p.pronamespace = 'public'::regnamespace
+       and p.prosrc like '%auth.jwt() ->> ''email''%'
+       and p.proname <> 'is_my_email'
+  loop
+    v_def := pg_get_functiondef(f.oid);
+    v_new := v_def;
+    v_new := replace(v_new, 'lower(trim(c.email)) = v_email',
+                            'public.is_my_email(c.email, r.created_at)');
+    v_new := replace(v_new, 'lower(trim(c2.email)) = v_email',
+                            'public.is_my_email(c2.email, r2.created_at)');
+    v_new := replace(v_new, 'lower(trim(v_request.contact_email)) <> v_email',
+                            'not public.is_my_email(v_request.contact_email, v_request.created_at)');
+    v_new := replace(v_new, 'v_contact_email <> v_email',
+                            'not public.is_my_email(v_contact_email, (select rq.created_at from public.requests rq where rq.id = p_request_id))');
+    if v_new <> v_def then
+      execute v_new;
+      v_count := v_count + 1;
+      raise notice 'rewrote %', f.proname;
+    end if;
+  end loop;
+
+  if exists (
+    select 1 from pg_proc p
+     where p.pronamespace = 'public'::regnamespace
+       and (p.prosrc like '%lower(trim(c.email)) = v_email%'
+         or p.prosrc like '%lower(trim(c2.email)) = v_email%'
+         or p.prosrc like '%lower(trim(v_request.contact_email)) <> v_email%'
+         or p.prosrc like '%v_contact_email <> v_email%')
+  ) then
+    raise exception 'An old email comparison is still present; nothing was changed.';
+  end if;
+
+  raise notice 'functions rewritten: % (expected 9)', v_count;
+end
+$mig$;
+
+-- --- 4. lookups by address ----------------------------------------------------
+
+create or replace function public.account_id_for_email(p_email text)
+returns uuid
+language sql
+stable
+security definer
+set search_path = public, auth
+as $$
+  select coalesce(
+    (select u.id from auth.users u
+      where lower(u.email) = lower(trim(p_email)) limit 1),
+    (select pe.user_id from public.account_past_emails pe
+      where pe.email = lower(trim(p_email)) and pe.released_at is null
+      order by pe.changed_at desc limit 1)
+  );
+$$;
+
+revoke all on function public.account_id_for_email(text) from public;
+grant execute on function public.account_id_for_email(text) to service_role;
+
+create or replace function public.get_account_status_by_email(p_email text)
+returns text
+language plpgsql
+security definer
+set search_path = public, auth, extensions
+as $$
+declare
+  v_tier text;
+begin
+  select p.tier into v_tier
+    from public.profiles p
+    where p.id = public.account_id_for_email(p_email);
+
+  if v_tier is null then
+    return 'none';
+  end if;
+  return case when v_tier = 'subscriber' then 'subscriber' else 'free' end;
+end;
+$$;
+
+revoke all on function public.get_account_status_by_email(text) from public;
+grant execute on function public.get_account_status_by_email(text) to authenticated, service_role;
+
+create or replace function public.get_recipient_delivery(p_email text)
+returns table (
+  user_id uuid,
+  tier text,
+  receive_requests_by text,
+  receive_request_reminders_by text,
+  sms_phone text
+)
+language sql
+security definer
+set search_path = public
+as $$
+  select p.id,
+         p.tier,
+         p.receive_requests_by,
+         p.receive_request_reminders_by,
+         case when p.sms_consent_given_at is not null and p.sms_opted_out_at is null
+              then p.sms_phone end
+    from public.profiles p
+   where p.id = public.account_id_for_email(p_email)
+   limit 1;
+$$;
+
+revoke all on function public.get_recipient_delivery(text) from public;
+grant execute on function public.get_recipient_delivery(text) to service_role;
+
+-- --- 5. trigger on auth.users ------------------------------------------------
+
+create or replace function public.track_account_email()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_old text := '';
+  v_new text := lower(trim(coalesce(new.email, '')));
+begin
+  if tg_op = 'UPDATE' then
+    v_old := lower(trim(coalesce(old.email, '')));
+    if v_old = v_new then
+      return new;
+    end if;
+
+    if v_old <> '' then
+      insert into public.account_past_emails (user_id, email, changed_at)
+        values (new.id, v_old, now())
+        on conflict (user_id, email)
+        do update set changed_at = excluded.changed_at,
+                      released_at = null,
+                      notice_sent_at = null;
+
+      if v_new <> '' then
+        if exists (select 1 from public.beta_allowlist where lower(email) = v_old) then
+          if exists (select 1 from public.beta_allowlist where lower(email) = v_new) then
+            delete from public.beta_allowlist where lower(email) = v_old;
+          else
+            update public.beta_allowlist set email = v_new where lower(email) = v_old;
+          end if;
+        end if;
+        if exists (select 1 from public.tier_toggle_allowlist where lower(email) = v_old) then
+          if exists (select 1 from public.tier_toggle_allowlist where lower(email) = v_new) then
+            delete from public.tier_toggle_allowlist where lower(email) = v_old;
+          else
+            update public.tier_toggle_allowlist set email = v_new where lower(email) = v_old;
+          end if;
+        end if;
+      end if;
+
+      insert into public.events (actor_user, subject_type, subject_id, action, detail)
+        values (new.id, 'profile', new.id, 'email_changed', '{}'::jsonb);
+    end if;
+
+    -- Moving back to an address you used before: it is current again.
+    delete from public.account_past_emails where user_id = new.id and email = v_new;
+  end if;
+
+  -- Someone else now owns this address: release it from past owners.
+  if v_new <> '' then
+    update public.account_past_emails
+       set released_at = now()
+     where email = v_new and user_id <> new.id and released_at is null;
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.track_account_email() from public;
+
+drop trigger if exists on_auth_user_email_tracked on auth.users;
+create trigger on_auth_user_email_tracked
+  after insert or update of email on auth.users
+  for each row execute function public.track_account_email();
+
+commit;
+
+-- Verify:
+--   The run prints "functions rewritten: 9 (expected 9)". If it prints a
+--   different number, tell Claude which names were listed.
+--   select proname from pg_proc
+--    where pronamespace = 'public'::regnamespace
+--      and prosrc like '%is_my_email(%' order by 1;
+--     -- expect: add_dialog_as_recipient, archive_received_request,
+--     --   get_contact_request_counts, get_received_print_detail,
+--     --   get_received_request, get_received_requests,
+--     --   issue_request_link_as_recipient, set_response_done_as_recipient,
+--     --   unarchive_received_request
+--   Then open Main Screen: Received should look exactly as before.
+-- ============================================================================
+-- ============================================================================
+-- Migration 113 (2026-12-07) -- create get_received_print_detail(), which
+-- never existed. CONFIRMED RUN by Jim, 2026-12-07.
+--
+-- Found while checking migration 112: migration 029 (2026-08-15, Week6 SQL
+-- history) was drafted but never run, so this function was missing. Every
+-- call to it returned an error that the app treats as "nothing", so:
+--   - Received print reports (Main Screen, Archive, Response Detail) showed
+--     no Dialog or Attachments,
+--   - Response Detail's attachment count was always 0, so Copy to Create
+--     ToDo never offered "Include Attachments",
+--   - Advanced Search's Dialog-text match never searched Received Dialog.
+--
+-- Same body as migration 029, with the email match using is_my_email()
+-- (migration 112), so past addresses count too.
+-- ============================================================================
+
+create or replace function public.get_received_print_detail(p_ids uuid[])
+returns table (
+  request_id uuid,
+  dialog jsonb,
+  attachments jsonb
+)
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_email text := lower(trim(coalesce(auth.jwt() ->> 'email', '')));
+begin
+  if v_email = '' or p_ids is null or array_length(p_ids, 1) is null then
+    return; -- no email claim, or nothing asked for
+  end if;
+
+  return query
+    select
+      r.id as request_id,
+      coalesce((
+        select jsonb_agg(
+                 jsonb_build_object(
+                   'id', d.id, 'kind', d.kind, 'body', d.body,
+                   'who', d.who, 'replies_to_id', d.replies_to_id
+                 ) order by d.id
+               )
+        from public.dialog d
+        where d.request_id = r.id
+      ), '[]'::jsonb) as dialog,
+      coalesce((
+        select jsonb_agg(
+                 jsonb_build_object(
+                   'id', a.id, 'kind', a.kind, 'file_name', a.file_name,
+                   'reference_url', a.reference_url, 'reference_note', a.reference_note
+                 ) order by a.created_at
+               )
+        from public.attachments a
+        where a.request_id = r.id and a.deleted_at is null
+      ), '[]'::jsonb) as attachments
+    from public.requests r
+    join public.contacts c on c.id = r.contact_id
+    where r.id = any(p_ids)
+      and public.is_my_email(c.email, r.created_at);
+end;
+$$;
+
+revoke all on function public.get_received_print_detail(uuid[]) from public;
+grant execute on function public.get_received_print_detail(uuid[]) to authenticated;
+
+-- Verify:
+--   select proname from pg_proc where proname = 'get_received_print_detail';
+--     -- expect 1 row
+--   Then open a Received Request that has a Dialog entry or an Attachment
+--   and Print it: the Dialog and Attachments should now appear.
 -- ============================================================================

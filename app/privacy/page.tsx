@@ -144,6 +144,10 @@ export default function PrivacyPolicyPage() {
           <li><b>How you want to be reached</b> — your Profile&rsquo;s choice of email, text, or
             device notification for Requests and Reminders, and, if you choose text, your mobile
             phone number and the date you confirmed it.</li>
+          <li><b>Email addresses you used before</b> — if you change your account&rsquo;s email
+            address on your Profile, we keep the old address so Requests sent to it still appear
+            in your Received list. If someone else later creates an account with that address,
+            it stops counting for you, except for Requests sent before then.</li>
         </ul>
         <p>
           If someone sends you a Request by email, you can respond through a secure, one-time

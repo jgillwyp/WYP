@@ -11025,6 +11025,37 @@ link is built only after the stack is proven on Add Contact.
   service's Sender Pool). The first two test texts failed with Twilio error
   21704 (number added to the wrong service) — confirmed by listing recent
   messages through Twilio's API with the `.env.local` credentials.
+- **Moving an account to a new email address — migration 112, confirmed
+  run by Jim, 2026-12-07.** Plan and decisions: `docs/WYP_Email_Change_Plan.md`
+  (Secure email change OFF with a notice to the old address; past addresses
+  keep matching new Requests until someone else takes the address; no
+  account merging; no Admin view). New `account_past_emails` table (owner
+  select only, written by a trigger on `auth.users` that records the old
+  address on an email change, moves `beta_allowlist`/`tier_toggle_allowlist`
+  rows, logs an `email_changed` event, and sets `released_at` when another
+  account takes the address). `is_my_email(email, request_created_at)`
+  replaces the four email-comparison shapes in the nine received-side
+  functions, rewritten in place from their live definitions by a DO block.
+  **Any new received-side function must call `is_my_email()`, not compare
+  `auth.jwt() ->> 'email'` directly.** `account_id_for_email()` now backs
+  `get_account_status_by_email()`/`get_recipient_delivery()`, so an old
+  address still reaches the person. Admin's Received counts still use
+  current addresses only. Send Email hook (`api/auth/send-email`) handles
+  `email_action_type = 'email_change'` (code to `user.new_email`; which of
+  `token`/`token_new` carries it is not yet confirmed by a real test — the
+  route uses whichever is set). New `ChangeEmailDialog.tsx` (Profile →
+  "Change" link, shown only when `account_past_emails` answers a read): new
+  address → code → Done, with options to update the person's own Contacts
+  and to tell other accounts that have them as a Contact (opt-in). New
+  `/api/account/email-changed` ('finalize': Stripe customer email, one-time
+  notice to the old address; 'apply': the two Done options; only acts on a
+  change within the last day). Privacy Policy lists "Email addresses you
+  used before." Not yet done: a Help mention. **Found while checking 112:
+  migration 029 was never run**, so `get_received_print_detail()` didn't
+  exist — Received print reports had no Dialog/Attachments, Response
+  Detail's attachment count was always 0, and Advanced Search never
+  matched Received Dialog text. Migration 113 (confirmed run by Jim,
+  2026-12-07; Received print shows attachments again) creates it, using `is_my_email()`.
 - **Email fallback for texts that fail after Twilio accepts them —
   migration 110, confirmed run by Jim, 2026-12-03.** The 21704
   failures above showed the gap: Twilio accepts a text, then fails it, and

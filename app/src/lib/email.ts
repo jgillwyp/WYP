@@ -1590,6 +1590,99 @@ export function buildSignInEmailText(fields: SignInEmailFields): string {
 }
 
 // ----------------------------------------------------------------------------
+// Email-address change (2026-12-07, docs/WYP_Email_Change_Plan.md,
+// migration 112). Three messages:
+//  - the code sent to the NEW address (via the Send Email hook,
+//    app/api/auth/send-email/route.ts, email_action_type 'email_change'),
+//  - a notice to the OLD address once the change is done
+//    (app/api/account/email-changed/route.ts) — the safeguard that stands in
+//    for Supabase's "Secure email change", which is turned off so someone
+//    who has lost the old mailbox can still move their account,
+//  - an optional note to people who have the person as a Contact
+//    (same route, only when the person ticks the box).
+// ----------------------------------------------------------------------------
+export function buildEmailChangeCodeSubject(): string {
+  return 'Confirm your new Would You Please email address'
+}
+
+export function buildEmailChangeCodeHtml(fields: SignInEmailFields): string {
+  const body = [
+    `<p style="margin:0 0 18px;">To move your Would You Please account to this email address, enter this code on your Profile:</p>`,
+    signInCodeBox(fields.code),
+  ].join('\n')
+  const footer = `<p style="margin:0; font-size:13px; color:${EMAIL_INK};">This code expires in 1 hour and can only be used once. If you didn't ask to change your email, you can ignore this message.</p>`
+  return wrapEmailHtml(fields.siteUrl, [body, footer].join('\n'))
+}
+
+export function buildEmailChangeCodeText(fields: SignInEmailFields): string {
+  return [
+    'To move your Would You Please account to this email address, enter this code on your Profile:',
+    '',
+    groupCodeForDisplay(fields.code),
+    '',
+    "This code expires in 1 hour and can only be used once. If you didn't ask to change your email, you can ignore this message.",
+  ].join('\n')
+}
+
+type EmailChangedNoticeFields = {
+  newEmail: string
+  siteUrl: string
+}
+
+export function buildEmailChangedNoticeSubject(): string {
+  return 'Your Would You Please email address was changed'
+}
+
+export function buildEmailChangedNoticeHtml(fields: EmailChangedNoticeFields): string {
+  const body = [
+    `<p style="margin:0 0 14px;">The Would You Please account that used this address now signs in with <b>${escapeHtml(fields.newEmail)}</b>.</p>`,
+    `<p style="margin:0 0 14px;">Requests sent to this address will still appear in that account's Received list.</p>`,
+    `<p style="margin:0;">If you didn't make this change, reply to this email right away.</p>`,
+  ].join('\n')
+  return wrapEmailHtml(fields.siteUrl, body)
+}
+
+export function buildEmailChangedNoticeText(fields: EmailChangedNoticeFields): string {
+  return [
+    `The Would You Please account that used this address now signs in with ${fields.newEmail}.`,
+    '',
+    "Requests sent to this address will still appear in that account's Received list.",
+    '',
+    "If you didn't make this change, reply to this email right away.",
+  ].join('\n')
+}
+
+type ContactNewAddressFields = {
+  personName: string
+  newEmail: string
+  contactUrl: string
+  siteUrl: string
+}
+
+export function buildContactNewAddressSubject(personName: string): string {
+  return `${personName} has a new email address`
+}
+
+export function buildContactNewAddressHtml(fields: ContactNewAddressFields): string {
+  const body = [
+    `<p style="margin:0 0 14px;">${escapeHtml(fields.personName)}, one of your Would You Please Contacts, now uses <b>${escapeHtml(fields.newEmail)}</b>.</p>`,
+    `<p style="margin:0 0 18px;">Your Contact still has their old address. Requests you send there will still reach them in the app, but you may want to update it.</p>`,
+    emailButton(fields.contactUrl, 'Update the Contact'),
+  ].join('\n')
+  return wrapEmailHtml(fields.siteUrl, body)
+}
+
+export function buildContactNewAddressText(fields: ContactNewAddressFields): string {
+  return [
+    `${fields.personName}, one of your Would You Please Contacts, now uses ${fields.newEmail}.`,
+    '',
+    'Your Contact still has their old address. Requests you send there will still reach them in the app, but you may want to update it.',
+    '',
+    `Update the Contact: ${fields.contactUrl}`,
+  ].join('\n')
+}
+
+// ----------------------------------------------------------------------------
 // Private Testing trial closing notice (2026-11-16, migration 098) — sent
 // once by app/api/admin/schedule-trial-close/route.ts, immediately after
 // an admin schedules (or reschedules) the trial's close date, to every
