@@ -76,6 +76,17 @@ export default function TermsOfServicePage() {
           operate the service for you and the people you share it with.
         </p>
 
+        <h2>Data retention</h2>
+        <p>
+          We plan to delete Done Requests and ToDos automatically, along with their Dialog and
+          Attachments: one year after they were marked Done for free accounts, and three years
+          after Done by default for Subscribers, who can choose a different period, including
+          never. Open and repeating items, Contacts, and your account itself are not deleted this
+          way. This schedule is not in effect yet. Before it starts, and before anything is
+          deleted, we will email you at least 30 days&rsquo; notice. See our{' '}
+          <Link href="/privacy">Privacy Policy</Link> for more.
+        </p>
+
         <h2>Subscriptions</h2>
         <p>
           Some features require a paid subscription. Prices, billing period, and renewal terms are
