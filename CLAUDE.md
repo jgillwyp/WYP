@@ -11077,3 +11077,31 @@ link is built only after the stack is proven on Add Contact.
   migration 110 runs, the insert just logs a warning and texting works as
   before. Also added 2026-12-03: `[send-request]`/`[delivery]` log lines for
   each delivery decision and result.
+- **Features band on Request Detail and ToDo Detail; Add to Calendar on
+  Request Detail; Confirmation can be turned on after sending (2026-12-07),
+  no migration.** Jim, with his own mockup: the Create screens' Features
+  band (Time/Categories/Confirmation/Repeat/Reminders; Date/Time/Categories/
+  Repeat/Reminders for ToDos) now also appears on both Detail screens. Each
+  box opens checked if the account default is on OR the item already uses
+  that feature (a stored time, category, repeat rule, any reminder on, a
+  requested confirmation), so nothing set ever opens hidden. Unchecking
+  one with a value opens a Keep/Clear dialog: Keep hides it and leaves the
+  saved value alone; Clear removes it on Send/Save (ToDo Detail's new
+  `timeCleared` flag makes Save write the emptied times even though Time is
+  hidden; ToDo Date Clear keeps a Done ToDo Done). Unchecking Reminders with
+  any on offers Keep Reminders / Turn Off, since hiding never stops sending.
+  The old `|| repeatRule !== null` render gates became plain checkbox gates
+  (the load rule covers them), and ToDo Detail's `storedHasTime` moved into
+  the Time box's initial state. Request Detail: Confirmation (Subscribers;
+  shown locked-checked once requested, never withdrawable) sets
+  `receipt_confirmation_requested` on Send, and the "UPDATED:" email/text
+  then carries the confirm link — new "Receipt Confirmation" entry in
+  `CHANGED_FIELD_LABELS`, and `send-request-update` now applies
+  `confirmLinkFor` to the SMS link. A checked Reminders box also shows Send
+  Reminder while the Request is open (in addition to overdue / "Always
+  show"). New Add to Calendar button (same dialog/native handoff as ToDo
+  Detail) using new ics `kind: 'sent'` — owner-facing wording via
+  `buildTodoIcsDescription`'s new `noun` option, linking back to Request
+  Detail. `computeChangedFieldLabels` no longer gates Time/Category on the
+  account flags, so a Cleared value is reported. `npx tsc --noEmit`/`npm run
+  lint` clean; not yet tried in a browser.

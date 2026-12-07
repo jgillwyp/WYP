@@ -467,6 +467,9 @@ export const CHANGED_FIELD_LABELS = [
   'Done Time',
   'Dialog',
   'Attachments',
+  // 2026-12-07 — the owner turned on Receipt Confirmation from Request
+  // Detail's Features band; the email itself then carries the button.
+  'Receipt Confirmation',
 ] as const
 export type ChangedFieldLabel = (typeof CHANGED_FIELD_LABELS)[number]
 

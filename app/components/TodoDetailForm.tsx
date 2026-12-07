@@ -11,6 +11,7 @@ import DateTimeField from './DateTimeField'
 import Linkified from './Linkified'
 import ConversionBanner from './ConversionBanner'
 import AddToCalendarAlarmsDialog from './AddToCalendarAlarmsDialog'
+import Link from 'next/link'
 import { Capacitor } from '@capacitor/core'
 import { supabase, getCurrentUser } from '@/lib/supabaseClient'
 import { isReminderEligible, hasStatsWorthyChange } from '@/lib/email'
@@ -285,8 +286,33 @@ export default function TodoDetailForm() {
   // Time option off (2026-12-01, Jim) -- the option governs adding a time,
   // never hiding one already set, same rule as Repeat. Push/email
   // Reminders already use a stored Due Time regardless of the option.
-  const [storedHasTime, setStoredHasTime] = useState(false)
-  const timeShown = todoTimeEnabled || storedHasTime
+  //
+  // Features band (2026-12-07) — that rule now lives in load(): the Time
+  // box opens checked when a time is stored, so timeShown is just the box.
+  // timeCleared marks a Time (or Date) "Clear" from the band, so Save
+  // still writes the now-empty times even though Time is hidden.
+  const timeShown = todoTimeEnabled
+  const [timeCleared, setTimeCleared] = useState(false)
+
+  // Features band — retain/clear dialog, same shape as
+  // RequestDetailForm.tsx's own: "Keep" hides the section and leaves the
+  // saved value alone; "Clear" removes it when Save is clicked.
+  const [discardPrompt, setDiscardPrompt] = useState<{
+    label: string
+    body?: string
+    retainLabel?: string
+    clearLabel?: string
+    onClear: () => void
+    onRetain: () => void
+  } | null>(null)
+
+  function attemptFeatureUncheck(label: string, hasData: boolean, onClear: () => void, onRetain: () => void) {
+    if (!hasData) {
+      onClear()
+      return
+    }
+    setDiscardPrompt({ label, onClear, onRetain })
+  }
   // profiles.todo_repeat_enabled (migration 086, 2026-11-02) — see
   // AccountForm.tsx's identical gate.
   const [todoRepeatEnabled, setTodoRepeatEnabled] = useState(false)
@@ -427,9 +453,9 @@ export default function TodoDetailForm() {
     initialFormRef.current !== null &&
     (form.priority !== initialFormRef.current.priority ||
       form.dueDate !== initialFormRef.current.dueDate ||
-      (timeShown && form.dueTime !== initialFormRef.current.dueTime) ||
+      form.dueTime !== initialFormRef.current.dueTime ||
       form.doneDate !== initialFormRef.current.doneDate ||
-      (timeShown && form.doneTime !== initialFormRef.current.doneTime) ||
+      form.doneTime !== initialFormRef.current.doneTime ||
       form.description !== initialFormRef.current.description ||
       todoStatus !== initialFormRef.current.todoStatus ||
       (selectedCategory?.id ?? null) !== initialFormRef.current.categoryId ||
@@ -793,7 +819,6 @@ export default function TodoDetailForm() {
       }
       const row = todoRes.data as unknown as Row
 
-      setStoredHasTime(!!row.due_time || !!row.done_time)
       setForm({
         priority: (row.priority as 1 | 2 | 3) ?? 1,
         dueDate: row.due_date ?? '',
@@ -818,11 +843,20 @@ export default function TodoDetailForm() {
       }
       setCategories(catRes.data ?? [])
       setOwnerName(ownerRes.data?.display_name ?? null)
-      setCategoriesEnabled(ownerRes.data?.todo_category_enabled ?? false)
-      setTodoDatesEnabled(ownerRes.data?.todo_dates_enabled ?? false)
-      setTodoTimeEnabled(ownerRes.data?.todo_time_enabled ?? false)
-      setTodoRepeatEnabled(ownerRes.data?.todo_repeat_enabled ?? false)
-      setTodoRemindersEnabled(ownerRes.data?.todo_reminders_enabled ?? false)
+      // Features band (2026-12-07) — each box opens checked if the account
+      // default is on OR this ToDo already uses that feature, so nothing
+      // already set ever opens hidden.
+      setCategoriesEnabled((ownerRes.data?.todo_category_enabled ?? false) || !!row.category_id)
+      setTodoDatesEnabled((ownerRes.data?.todo_dates_enabled ?? false) || !!row.due_date)
+      setTodoTimeEnabled((ownerRes.data?.todo_time_enabled ?? false) || !!row.due_time || !!row.done_time)
+      setTodoRepeatEnabled((ownerRes.data?.todo_repeat_enabled ?? false) || row.repeat_rule !== null)
+      setTodoRemindersEnabled(
+        (ownerRes.data?.todo_reminders_enabled ?? false) ||
+          row.reminder_enabled ||
+          row.reminder_day_of_enabled ||
+          row.overdue_reminder_enabled ||
+          row.reminder_minutes_before_enabled
+      )
       setReminderSentAt(row.reminder_sent_at)
       setReminderDayOfSentAt(row.reminder_day_of_sent_at)
       setReminderMinutesBeforeSentAt(row.reminder_minutes_before_sent_at)
@@ -1101,7 +1135,7 @@ export default function TodoDetailForm() {
         // cleared" convention as Category/Due Time elsewhere in this app
         // when a gate is off (RequestDetailForm.tsx's own request_time_enabled
         // handling) — an existing value already on the row is left alone.
-        ...(todoDatesEnabled && timeShown
+        ...((todoDatesEnabled && timeShown) || timeCleared
           ? {
               due_time: form.dueTime.trim() === '' ? null : form.dueTime,
               done_time: form.doneTime.trim() === '' ? null : form.doneTime,
@@ -1277,6 +1311,228 @@ export default function TodoDetailForm() {
 
         <div className="scroll">
           <form className="form" id="todo-detail-form" onSubmit={handleSubmit} noValidate>
+
+            {/* Features band (2026-12-07, Jim) — the same per-item feature
+                choices Create ToDo offers, so one can be added after the
+                ToDo exists. Checked state comes from the account default OR
+                this ToDo's own data (see load()). Time/Repeat/Reminders need
+                Date, same as Create ToDo. */}
+            <div className="featuresband">
+              <span className="featuresband-label">
+                Features - <Link href="/account?open=todo" className="featuresband-link">Manage default settings</Link>
+              </span>
+              <div className="featuresband-row">
+                <label className="featurecheck">
+                  <input
+                    type="checkbox"
+                    checked={todoDatesEnabled}
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setTodoDatesEnabled(true)
+                        return
+                      }
+                      const hideDependents = () => {
+                        setTodoDatesEnabled(false)
+                        setTodoTimeEnabled(false)
+                        setTodoRepeatEnabled(false)
+                        setTodoRemindersEnabled(false)
+                        // Status chips take over Done once Date is off.
+                        setTodoStatus(form.doneDate.trim() !== '' ? 'done' : 'open')
+                      }
+                      attemptFeatureUncheck(
+                        'Date',
+                        form.dueDate.trim() !== '' ||
+                          form.dueTime.trim() !== '' ||
+                          form.doneTime.trim() !== '' ||
+                          repeatRule !== null,
+                        () => {
+                          // Clear removes the Due Date and what depends on
+                          // it (times, Repeat, Reminders). A Done ToDo
+                          // stays Done — its Done Date is kept.
+                          hideDependents()
+                          setTimeCleared(true)
+                          setRepeatRule(null)
+                          setForm((f) => ({
+                            ...f,
+                            dueDate: '',
+                            dueTime: '',
+                            doneTime: '',
+                            reminderEnabled: false,
+                            reminderDayOfEnabled: false,
+                            overdueReminderEnabled: false,
+                            reminderMinutesBeforeEnabled: false,
+                          }))
+                        },
+                        hideDependents
+                      )
+                    }}
+                  />
+                  <span>Date</span>
+                </label>
+                <label
+                  className={`featurecheck${!todoDatesEnabled ? ' featurecheck-disabled' : ''}`}
+                  title={!todoDatesEnabled ? 'Please turn on Date first.' : undefined}
+                >
+                  <input
+                    type="checkbox"
+                    checked={todoTimeEnabled}
+                    disabled={!todoDatesEnabled}
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setTodoTimeEnabled(true)
+                      } else {
+                        attemptFeatureUncheck(
+                          'Time',
+                          form.dueTime.trim() !== '' || form.doneTime.trim() !== '',
+                          () => {
+                            setTodoTimeEnabled(false)
+                            setTimeCleared(true)
+                            setForm((f) => ({ ...f, dueTime: '', doneTime: '', reminderMinutesBeforeEnabled: false }))
+                          },
+                          () => setTodoTimeEnabled(false)
+                        )
+                      }
+                    }}
+                  />
+                  <span>Time</span>
+                </label>
+              </div>
+              <div className="featuresband-row">
+                <label className="featurecheck">
+                  <input
+                    type="checkbox"
+                    checked={categoriesEnabled}
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setCategoriesEnabled(true)
+                      } else {
+                        attemptFeatureUncheck(
+                          'Categories',
+                          selectedCategory !== null,
+                          () => {
+                            setCategoriesEnabled(false)
+                            setSelectedCategory(null)
+                            set('categoryName', '')
+                          },
+                          () => setCategoriesEnabled(false)
+                        )
+                      }
+                    }}
+                  />
+                  <span>Categories</span>
+                </label>
+                <label
+                  className={`featurecheck${!todoDatesEnabled ? ' featurecheck-disabled' : ''}`}
+                  title={!todoDatesEnabled ? 'Please turn on Date first.' : undefined}
+                >
+                  <input
+                    type="checkbox"
+                    checked={todoRepeatEnabled}
+                    disabled={!todoDatesEnabled}
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setTodoRepeatEnabled(true)
+                      } else {
+                        attemptFeatureUncheck(
+                          'Repeat',
+                          repeatRule !== null,
+                          () => {
+                            setTodoRepeatEnabled(false)
+                            setRepeatRule(null)
+                          },
+                          () => setTodoRepeatEnabled(false)
+                        )
+                      }
+                    }}
+                  />
+                  <span>Repeat</span>
+                </label>
+                <label
+                  className={`featurecheck${!todoDatesEnabled ? ' featurecheck-disabled' : ''}`}
+                  title={!todoDatesEnabled ? 'Please turn on Date first.' : undefined}
+                >
+                  <input
+                    type="checkbox"
+                    checked={todoRemindersEnabled}
+                    disabled={!todoDatesEnabled}
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setTodoRemindersEnabled(true)
+                        return
+                      }
+                      const anyReminderActive =
+                        form.reminderEnabled ||
+                        form.reminderDayOfEnabled ||
+                        form.overdueReminderEnabled ||
+                        form.reminderMinutesBeforeEnabled
+                      if (!anyReminderActive) {
+                        setTodoRemindersEnabled(false)
+                        return
+                      }
+                      // Hiding the banner never stops reminders from
+                      // sending, so the dialog offers turning them off.
+                      setDiscardPrompt({
+                        label: 'Reminders',
+                        body: 'Reminders are set for this ToDo. Hiding them does not stop them from being sent. Keep them, or turn them all off?',
+                        retainLabel: 'Keep Reminders',
+                        clearLabel: 'Turn Off',
+                        onRetain: () => setTodoRemindersEnabled(false),
+                        onClear: () => {
+                          setTodoRemindersEnabled(false)
+                          setForm((f) => ({
+                            ...f,
+                            reminderEnabled: false,
+                            reminderDayOfEnabled: false,
+                            overdueReminderEnabled: false,
+                            reminderMinutesBeforeEnabled: false,
+                          }))
+                        },
+                      })
+                    }}
+                  />
+                  <span>Reminders</span>
+                </label>
+              </div>
+            </div>
+
+            {discardPrompt && (
+              <>
+                <div className="scrim" onClick={() => setDiscardPrompt(null)} />
+                <div className="modal" role="dialog" aria-modal="true" aria-labelledby="discard-feature-title">
+                  <div className="modalhead">
+                    <p className="modal-title" id="discard-feature-title">
+                      Hide {discardPrompt.label}?
+                    </p>
+                  </div>
+                  <p className="checknote">
+                    {discardPrompt.body ??
+                      `This ToDo has a value set for ${discardPrompt.label}. Keep it as saved, or clear it when you Save?`}
+                  </p>
+                  <div className="modalacts" style={{ marginTop: 14 }}>
+                    <button
+                      className="btn-secondary"
+                      type="button"
+                      onClick={() => {
+                        discardPrompt.onRetain()
+                        setDiscardPrompt(null)
+                      }}
+                    >
+                      {discardPrompt.retainLabel ?? 'Keep'}
+                    </button>
+                    <button
+                      className="btn"
+                      type="button"
+                      onClick={() => {
+                        discardPrompt.onClear()
+                        setDiscardPrompt(null)
+                      }}
+                    >
+                      {discardPrompt.clearLabel ?? 'Clear'}
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
 
             <div className="fgroup">
               <span className="flabel" id="pri-label">Priority</span>
@@ -1454,7 +1710,10 @@ export default function TodoDetailForm() {
                 stays a hard requirement either side of the ||, unlike
                 todoRepeatEnabled — with Due/Done Dates off there's no Due
                 Date field left on screen for Repeat to anchor to at all. */}
-            {todoDatesEnabled && (todoRepeatEnabled || repeatRule !== null) && (
+            {/* 2026-12-07 — plain todoRepeatEnabled now: the Features band's
+                Repeat box opens checked whenever repeatRule is set (see
+                load()), so the view guarantee above still holds. */}
+            {todoDatesEnabled && todoRepeatEnabled && (
               <RepeatControl
                 rule={repeatRule}
                 dueDate={form.dueDate}

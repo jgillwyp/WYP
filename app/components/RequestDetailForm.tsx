@@ -10,8 +10,13 @@ import RepeatControl from './RepeatControl'
 import DateTimeField from './DateTimeField'
 import Linkified from './Linkified'
 import ConversionBanner from './ConversionBanner'
+import AddToCalendarAlarmsDialog from './AddToCalendarAlarmsDialog'
+import Link from 'next/link'
+import { Capacitor } from '@capacitor/core'
 import { supabase, getCurrentUser } from '@/lib/supabaseClient'
 import { isReminderEligible } from '@/lib/email'
+import { buildCalendarEventFields, buildIcsContent, type IcsAlarmOffset } from '@/lib/ics'
+import NativeCalendar from '@/lib/nativeCalendar'
 import { type RepeatRule, describeRepeat } from '@/lib/repeatRule'
 import { useSpeechDictation } from '@/lib/useSpeechDictation'
 import { isDoneLate } from '@/lib/lateDone'
@@ -302,6 +307,38 @@ export default function RequestDetailForm() {
   // gates whether the status line renders at all.
   const [receiptConfirmationRequested, setReceiptConfirmationRequested] = useState(false)
   const [receiptConfirmedAt, setReceiptConfirmedAt] = useState<string | null>(null)
+  // Features band "Confirmation" (2026-12-07, Jim: "The Confirmation could
+  // be sent if that option is clicked") — checking it on a Request that
+  // never asked for one sets receipt_confirmation_requested on Send, and
+  // the "UPDATED:" email then carries the confirm-receipt button. Once a
+  // confirmation has been requested it can't be withdrawn (the recipient
+  // may already have seen the button), so the box is locked checked.
+  const [confirmationOn, setConfirmationOn] = useState(false)
+
+  // Features band — retain/clear dialog, same shape as
+  // CreateRequestForm.tsx's own discardPrompt. On this screen "Retain"
+  // hides the section but leaves the saved value as it is; "Clear" removes
+  // the value when Send is clicked.
+  const [discardPrompt, setDiscardPrompt] = useState<{
+    label: string
+    body?: string
+    retainLabel?: string
+    clearLabel?: string
+    onClear: () => void
+    onRetain: () => void
+  } | null>(null)
+
+  function attemptFeatureUncheck(label: string, hasData: boolean, onClear: () => void, onRetain: () => void) {
+    if (!hasData) {
+      onClear()
+      return
+    }
+    setDiscardPrompt({ label, onClear, onRetain })
+  }
+
+  // Add to Calendar (2026-12-07) — same dialog/native handoff as ToDo
+  // Detail's own; see handleAddToCalendar below.
+  const [calendarDialogOpen, setCalendarDialogOpen] = useState(false)
 
   // Repeat (Jim's own recurrence-method design, 2026-08-21) — loaded from
   // the row itself, edited via RepeatControl's own modal, written back on
@@ -488,7 +525,8 @@ export default function RequestDetailForm() {
       form.reminderMinutesBeforeEnabled !== initialFormRef.current.reminderMinutesBeforeEnabled ||
       form.reminderMinutesBeforeValue !== initialFormRef.current.reminderMinutesBeforeValue ||
       (selectedCategory?.id ?? null) !== initialFormRef.current.categoryId ||
-      JSON.stringify(repeatRule) !== JSON.stringify(initialFormRef.current.repeatRule))
+      JSON.stringify(repeatRule) !== JSON.stringify(initialFormRef.current.repeatRule) ||
+      confirmationOn !== receiptConfirmationRequested)
   // contentChanged (2026-09-02, owner-reported) — a second, separate flag
   // for the Send button's own disabled state, distinct from hasChanges
   // above. hasChanges deliberately excludes Dialog/Attachments (they save
@@ -634,6 +672,7 @@ export default function RequestDetailForm() {
       setReminderDayOfSentAt(row.reminder_day_of_sent_at)
       setReminderMinutesBeforeSentAt(row.reminder_minutes_before_sent_at)
       setReceiptConfirmationRequested(row.receipt_confirmation_requested)
+      setConfirmationOn(row.receipt_confirmation_requested)
       setReceiptConfirmedAt(row.receipt_confirmed_at)
       setRepeatRule(row.repeat_rule)
       setRepeatOccurrenceIndex(row.repeat_occurrence_index)
@@ -674,10 +713,19 @@ export default function RequestDetailForm() {
       }
       setCategories(catRes.data ?? [])
       setOwnerName(ownerRes.data?.display_name ?? null)
-      setCategoriesEnabled(ownerRes.data?.request_category_enabled ?? false)
-      setRequestTimeEnabled(ownerRes.data?.request_time_enabled ?? true)
-      setRequestRepeatEnabled(ownerRes.data?.request_repeat_enabled ?? false)
-      setRequestRemindersEnabled(ownerRes.data?.request_reminders_enabled ?? false)
+      // Features band (2026-12-07) — each box opens checked if the account
+      // default is on OR this Request already uses that feature, so nothing
+      // already set on the Request ever opens hidden.
+      setCategoriesEnabled((ownerRes.data?.request_category_enabled ?? false) || !!row.category_id)
+      setRequestTimeEnabled((ownerRes.data?.request_time_enabled ?? true) || !!row.due_time || !!row.done_time)
+      setRequestRepeatEnabled((ownerRes.data?.request_repeat_enabled ?? false) || row.repeat_rule !== null)
+      setRequestRemindersEnabled(
+        (ownerRes.data?.request_reminders_enabled ?? false) ||
+          row.reminder_enabled ||
+          row.reminder_day_of_enabled ||
+          row.overdue_reminder_enabled ||
+          row.reminder_minutes_before_enabled
+      )
       setAlwaysShowSendReminder(ownerRes.data?.always_show_send_reminder ?? false)
       setTier(ownerRes.data?.tier === 'subscriber' ? 'subscriber' : 'free')
 
@@ -1131,8 +1179,13 @@ export default function RequestDetailForm() {
   // can render with nothing "above" it to refer to. Now reads "This action
   // is unrelated to scheduled Reminders." unconditionally, regardless of
   // whether the banner is currently shown.
+  // 2026-12-07 (Jim): "If the user were to click the Reminders option, in
+  // addition to the normal Reminder options on the Detail Screens - the Send
+  // Reminder button should also be shown" — so a checked Reminders box in
+  // the Features band shows it too, while the Request is still open.
   function sendReminderPanel() {
-    if (!isOverdue && !alwaysShowSendReminder) return null
+    const remindersShown = requestRemindersEnabled && archivedAt === null && form.doneDate.trim() === ''
+    if (!isOverdue && !alwaysShowSendReminder && !remindersShown) return null
     return (
       <div className="donerow">
         <span className="donenote" style={reminderResult && !reminderResult.ok ? { color: 'var(--alert-red)' } : undefined}>
@@ -1164,16 +1217,71 @@ export default function RequestDetailForm() {
   function computeChangedFieldLabels(): string[] {
     if (!initialFormRef.current) return []
     const snap = initialFormRef.current
+    // No longer gated on categoriesEnabled/requestTimeEnabled (2026-12-07):
+    // with the Features band, a hidden-but-retained value never changes,
+    // and a Cleared one (Time/Category removed via the band) is a real
+    // change the recipient should hear about.
     const labels: string[] = []
     if (form.dueDate !== snap.dueDate) labels.push('Due Date')
-    if (requestTimeEnabled && form.dueTime !== snap.dueTime) labels.push('Due Time')
+    if (form.dueTime !== snap.dueTime) labels.push('Due Time')
     if (form.description !== snap.description) labels.push('Description')
-    if (categoriesEnabled && (selectedCategory?.id ?? null) !== snap.categoryId) labels.push('Category')
+    if ((selectedCategory?.id ?? null) !== snap.categoryId) labels.push('Category')
     if (form.doneDate !== snap.doneDate) labels.push('Done Date')
-    if (requestTimeEnabled && form.doneTime !== snap.doneTime) labels.push('Done Time')
+    if (form.doneTime !== snap.doneTime) labels.push('Done Time')
     if (dialogChanged) labels.push('Dialog')
     if (attachmentsChanged) labels.push('Attachments')
+    if (confirmationOn && !receiptConfirmationRequested) labels.push('Receipt Confirmation')
     return labels
+  }
+
+  // Add to Calendar (2026-12-07, Jim: "it is more important to just make
+  // the feature available") — the owner's own calendar entry for a Request
+  // they sent. Same native/.ics split as TodoDetailForm.tsx's own
+  // handleAddToCalendar; kind 'sent' gives owner-facing wording (no
+  // "click to respond" text or signup pitch) and links back to this screen.
+  const calendarDueTime = requestTimeEnabled && form.dueTime.trim() !== '' ? form.dueTime : null
+  function calendarPayload() {
+    return {
+      id: requestId,
+      description: form.description,
+      due_date: form.dueDate.trim() === '' ? null : form.dueDate,
+      due_time: calendarDueTime,
+      owner_name: null,
+    }
+  }
+
+  function handleAddToCalendar() {
+    if (Capacitor.isNativePlatform()) {
+      const fields = buildCalendarEventFields(calendarPayload(), window.location.href, { kind: 'sent' })
+      NativeCalendar.addEvent({
+        title: fields.title,
+        description: fields.description,
+        startMillis: fields.start.getTime(),
+        endMillis: fields.end.getTime(),
+        allDay: fields.allDay,
+      }).catch((err) => {
+        console.warn('[add-to-calendar] native addEvent failed:', err)
+      })
+      return
+    }
+    setCalendarDialogOpen(true)
+  }
+
+  function performAddToCalendarDownload(alarms: IcsAlarmOffset[]) {
+    const content = buildIcsContent(calendarPayload(), window.location.href, {
+      kind: 'sent',
+      omitMethod: true,
+      alarms,
+    })
+    const blob = new Blob([content], { type: 'text/calendar;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'would-you-please-request.ics'
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
   }
 
   // Fire-and-forget, mirrors handleSendReminder's own token-minting shape
@@ -1230,6 +1338,9 @@ export default function RequestDetailForm() {
         repeat_rule: repeatRule,
         repeat_occurrence_index: repeatRule ? (repeatOccurrenceIndex ?? 1) : null,
         repeat_series_id: repeatSeriesId,
+        // Features band Confirmation (2026-12-07) — only ever turns it on;
+        // migration 074's trigger still refuses it for a non-Subscriber.
+        ...(confirmationOn && !receiptConfirmationRequested ? { receipt_confirmation_requested: true } : {}),
         // Un-archive-on-clear (owner request, 2026-08-17): clearing Done
         // Date on a Request that was archived returns it to active status
         // — preserved unchanged in every other case (including a non-
@@ -1347,6 +1458,198 @@ export default function RequestDetailForm() {
         <div className="scroll">
           <form className="form" id="request-detail-form" onSubmit={handleSubmit} noValidate>
 
+            {/* Add to Calendar + Features band (2026-12-07, Jim's own
+                mockup) — the same per-item feature choices Create Request
+                offers, so a feature can be added after the Request exists.
+                Checked state comes from the account default OR this
+                Request's own data (see load()). */}
+            <div className="fieldact">
+              <button className="btn" type="button" onClick={handleAddToCalendar}>
+                Add to Calendar
+              </button>
+            </div>
+
+            <div className="featuresband">
+              <span className="featuresband-label">
+                Features - <Link href="/account?open=request" className="featuresband-link">Manage default settings</Link>
+              </span>
+              <div className="featuresband-row">
+                <label className="featurecheck">
+                  <input
+                    type="checkbox"
+                    checked={requestTimeEnabled}
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setRequestTimeEnabled(true)
+                      } else {
+                        attemptFeatureUncheck(
+                          'Time',
+                          form.dueTime.trim() !== '' || form.doneTime.trim() !== '',
+                          () => {
+                            setRequestTimeEnabled(false)
+                            setForm((f) => ({ ...f, dueTime: '', doneTime: '', reminderMinutesBeforeEnabled: false }))
+                          },
+                          () => setRequestTimeEnabled(false)
+                        )
+                      }
+                    }}
+                  />
+                  <span>Time</span>
+                </label>
+                <label className="featurecheck">
+                  <input
+                    type="checkbox"
+                    checked={categoriesEnabled}
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setCategoriesEnabled(true)
+                      } else {
+                        attemptFeatureUncheck(
+                          'Categories',
+                          selectedCategory !== null,
+                          () => {
+                            setCategoriesEnabled(false)
+                            setSelectedCategory(null)
+                            set('categoryName', '')
+                          },
+                          () => setCategoriesEnabled(false)
+                        )
+                      }
+                    }}
+                  />
+                  <span>Categories</span>
+                </label>
+              </div>
+              <div className="featuresband-row">
+                {/* Confirmation — Subscriber-only to add (migration 074);
+                    shown regardless of tier once already requested, since
+                    gates govern adding, never viewing. Locked checked once
+                    requested: a confirmation can't be withdrawn. */}
+                {(tier === 'subscriber' || receiptConfirmationRequested) && (
+                  <label
+                    className="featurecheck"
+                    title={
+                      receiptConfirmationRequested
+                        ? 'A Receipt Confirmation has already been requested for this Request.'
+                        : archivedAt !== null
+                          ? 'Not available for archived Requests.'
+                          : undefined
+                    }
+                  >
+                    <input
+                      type="checkbox"
+                      checked={confirmationOn}
+                      disabled={receiptConfirmationRequested || archivedAt !== null}
+                      onChange={(e) => setConfirmationOn(e.target.checked)}
+                    />
+                    <span>Confirmation</span>
+                  </label>
+                )}
+                <label className="featurecheck">
+                  <input
+                    type="checkbox"
+                    checked={requestRepeatEnabled}
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setRequestRepeatEnabled(true)
+                      } else {
+                        attemptFeatureUncheck(
+                          'Repeat',
+                          repeatRule !== null,
+                          () => {
+                            setRequestRepeatEnabled(false)
+                            setRepeatRule(null)
+                          },
+                          () => setRequestRepeatEnabled(false)
+                        )
+                      }
+                    }}
+                  />
+                  <span>Repeat</span>
+                </label>
+                <label className="featurecheck">
+                  <input
+                    type="checkbox"
+                    checked={requestRemindersEnabled}
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setRequestRemindersEnabled(true)
+                        return
+                      }
+                      const anyReminderActive =
+                        form.reminderEnabled ||
+                        form.reminderDayOfEnabled ||
+                        form.overdueReminderEnabled ||
+                        form.reminderMinutesBeforeEnabled
+                      if (!anyReminderActive) {
+                        setRequestRemindersEnabled(false)
+                        return
+                      }
+                      // Hiding the banner never stops reminders from
+                      // sending, so the dialog offers turning them off.
+                      setDiscardPrompt({
+                        label: 'Reminders',
+                        body: 'Reminders are set for this Request. Hiding them does not stop them from being sent. Keep them, or turn them all off?',
+                        retainLabel: 'Keep Reminders',
+                        clearLabel: 'Turn Off',
+                        onRetain: () => setRequestRemindersEnabled(false),
+                        onClear: () => {
+                          setRequestRemindersEnabled(false)
+                          setForm((f) => ({
+                            ...f,
+                            reminderEnabled: false,
+                            reminderDayOfEnabled: false,
+                            overdueReminderEnabled: false,
+                            reminderMinutesBeforeEnabled: false,
+                          }))
+                        },
+                      })
+                    }}
+                  />
+                  <span>Reminders</span>
+                </label>
+              </div>
+            </div>
+
+            {discardPrompt && (
+              <>
+                <div className="scrim" onClick={() => setDiscardPrompt(null)} />
+                <div className="modal" role="dialog" aria-modal="true" aria-labelledby="discard-feature-title">
+                  <div className="modalhead">
+                    <p className="modal-title" id="discard-feature-title">
+                      Hide {discardPrompt.label}?
+                    </p>
+                  </div>
+                  <p className="checknote">
+                    {discardPrompt.body ??
+                      `This Request has a value set for ${discardPrompt.label}. Keep it as saved, or clear it when you Send?`}
+                  </p>
+                  <div className="modalacts" style={{ marginTop: 14 }}>
+                    <button
+                      className="btn-secondary"
+                      type="button"
+                      onClick={() => {
+                        discardPrompt.onRetain()
+                        setDiscardPrompt(null)
+                      }}
+                    >
+                      {discardPrompt.retainLabel ?? 'Keep'}
+                    </button>
+                    <button
+                      className="btn"
+                      type="button"
+                      onClick={() => {
+                        discardPrompt.onClear()
+                        setDiscardPrompt(null)
+                      }}
+                    >
+                      {discardPrompt.clearLabel ?? 'Clear'}
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+
             <div className="fgroup">
               <div className="metarow"><span className="mlabel">Date:</span><span className="mval">{formatLongDateTime(createdAt)}</span></div>
               <div className="metarow"><span className="mlabel">Recipient:</span><span className="mval">{recipientName}</span></div>
@@ -1451,7 +1754,11 @@ export default function RequestDetailForm() {
                 turning it off after a Request was already set to repeat
                 shouldn't hide that fact. A Request with no repeat_rule at
                 all still correctly stays hidden when the option is off. */}
-            {(requestRepeatEnabled || repeatRule !== null) && (
+            {/* 2026-12-07 — plain requestRepeatEnabled now: the Features
+                band's Repeat box opens checked whenever repeatRule is set
+                (see load()), so the old `|| repeatRule !== null` view
+                guarantee still holds, and "Keep" on unchecking can hide it. */}
+            {requestRepeatEnabled && (
               <RepeatControl
                 rule={repeatRule}
                 dueDate={form.dueDate}
@@ -1879,6 +2186,16 @@ export default function RequestDetailForm() {
             </div>
           </>
         )}
+
+        <AddToCalendarAlarmsDialog
+          open={calendarDialogOpen}
+          onCancel={() => setCalendarDialogOpen(false)}
+          onConfirm={(alarms) => {
+            setCalendarDialogOpen(false)
+            performAddToCalendarDownload(alarms)
+          }}
+          hasDueTime={calendarDueTime !== null}
+        />
       </div>
 
       {/* Single-item print (2026-08-15) — same .print-report/.prow shape

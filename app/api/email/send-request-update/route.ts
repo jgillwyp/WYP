@@ -10,7 +10,7 @@ import {
   sanitizeChangedFields,
   hasStatsWorthyChange,
 } from '@/lib/email'
-import { buildUpdatedRequestSmsBody, shortenSmsLink } from '@/lib/sms'
+import { buildUpdatedRequestSmsBody, confirmLinkFor, shortenSmsLink } from '@/lib/sms'
 import { shortenForPush } from '@/lib/push'
 import { lookupRecipientDelivery, planRequestDelivery, pushMonthDay, sendByPlan } from '@/lib/delivery'
 
@@ -253,7 +253,13 @@ export async function POST(request: Request) {
           dueDate,
           dueTime: reqRow.due_time,
           changedFields,
-          link: await shortenSmsLink(sb, link),
+          // ?confirm=1 when a Receipt Confirmation is still awaited — same
+          // rule as the email's button (2026-12-07: Request Detail can now
+          // turn Confirmation on after the Request was sent).
+          link: await shortenSmsLink(
+            sb,
+            confirmLinkFor(link, emailBodyFields.offerReceiptConfirmation && !reqRow.done_date)
+          ),
         }),
     })
     if (sentOther) {

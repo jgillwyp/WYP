@@ -199,16 +199,24 @@ export function buildTodoIcsDescription(
     reminderSchedule?: ReminderSchedule | null
     dueDate?: string | null
     dueTime?: string | null
+    // 'Request' (2026-12-07) — the owner's own calendar entry for a
+    // Request they sent (Request Detail's Add to Calendar): same owner-facing
+    // wording as a ToDo's, never the recipient-facing "click to respond"
+    // text or signup pitch.
+    noun?: 'ToDo' | 'Request'
   } = {}
 ): string {
-  const { reminderSchedule = null, dueDate, dueTime } = options
-  const parts = [`Open ToDo to view or mark Done: ${link}`, description]
+  const { reminderSchedule = null, dueDate, dueTime, noun = 'ToDo' } = options
+  const parts = [
+    noun === 'Request' ? `Open Request to view or change: ${link}` : `Open ToDo to view or mark Done: ${link}`,
+    description,
+  ]
 
   if (reminderSchedule && dueDate) {
     parts.push(buildReminderScheduleSentence(dueDate, dueTime ?? null, reminderSchedule))
   }
 
-  parts.push('You can also see any attachments and add questions or comments to this ToDo with the above link.')
+  parts.push(`You can also see any attachments and add questions or comments to this ${noun} with the above link.`)
 
   return parts.join(' ')
 }
@@ -333,7 +341,8 @@ export function buildCalendarEventFields(
   link: string,
   options?: {
     reminderSchedule?: ReminderSchedule | null
-    kind?: 'request' | 'todo'
+    // 'sent' (2026-12-07) — the sender's own entry from Request Detail.
+    kind?: 'request' | 'todo' | 'sent'
   }
 ): CalendarEventFields {
   const kind = options?.kind ?? 'request'
@@ -365,11 +374,12 @@ export function buildCalendarEventFields(
 
   const title = `${kind === 'todo' ? 'Would You Please ToDo' : 'Would You Please'}: ${truncate(payload.description, 60)}`
   const description =
-    kind === 'todo'
+    kind === 'todo' || kind === 'sent'
       ? buildTodoIcsDescription(payload.description, calendarLinkFor(link), {
           reminderSchedule: options?.reminderSchedule,
           dueDate: payload.due_date,
           dueTime: payload.due_time,
+          noun: kind === 'sent' ? 'Request' : 'ToDo',
         })
       : buildIcsDescription(payload.description, calendarLinkFor(link), new URL(link).origin, {
           reminderSchedule: options?.reminderSchedule,
@@ -386,7 +396,7 @@ export function buildIcsContent(
   link: string,
   options?: {
     reminderSchedule?: ReminderSchedule | null
-    kind?: 'request' | 'todo'
+    kind?: 'request' | 'todo' | 'sent'
     omitMethod?: boolean
     alarms?: IcsAlarmOffset[]
   }
