@@ -318,8 +318,8 @@ export const SUBSCRIBER_FEATURES: { title: string; desc: string }[] = [
     desc: 'removes the ad banner shown to Free accounts.',
   },
   {
-    title: 'Data Retention (expanded from 1 year)',
-    desc: 'perpetual history for your requests and attachments while subscribed.',
+    title: 'Data Retention (expanded from 1 year after Done)',
+    desc: 'keep Done Requests, ToDos, and attachments as long as you choose, including forever.',
   },
 ]
 
@@ -371,7 +371,7 @@ const COMPARISON_ROWS: { feature: string; free: string; subscribed: string }[] =
     subscribed: 'Email, Text or Device Notification',
   },
   { feature: 'Ads', free: 'Shown', subscribed: 'Not shown' },
-  { feature: 'Data Retention', free: '1 year', subscribed: 'Unlimited' },
+  { feature: 'Data Retention', free: '1 year after Done', subscribed: 'Unlimited' },
 ]
 
 export function SubscriberComparisonTable() {
