@@ -1708,6 +1708,9 @@ export default function RequestDetailForm() {
               timeValue={form.dueTime}
               onTimeChange={(v) => set('dueTime', v)}
               timeEnabled={requestTimeEnabled}
+              // 2026-12-07 (Jim) — with the Features band here too, a
+              // checked Time box shows Due Time directly, as on Create.
+              timeAlwaysExpanded
               required
               dateClassExtra={isOverdue ? 'overdue-date' : ''}
             />

@@ -246,6 +246,8 @@ export default function DateTimeField({
    * false everywhere else (every Detail screen, Create ToDo, Request
    * Response), which keeps the original "+ Add Time" behavior unchanged
    * there — confirmed with Jim ("Leave Detail screens as they are now").
+   * 2026-12-07: Request Detail and ToDo Detail now use it for Due Time too,
+   * since both gained the Features band (Jim).
    * Once expanded this way, Remove/clear never re-collapses the field
    * back to "+ Add Time" — it only clears the value, so the field stays
    * visible exactly as long as Time itself is checked. */

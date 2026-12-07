@@ -1630,6 +1630,9 @@ export default function TodoDetailForm() {
                   timeValue={form.dueTime}
                   onTimeChange={(v) => set('dueTime', v)}
                   timeEnabled={timeShown}
+                  // 2026-12-07 (Jim) — a checked Time box shows Due Time
+                  // directly, as on Create ToDo.
+                  timeAlwaysExpanded
                   dateClassExtra={isOverdue ? 'overdue-date' : ''}
                 />
                 <DateTimeField
