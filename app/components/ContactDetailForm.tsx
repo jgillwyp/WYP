@@ -146,6 +146,21 @@ export default function ContactDetailForm() {
 
   const [nameInvalid, setNameInvalid] = useState(false)
   const [emailInvalid, setEmailInvalid] = useState(false)
+
+  // "Has a new email address" offer (2026-12-07). The notice email sent when
+  // someone changes their account email links here with ?newEmail=; this
+  // shows "Update it from old to new?" under the Email field, leaving the
+  // old address visible. Update only fills the field — nothing changes until
+  // Save, same as any other edit. Read after mount (window isn't available
+  // during the server render).
+  const [suggestedEmail, setSuggestedEmail] = useState<string | null>(null)
+  const [emailOfferDismissed, setEmailOfferDismissed] = useState(false)
+  useEffect(() => {
+    queueMicrotask(() => {
+      const value = new URLSearchParams(window.location.search).get('newEmail')?.trim().toLowerCase()
+      if (value && EMAIL_RE.test(value)) setSuggestedEmail(value)
+    })
+  }, [])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -322,6 +337,13 @@ export default function ContactDetailForm() {
   function set<K extends keyof ContactFormState>(key: K, value: ContactFormState[K]) {
     setForm((f) => ({ ...f, [key]: value }))
   }
+
+  // Only offer while the loaded address still differs from the suggested one.
+  const showEmailOffer =
+    !emailOfferDismissed &&
+    initialForm !== null &&
+    !!suggestedEmail &&
+    form.email.trim().toLowerCase() !== suggestedEmail
 
   const hasChanges =
     initialForm !== null &&
@@ -682,6 +704,34 @@ export default function ContactDetailForm() {
                 </p>
               )}
             </div>
+
+            {showEmailOffer && suggestedEmail && (
+              <div className="linkband" style={{ margin: '0 0 12px' }}>
+                <span style={{ flex: '1 1 220px', minWidth: 0 }}>
+                  {'This Contact now uses a new email address. Update it from '}
+                  <b>{form.email}</b>
+                  {' to '}
+                  <b>{suggestedEmail}</b>
+                  {'?'}
+                </span>
+                <span className="bandcluster">
+                  <button
+                    className="btn"
+                    type="button"
+                    onClick={() => {
+                      set('email', suggestedEmail)
+                      if (emailInvalid) setEmailInvalid(false)
+                      setEmailOfferDismissed(true)
+                    }}
+                  >
+                    Update
+                  </button>
+                  <button className="btn-secondary" type="button" onClick={() => setEmailOfferDismissed(true)}>
+                    Keep
+                  </button>
+                </span>
+              </div>
+            )}
 
             <div className="fgroup">
               <div className="phone-row">

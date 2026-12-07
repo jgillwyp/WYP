@@ -202,7 +202,9 @@ export async function POST(request: Request) {
           const fields = {
             personName,
             newEmail,
-            contactUrl: `${siteUrl}/contacts/${contactId}`,
+            // Contact Detail reads newEmail and offers "Update from old to
+            // new" under the Email field (2026-12-07, Jim's request).
+            contactUrl: `${siteUrl}/contacts/${contactId}?newEmail=${encodeURIComponent(newEmail)}`,
             siteUrl,
           }
           await transporter.sendMail({
