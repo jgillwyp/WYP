@@ -101,6 +101,7 @@ export default function GettingStartedHelp() {
         <li><b>Add to Home Screen or Desktop.</b>{' '}Housekeeping&rsquo;s Add to&hellip; row (available until used) adds a Would You Please icon to your home screen, so it opens like any other app.</li>
         <li><b>Let Reminders do the follow-up.</b>{' '}See the Creating a Request topic for how Day-before/Day-of/Day-after Reminders keep a Request moving without you checking back manually.</li>
         <li><b>Choose how you&rsquo;re reached.</b>{' '}Housekeeping&rsquo;s Profile lets you pick email, text, or a notification on your phone for the Requests and Reminders sent to you, and how new Contacts get theirs.</li>
+        <li><b>Moving to a new email address?</b>{' '}Use Change on your Profile, next to your email. Your Requests, ToDos, and history come with you, Requests sent to your old address still reach you, and you can choose to tell people who have you as a Contact.</li>
       </ul>
 
       <HelpNext current="getting-started" />

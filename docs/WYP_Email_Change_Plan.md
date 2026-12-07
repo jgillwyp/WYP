@@ -1,6 +1,6 @@
 # Changing an Account's Email Address: Plan
 
-Status: planned 2026-12-03. Steps 1–3 built 2026-12-07 (migration 112, run by Jim the same day). Step 4 (Help/Privacy wording) not yet done.
+Status: planned 2026-12-03. Steps 1–3 built 2026-12-07 (migration 112, run by Jim the same day). Step 4 done 2026-12-07: Privacy lists past addresses; Getting Started has an efficiency tip on changing your email.
 
 As built, two simplifications from the plan below:
 - A trigger on `auth.users` records the past address, moves the allowlist rows, and releases an address taken by someone else. The server route never relies on the browser to say what the old address was.
