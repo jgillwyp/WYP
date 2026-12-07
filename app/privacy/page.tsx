@@ -227,9 +227,14 @@ export default function PrivacyPolicyPage() {
 
         <h2>Data retention</h2>
         <p>
-          We retain your account information for as long as your account is active. Our product
-          is designed around a shorter retention period for free accounts as this feature is
-          completed; until then, free and paid accounts are retained on the same basis. You can
+          We retain your account information for as long as your account is active. We plan to
+          delete completed (Done) Requests and ToDos automatically, along with their Dialog and
+          Attachments: for free accounts, one year after they were marked Done; for subscribers,
+          three years after Done by default, or a different period the subscriber chooses,
+          including never. Items that are not yet Done, items set to repeat, your Contacts, and
+          your account itself are not deleted this way. This is not in effect yet; until it is,
+          free and paid accounts are retained on the same basis. Before it starts, and before any
+          item is deleted, we will email you at least 30 days in advance. You can
           delete individual Contacts, Requests, ToDos, and Attachments yourself at any time within
           the app, and you can delete your entire account yourself from within the app (Account
           Options &rarr; Delete My Account) &mdash; you do not need to contact us to do this.
