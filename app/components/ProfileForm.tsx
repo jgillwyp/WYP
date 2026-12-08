@@ -9,7 +9,7 @@ import ChangeEmailDialog from './ChangeEmailDialog'
 import { supabase, getCurrentUser } from '@/lib/supabaseClient'
 import { detectBrowserTimeZone, getAllTimeZones } from '@/lib/timeZones'
 import { isKeyboardDevice, scrollLookupFieldToTop, scrollActiveLookupFieldToTop } from '@/lib/lookupField'
-import { type PushPermission, getPushPermission, isPushCapable, requestPushPermission } from '@/lib/pushNotifications'
+import { type PushPermission, getPushPermission, isAppTooOldForPush, isPushCapable, requestPushPermission } from '@/lib/pushNotifications'
 
 /**
  * Profile (2026-12-01) — converted from design/screens/WYP_profile_palette1.html.
@@ -172,6 +172,9 @@ export default function ProfileForm() {
   // or the check failed), so the "This device" line explains why the chip
   // didn't select instead of doing nothing (2026-12-03).
   const [pushTapRefused, setPushTapRefused] = useState(false)
+  // Installed app built before push was added (2026-12-08): explain that
+  // the app needs updating instead of showing the plugin error.
+  const [appTooOld, setAppTooOld] = useState(false)
 
   const [tier, setTier] = useState<'free' | 'subscriber'>('free')
   const [sms, setSms] = useState<SmsStatus>({ phone: null, requestedAt: null, givenAt: null, optedOutAt: null })
@@ -182,6 +185,15 @@ export default function ProfileForm() {
   const [resending, setResending] = useState(false)
 
   useEffect(() => {
+    if (isAppTooOldForPush()) {
+      let cancelled = false
+      void Promise.resolve().then(() => {
+        if (!cancelled) setAppTooOld(true)
+      })
+      return () => {
+        cancelled = true
+      }
+    }
     if (!isPushCapable()) return
     let cancelled = false
     getPushPermission()
@@ -205,6 +217,10 @@ export default function ProfileForm() {
   // a browser, just select it (the note explains it needs the app).
   async function choosePush(key: 'recvReq' | 'recvRem' | 'recvTodo') {
     if (form[key] === 'push') return
+    if (appTooOld) {
+      setPushTapRefused(true)
+      return
+    }
     if (!pushCapable) {
       set(key, 'push')
       return
@@ -765,6 +781,14 @@ export default function ProfileForm() {
                       <div className="gatenote">
                         Device Notifications need the Would You Please app on your phone with notifications allowed;
                         otherwise they come by email.
+                      </div>
+                    )}
+                    {appTooOld && (anyRecvPush || pushTapRefused) && (
+                      <div className="lockrow">
+                        <span>
+                          This version of the Would You Please app can’t receive Device Notifications, so these come
+                          by email. Update the app (in TestFlight on iPhone) to use them.
+                        </span>
                       </div>
                     )}
                     {pushCapable && (anyRecvPush || pushTapRefused) && (

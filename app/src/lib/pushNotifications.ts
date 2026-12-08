@@ -33,7 +33,17 @@ const ANDROID_CHANNELS: { id: string; name: string; description: string; importa
 ]
 
 export function isPushCapable(): boolean {
-  return Capacitor.isNativePlatform()
+  return Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('PushNotifications')
+}
+
+/**
+ * True inside an installed app built before push was added (iOS TestFlight
+ * build 2 and earlier, 2026-12-08). The app loads the live web pages, so the
+ * screens know about Device Notifications, but the app itself can't receive
+ * them until it's updated.
+ */
+export function isAppTooOldForPush(): boolean {
+  return Capacitor.isNativePlatform() && !Capacitor.isPluginAvailable('PushNotifications')
 }
 
 function platform(): 'ios' | 'android' | null {
