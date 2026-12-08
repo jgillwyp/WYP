@@ -3611,7 +3611,7 @@ grant execute on function public.get_received_print_detail(uuid[]) to authentica
 --   and Print it: the Dialog and Attachments should now appear.
 -- ============================================================================-- ============================================================================
 -- Migration 114 (2026-12-08) -- when a Receipt Confirmation was last
--- requested. DRAFTED, NOT YET CONFIRMED RUN.
+-- requested. CONFIRMED RUN by Jim, 2026-12-08.
 --
 -- Jim: when a Confirmation request goes unanswered, Request Detail should
 -- say when it was sent and let the sender check Confirmation again to send

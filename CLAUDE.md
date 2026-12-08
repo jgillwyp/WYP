@@ -11106,7 +11106,7 @@ link is built only after the stack is proven on Add Contact.
   account flags, so a Cleared value is reported. `npx tsc --noEmit`/`npm run
   lint` clean; not yet tried in a browser.
 - **Request Detail can send another Receipt Confirmation request — migration
-  114, DRAFTED, NOT YET CONFIRMED RUN (2026-12-08).** Jim's mockup. While a
+  114, confirmed run by Jim (2026-12-08).** Jim's mockup. While a
   requested confirmation is unanswered, the Features band's Confirmation box
   starts unchecked and enabled, with "An unresponded-to Confirmation request
   was sent on `<date>`." Checking it sends another on Send via the "UPDATED:"
