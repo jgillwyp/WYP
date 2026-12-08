@@ -11138,7 +11138,12 @@ link is built only after the stack is proven on Add Contact.
   `CURRENT_PROJECT_VERSION` was bumped 2 → 3, and Jim uploaded build 3 the
   same day. **Lesson: any native change (a new Capacitor plugin, an
   entitlement) needs a new TestFlight build with the build number bumped by
-  hand. Web-only changes don't.** Still to confirm: build 3 receives pushes
-  from Apple's production APNs server (Xcode builds use the sandbox;
-  `push.ts` tries production first, then sandbox). Pending Apple's review for
-  external testers.
+  hand. Web-only changes don't.** **Confirmed working on build 3, same
+  day**, on the internal-test iPhone signed in as wypgillon@icloud.com.
+  - A Request update push showed in Notification Center with the app closed.
+  - A banner showed with the app open.
+  - TestFlight doesn't install a new build by itself unless Automatic
+    Updates is on: open the TestFlight app and tap Update.
+  - A Request sent before the phone registered (12:32 PT) correctly fell
+    back to email.
+  Still pending Apple's review for external testers.
