@@ -11122,3 +11122,23 @@ link is built only after the stack is proven on Add Contact.
   log a 'changed' event client-side for Admin Statistics, and Contact Detail
   steps through every Contact with an old email address (`?next=`) with a
   3px-bordered prompt. `npx tsc --noEmit`/`npm run lint` clean.
+- **iOS TestFlight build 1.0 (3) uploaded — first TestFlight build with push
+  notifications (2026-12-08), no migration.** A second iPhone on TestFlight
+  build 1.0 (2) (uploaded 2026-11-19/20) showed `"PushNotifications" plugin is
+  not implemented on ios` on Profile. Build 2 predates push (added
+  2026-12-01), and because the app loads the live web pages, the screens
+  offered Device Notification anyway. Jim's development iPhone worked only
+  because Xcode had installed a newer build. Fix, commit eee6af1:
+  `isPushCapable()` (`pushNotifications.ts`) now also requires
+  `Capacitor.isPluginAvailable('PushNotifications')`. New `isAppTooOldForPush()`
+  makes Profile say "This version of the Would You Please app can't receive
+  Device Notifications, so these come by email. Update the app (in
+  TestFlight on iPhone) to use them." On an old app, tapping Device
+  Notification does nothing, and background registration is skipped.
+  `CURRENT_PROJECT_VERSION` was bumped 2 → 3, and Jim uploaded build 3 the
+  same day. **Lesson: any native change (a new Capacitor plugin, an
+  entitlement) needs a new TestFlight build with the build number bumped by
+  hand. Web-only changes don't.** Still to confirm: build 3 receives pushes
+  from Apple's production APNs server (Xcode builds use the sandbox;
+  `push.ts` tries production first, then sandbox). Pending Apple's review for
+  external testers.
