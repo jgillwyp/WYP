@@ -2140,7 +2140,7 @@ export default function ArchiveForm() {
                     />
                     {detail && <PrintDialogList entries={detail.dialog} />}
                     {detail && (
-                      <PrintAttachmentList entries={detail.attachments} heading={currentType === 'todos' ? 'Locations' : 'Attachments'} />
+                      <PrintAttachmentList entries={detail.attachments} heading="Attachments" />
                     )}
                   </div>
                 </div>

@@ -3775,7 +3775,9 @@ export default function MainScreen() {
                       </div>
                       <PrintRepeatLine rule={t.repeat_rule} dueDate={t.due_date} />
                       {detail && <PrintDialogList entries={detail.dialog} />}
-                      {detail && <PrintAttachmentList entries={detail.attachments} heading="Locations" />}
+                      {/* "Attachments" since 2026-12-07 — ToDo Locations were
+                          replaced by real Attachments 2026-08-26 (migration 048). */}
+                      {detail && <PrintAttachmentList entries={detail.attachments} heading="Attachments" />}
                     </div>
                   )
                 })}
