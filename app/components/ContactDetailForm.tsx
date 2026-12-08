@@ -155,12 +155,72 @@ export default function ContactDetailForm() {
   // during the server render).
   const [suggestedEmail, setSuggestedEmail] = useState<string | null>(null)
   const [emailOfferDismissed, setEmailOfferDismissed] = useState(false)
+  // Stepping through every Contact with the old address (2026-12-07, Jim:
+  // "could it step through multiple contacts with the same old email
+  // address"). The emailed link names only one Contact; this screen finds
+  // the others (yours only — RLS) and carries the rest forward in ?next=,
+  // so Save or Close moves on to the next one instead of going back.
+  // null = not worked out yet; [] = nothing left after this one.
+  const [nextContactIds, setNextContactIds] = useState<string[] | null>(null)
   useEffect(() => {
     queueMicrotask(() => {
-      const value = new URLSearchParams(window.location.search).get('newEmail')?.trim().toLowerCase()
-      if (value && EMAIL_RE.test(value)) setSuggestedEmail(value)
+      const search = new URLSearchParams(window.location.search)
+      const value = search.get('newEmail')?.trim().toLowerCase()
+      setEmailOfferDismissed(false)
+      if (value && EMAIL_RE.test(value)) {
+        setSuggestedEmail(value)
+        const next = search.get('next')
+        // A ?next= (even empty) means we're already part way through.
+        setNextContactIds(next === null ? null : next.split(',').filter(Boolean))
+      } else {
+        setSuggestedEmail(null)
+        setNextContactIds([])
+      }
     })
-  }, [])
+  }, [contactId])
+  // First Contact in the chain: find your other Contacts still on the old
+  // address (the one this Contact loaded with), oldest first.
+  useEffect(() => {
+    if (!suggestedEmail || nextContactIds !== null || initialForm === null) return
+    const oldEmail = initialForm.email.trim()
+    if (!oldEmail || oldEmail.toLowerCase() === suggestedEmail) {
+      queueMicrotask(() => setNextContactIds([]))
+      return
+    }
+    let cancelled = false
+    const pattern = oldEmail.replace(/[\\%_]/g, (c) => `\\${c}`)
+    void supabase
+      .from('contacts')
+      .select('id')
+      .ilike('email', pattern)
+      .neq('id', contactId)
+      .order('created_at', { ascending: true })
+      .then(({ data }) => {
+        if (cancelled) return
+        setNextContactIds((data ?? []).map((r) => r.id as string))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [suggestedEmail, nextContactIds, initialForm, contactId])
+
+  // Where Save/Close go when this screen was opened from the "new email
+  // address" notice: the next Contact with the old address, else the
+  // Contacts list (an emailed link has no in-app history to go back to).
+  // Returns false when not in that flow, so the caller does its usual back().
+  function continueEmailUpdate(): boolean {
+    if (!suggestedEmail) return false
+    const remaining = nextContactIds ?? []
+    if (remaining.length > 0) {
+      const [nextId, ...rest] = remaining
+      router.replace(
+        `/contacts/${nextId}?newEmail=${encodeURIComponent(suggestedEmail)}&next=${rest.join(',')}`,
+      )
+    } else {
+      router.push('/contacts')
+    }
+    return true
+  }
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -493,6 +553,7 @@ export default function ContactDetailForm() {
     // reached by clicking a row on the Contacts list, so back() restores
     // that list's scroll position instead of landing at its top. Same
     // reasoning as RequestDetailForm.tsx / TodoDetailForm.tsx.
+    if (continueEmailUpdate()) return
     router.back()
   }
 
@@ -549,6 +610,7 @@ export default function ContactDetailForm() {
   }
 
   function handleClose() {
+    if (continueEmailUpdate()) return
     router.back()
   }
 
@@ -706,13 +768,24 @@ export default function ContactDetailForm() {
             </div>
 
             {showEmailOffer && suggestedEmail && (
-              <div className="linkband" style={{ margin: '0 0 12px' }}>
+              <div
+                className="linkband"
+                style={{ margin: '0 0 12px', border: '3px solid var(--ink)', borderRadius: 10 }}
+              >
                 <span style={{ flex: '1 1 220px', minWidth: 0 }}>
                   {'This Contact now uses a new email address. Update it from '}
                   <b>{form.email}</b>
                   {' to '}
                   <b>{suggestedEmail}</b>
                   {'?'}
+                  {nextContactIds && nextContactIds.length > 0 && (
+                    <>
+                      <br />
+                      {nextContactIds.length === 1
+                        ? 'You have 1 more Contact with the old address. Save or Close takes you to it.'
+                        : `You have ${nextContactIds.length} more Contacts with the old address. Save or Close takes you to the next one.`}
+                    </>
+                  )}
                 </span>
                 <span className="bandcluster">
                   <button

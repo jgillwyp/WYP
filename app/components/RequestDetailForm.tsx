@@ -14,7 +14,7 @@ import AddToCalendarAlarmsDialog from './AddToCalendarAlarmsDialog'
 import Link from 'next/link'
 import { Capacitor } from '@capacitor/core'
 import { supabase, getCurrentUser } from '@/lib/supabaseClient'
-import { isReminderEligible } from '@/lib/email'
+import { isReminderEligible, hasStatsWorthyChange } from '@/lib/email'
 import { buildCalendarEventFields, buildIcsContent, type IcsAlarmOffset } from '@/lib/ics'
 import NativeCalendar from '@/lib/nativeCalendar'
 import { type RepeatRule, describeRepeat } from '@/lib/repeatRule'
@@ -1319,6 +1319,11 @@ export default function RequestDetailForm() {
     if (!validate()) return
 
     const changedFieldLabels = computeChangedFieldLabels()
+    // Category isn't in changedFieldLabels (it never emails the recipient),
+    // so track it separately for Admin Statistics — see below.
+    const categoryChanged =
+      initialFormRef.current !== null &&
+      (selectedCategory?.id ?? null) !== initialFormRef.current.categoryId
     setSaving(true)
 
     const { error: updateError } = await supabase
@@ -1380,6 +1385,23 @@ export default function RequestDetailForm() {
         .rpc('log_feature_usage', { p_feature: 'repeat_set' })
         .then(({ error }) => {
           if (error) console.error('log_feature_usage (repeat_set) failed:', error.message)
+        })
+    }
+
+    // Admin Statistics (2026-12-07, Jim: "count Request Category changes in
+    // Admin Statistics too"). send-request-update logs the 'changed' event
+    // whenever another stats-worthy field changed; a Category change on its
+    // own sends no email, so log it here instead — once, never twice.
+    if (categoryChanged && !hasStatsWorthyChange(changedFieldLabels)) {
+      void supabase
+        .rpc('log_event', {
+          p_subject_type: 'request',
+          p_subject_id: requestId,
+          p_action: 'changed',
+          p_detail: { fields: ['Category'] },
+        })
+        .then(({ error }) => {
+          if (error) console.error('log_event (request changed) failed:', error.message)
         })
     }
 
