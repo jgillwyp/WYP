@@ -462,7 +462,8 @@ export const CHANGED_FIELD_LABELS = [
   'Due Date',
   'Due Time',
   'Description',
-  'Category',
+  // 'Category' removed 2026-12-07 — private to the sender (PRD §2.3), so a
+  // Category change never notifies the recipient.
   'Done Date',
   'Done Time',
   'Dialog',

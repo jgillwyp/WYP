@@ -1225,7 +1225,9 @@ export default function RequestDetailForm() {
     if (form.dueDate !== snap.dueDate) labels.push('Due Date')
     if (form.dueTime !== snap.dueTime) labels.push('Due Time')
     if (form.description !== snap.description) labels.push('Description')
-    if ((selectedCategory?.id ?? null) !== snap.categoryId) labels.push('Category')
+    // Category deliberately omitted (2026-12-07, Jim: "a Category change
+    // should not generate an email") — Category is the sender's private
+    // label, never shown to the recipient (PRD §2.3).
     if (form.doneDate !== snap.doneDate) labels.push('Done Date')
     if (form.doneTime !== snap.doneTime) labels.push('Done Time')
     if (dialogChanged) labels.push('Dialog')
