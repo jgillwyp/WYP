@@ -9,6 +9,7 @@ import {
   buildRequestEmailText,
   sanitizeChangedFields,
   hasStatsWorthyChange,
+  changedFieldDisplay,
 } from '@/lib/email'
 import { buildUpdatedRequestSmsBody, confirmLinkFor, shortenSmsLink } from '@/lib/sms'
 import { shortenForPush } from '@/lib/push'
@@ -243,7 +244,7 @@ export async function POST(request: Request) {
         category: 'new_requests',
         title: `Request updated — due ${pushMonthDay(dueDate)}`,
         subtitle: ownerName ? `Request from ${ownerName}` : 'Request',
-        body: shortenForPush(`Changed: ${changedFields.join(', ')}. ${reqRow.description}`),
+        body: shortenForPush(`Changed: ${changedFields.map(changedFieldDisplay).join(', ')}. ${reqRow.description}`),
         path: `/requests/${reqRow.id}/respond`,
         threadId: reqRow.id,
       },

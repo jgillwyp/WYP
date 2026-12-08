@@ -204,6 +204,12 @@ function formatLongDateTime(iso: string | null): string {
   })
 }
 
+// "July 8, 2026" — the Features band's Confirmation note (2026-12-08).
+function formatLongDate(iso: string | null): string {
+  if (!iso) return ''
+  return new Date(iso).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
+}
+
 function truncate(s: string, n = 60): string {
   return s.length > n ? s.slice(0, n - 3) + '...' : s
 }
@@ -314,6 +320,18 @@ export default function RequestDetailForm() {
   // confirmation has been requested it can't be withdrawn (the recipient
   // may already have seen the button), so the box is locked checked.
   const [confirmationOn, setConfirmationOn] = useState(false)
+  // Resending an unanswered Confirmation (2026-12-08, Jim's mockup). While a
+  // requested confirmation is still outstanding the box is unchecked and
+  // enabled, with a note saying when the last request went out; checking it
+  // sends another on Send (the "UPDATED:" email/text carries the confirm
+  // link). requestedAt is migration 114's column; until that runs it is
+  // unavailable (null + requestedAtSupported false) and the note falls back
+  // to the Request's created date.
+  const [receiptConfirmationRequestedAt, setReceiptConfirmationRequestedAt] = useState<string | null>(null)
+  const [requestedAtSupported, setRequestedAtSupported] = useState(false)
+  const confirmationOutstanding = receiptConfirmationRequested && !receiptConfirmedAt
+  const confirmationNewlyOn = confirmationOn && !receiptConfirmationRequested
+  const confirmationResend = confirmationOn && confirmationOutstanding
 
   // Features band — retain/clear dialog, same shape as
   // CreateRequestForm.tsx's own discardPrompt. On this screen "Retain"
@@ -526,7 +544,8 @@ export default function RequestDetailForm() {
       form.reminderMinutesBeforeValue !== initialFormRef.current.reminderMinutesBeforeValue ||
       (selectedCategory?.id ?? null) !== initialFormRef.current.categoryId ||
       JSON.stringify(repeatRule) !== JSON.stringify(initialFormRef.current.repeatRule) ||
-      confirmationOn !== receiptConfirmationRequested)
+      confirmationNewlyOn ||
+      confirmationResend)
   // contentChanged (2026-09-02, owner-reported) — a second, separate flag
   // for the Send button's own disabled state, distinct from hasChanges
   // above. hasChanges deliberately excludes Dialog/Attachments (they save
@@ -672,8 +691,24 @@ export default function RequestDetailForm() {
       setReminderDayOfSentAt(row.reminder_day_of_sent_at)
       setReminderMinutesBeforeSentAt(row.reminder_minutes_before_sent_at)
       setReceiptConfirmationRequested(row.receipt_confirmation_requested)
-      setConfirmationOn(row.receipt_confirmation_requested)
+      // Locked checked only once confirmed; an outstanding request starts
+      // unchecked so it can be sent again (2026-12-08).
+      setConfirmationOn(row.receipt_confirmation_requested && row.receipt_confirmed_at !== null)
       setReceiptConfirmedAt(row.receipt_confirmed_at)
+      // Separate, error-tolerant read: migration 114's column may not exist yet.
+      void supabase
+        .from('requests')
+        .select('receipt_confirmation_requested_at')
+        .eq('id', requestId)
+        .single()
+        .then(({ data, error }) => {
+          if (cancelled || error) return
+          setRequestedAtSupported(true)
+          setReceiptConfirmationRequestedAt(
+            (data as { receipt_confirmation_requested_at: string | null } | null)
+              ?.receipt_confirmation_requested_at ?? null
+          )
+        })
       setRepeatRule(row.repeat_rule)
       setRepeatOccurrenceIndex(row.repeat_occurrence_index)
       setRepeatSeriesId(row.repeat_series_id)
@@ -1232,7 +1267,8 @@ export default function RequestDetailForm() {
     if (form.doneTime !== snap.doneTime) labels.push('Done Time')
     if (dialogChanged) labels.push('Dialog')
     if (attachmentsChanged) labels.push('Attachments')
-    if (confirmationOn && !receiptConfirmationRequested) labels.push('Receipt Confirmation')
+    if (confirmationNewlyOn) labels.push('Receipt Confirmation')
+    if (confirmationResend) labels.push('Receipt Confirmation Again')
     return labels
   }
 
@@ -1347,7 +1383,10 @@ export default function RequestDetailForm() {
         repeat_series_id: repeatSeriesId,
         // Features band Confirmation (2026-12-07) — only ever turns it on;
         // migration 074's trigger still refuses it for a non-Subscriber.
-        ...(confirmationOn && !receiptConfirmationRequested ? { receipt_confirmation_requested: true } : {}),
+        ...(confirmationNewlyOn ? { receipt_confirmation_requested: true } : {}),
+        ...((confirmationNewlyOn || confirmationResend) && requestedAtSupported
+          ? { receipt_confirmation_requested_at: new Date().toISOString() }
+          : {}),
         // Un-archive-on-clear (owner request, 2026-08-17): clearing Done
         // Date on a Request that was archived returns it to active status
         // — preserved unchanged in every other case (including a non-
@@ -1549,12 +1588,15 @@ export default function RequestDetailForm() {
                     shown regardless of tier once already requested, since
                     gates govern adding, never viewing. Locked checked once
                     requested: a confirmation can't be withdrawn. */}
-                {(tier === 'subscriber' || receiptConfirmationRequested) && (
+                {/* Hidden for Free accounts (2026-12-08, Jim: "they cannot
+                    use the feature") — the status line below the Recipient
+                    still shows any confirmation already requested. */}
+                {tier === 'subscriber' && (
                   <label
                     className="featurecheck"
                     title={
-                      receiptConfirmationRequested
-                        ? 'A Receipt Confirmation has already been requested for this Request.'
+                      receiptConfirmedAt
+                        ? 'The Recipient has confirmed receipt.'
                         : archivedAt !== null
                           ? 'Not available for archived Requests.'
                           : undefined
@@ -1563,7 +1605,7 @@ export default function RequestDetailForm() {
                     <input
                       type="checkbox"
                       checked={confirmationOn}
-                      disabled={receiptConfirmationRequested || archivedAt !== null}
+                      disabled={receiptConfirmedAt !== null || archivedAt !== null}
                       onChange={(e) => setConfirmationOn(e.target.checked)}
                     />
                     <span>Confirmation</span>
@@ -1633,6 +1675,15 @@ export default function RequestDetailForm() {
                   <span>Reminders</span>
                 </label>
               </div>
+              {tier === 'subscriber' && confirmationOutstanding && (
+                <p className="featuresband-note">
+                  {confirmationOn
+                    ? 'Another Confirmation request will be sent when you click Send.'
+                    : `An unresponded-to Confirmation request was sent on ${formatLongDate(
+                        receiptConfirmationRequestedAt ?? createdAt
+                      )}.`}
+                </p>
+              )}
             </div>
 
             {discardPrompt && (

@@ -103,7 +103,10 @@ export function buildUpdatedRequestSmsBody(opts: {
   changedFields: string[]
   link: string
 }): string {
-  const what = opts.changedFields.length > 0 ? ` (${opts.changedFields.join(', ')})` : ''
+  const labels = opts.changedFields.map((f) =>
+    f === 'Receipt Confirmation Again' ? 'Receipt Confirmation requested again' : f
+  )
+  const what = labels.length > 0 ? ` (${labels.join(', ')})` : ''
   return `Would You Please: A task Request${ownerClause(opts.ownerName)}, due ${dueClause(
     opts.dueDate,
     opts.dueTime

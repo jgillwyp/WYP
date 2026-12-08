@@ -3609,4 +3609,31 @@ grant execute on function public.get_received_print_detail(uuid[]) to authentica
 --     -- expect 1 row
 --   Then open a Received Request that has a Dialog entry or an Attachment
 --   and Print it: the Dialog and Attachments should now appear.
+-- ============================================================================-- ============================================================================
+-- Migration 114 (2026-12-08) -- when a Receipt Confirmation was last
+-- requested. DRAFTED, NOT YET CONFIRMED RUN.
+--
+-- Jim: when a Confirmation request goes unanswered, Request Detail should
+-- say when it was sent and let the sender check Confirmation again to send
+-- another. Until now nothing recorded when the request went out (it was
+-- always assumed to be the Request's created date), so a resend had no date
+-- to show. Existing requested rows are backfilled with created_at.
+--
+-- requests already has a table-level grant (no per-column grant needed),
+-- and the migration-074 trigger only watches receipt_confirmation_requested,
+-- so writing this column is unaffected by it.
+-- ============================================================================
+alter table public.requests
+  add column if not exists receipt_confirmation_requested_at timestamptz;
+
+update public.requests
+   set receipt_confirmation_requested_at = created_at
+ where receipt_confirmation_requested
+   and receipt_confirmation_requested_at is null;
+
+-- Verify:
+--   select count(*) from public.requests
+--    where receipt_confirmation_requested
+--      and receipt_confirmation_requested_at is null;
+--     -- expect 0
 -- ============================================================================

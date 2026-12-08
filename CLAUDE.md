@@ -11105,3 +11105,20 @@ link is built only after the stack is proven on Add Contact.
   Detail. `computeChangedFieldLabels` no longer gates Time/Category on the
   account flags, so a Cleared value is reported. `npx tsc --noEmit`/`npm run
   lint` clean; not yet tried in a browser.
+- **Request Detail can send another Receipt Confirmation request — migration
+  114, DRAFTED, NOT YET CONFIRMED RUN (2026-12-08).** Jim's mockup. While a
+  requested confirmation is unanswered, the Features band's Confirmation box
+  starts unchecked and enabled, with "An unresponded-to Confirmation request
+  was sent on `<date>`." Checking it sends another on Send via the "UPDATED:"
+  email/text, using new changed-field label `Receipt Confirmation Again`
+  (email sentence "A Receipt Confirmation is requested again."; text/push
+  "Receipt Confirmation requested again" via `changedFieldDisplay()`). Locked
+  checked once confirmed. The box and note are hidden for Free accounts (Jim:
+  "they cannot use the feature"); the status line still shows. Migration 114
+  adds `requests.receipt_confirmation_requested_at` (backfilled from
+  created_at), written on a first request or a resend; read in a separate
+  error-tolerant query so the screen works before it runs (the note then
+  shows the created date). Same day: Category-only changes on Request Detail
+  log a 'changed' event client-side for Admin Statistics, and Contact Detail
+  steps through every Contact with an old email address (`?next=`) with a
+  3px-bordered prompt. `npx tsc --noEmit`/`npm run lint` clean.

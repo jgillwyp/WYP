@@ -2142,6 +2142,14 @@ body {
   margin-bottom: 6px;
 }
 
+/* A short status line under the Features checkboxes (2026-12-08) — e.g.
+   when an unanswered Receipt Confirmation request went out. */
+.featuresband-note {
+  font-size: 12px;
+  color: var(--ink-soft);
+  margin: 4px 0 0;
+}
+
 .featurecheck {
   display: inline-flex;
   align-items: center;

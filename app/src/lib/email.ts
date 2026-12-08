@@ -471,7 +471,15 @@ export const CHANGED_FIELD_LABELS = [
   // 2026-12-07 — the owner turned on Receipt Confirmation from Request
   // Detail's Features band; the email itself then carries the button.
   'Receipt Confirmation',
+  // 2026-12-08 — the owner sent another confirmation request for one still
+  // unanswered. Worded "requested again" wherever it's shown.
+  'Receipt Confirmation Again',
 ] as const
+
+// How a label reads in a text, a push or a list (2026-12-08).
+export function changedFieldDisplay(f: string): string {
+  return f === 'Receipt Confirmation Again' ? 'Receipt Confirmation requested again' : f
+}
 export type ChangedFieldLabel = (typeof CHANGED_FIELD_LABELS)[number]
 
 export function sanitizeChangedFields(fields: unknown): ChangedFieldLabel[] {
@@ -511,10 +519,19 @@ export function hasStatsWorthyChange(fields: string[]): boolean {
 // owner-reported: a single changed field ("Due Date") had read "The
 // following data fields... has changed" — wrong grammar either way, since
 // the old wording never varied "field(s)"/"has"/"have" on count.
-function changedFieldsSentence(fields: string[], list: string): string {
-  const noun = fields.length === 1 ? 'data field' : 'data fields'
-  const verb = fields.length === 1 ? 'has' : 'have'
-  return `The following ${noun} for this Request ${verb} changed: ${list}.`
+// A repeated confirmation request (2026-12-08) isn't a changed field, so it
+// gets its own sentence: "A Receipt Confirmation is requested again."
+function changedFieldsSentence(fields: string[], format: (f: string) => string): string {
+  const again = fields.includes('Receipt Confirmation Again')
+  const rest = fields.filter((f) => f !== 'Receipt Confirmation Again')
+  const parts: string[] = []
+  if (rest.length > 0) {
+    const noun = rest.length === 1 ? 'data field' : 'data fields'
+    const verb = rest.length === 1 ? 'has' : 'have'
+    parts.push(`The following ${noun} for this Request ${verb} changed: ${rest.map(format).join(', ')}.`)
+  }
+  if (again) parts.push('A Receipt Confirmation is requested again.')
+  return parts.join(' ')
 }
 
 // Notice box for the "what changed" sentence plus the button, grouped
@@ -523,10 +540,9 @@ function changedFieldsSentence(fields: string[], list: string): string {
 // the button inside one highlighted box. Reuses emailDescriptionBox's own
 // white-box treatment rather than a new visual language.
 function emailChangedFieldsBox(fields: string[], buttonHtml: string): string {
-  const list = fields.map((f) => `<b>${escapeHtml(f)}</b>`).join(', ')
   return [
     '<div style="background:#FFFFFF; border-radius:8px; padding:14px 16px; margin:0 0 18px;">',
-    `<p style="margin:0 0 12px;">${changedFieldsSentence(fields, list)}</p>`,
+    `<p style="margin:0 0 12px;">${changedFieldsSentence(fields, (f) => `<b>${escapeHtml(f)}</b>`)}</p>`,
     `<p style="margin:0;">${buttonHtml}</p>`,
     '</div>',
   ].join('\n')
@@ -782,7 +798,7 @@ export function buildRequestEmailText(fields: RequestEmailBodyFields): string {
   const lines =
     fields.changedFields && fields.changedFields.length > 0
       ? [
-          changedFieldsSentence(fields.changedFields, fields.changedFields.join(', ')),
+          changedFieldsSentence(fields.changedFields, (f) => f),
           '',
           primaryLine,
           primaryLink,
@@ -1355,7 +1371,7 @@ export function buildOwnerUpdateEmailHtml(fields: OwnerUpdateEmailFields): strin
 export function buildOwnerUpdateEmailText(fields: OwnerUpdateEmailFields): string {
   const linkText = fields.doneDate ? REQUEST_DONE_LINK_TEXT : OWNER_UPDATE_LINK_TEXT
   return [
-    changedFieldsSentence(fields.changedFields, fields.changedFields.join(', ')),
+    changedFieldsSentence(fields.changedFields, (f) => f),
     '',
     `${linkText}:`,
     fields.link,
