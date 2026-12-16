@@ -1238,7 +1238,7 @@ export default function ResponseDetailForm() {
               </div>
             )}
             <div className="meta">
-              <div className="metarow"><span className="mlabel">Date:</span><span className="mval">{formatLongDateTime(data.created_at)}</span></div>
+              <div className="metarow"><span className="mlabel">Created:</span><span className="mval">{formatLongDateTime(data.created_at)}</span></div>
               <div className="metarow"><span className="mlabel">From:</span><span className="mval">{data.owner_name ?? '—'}</span></div>
               <div className="metarow">
                 <span className="mlabel">Due:</span>

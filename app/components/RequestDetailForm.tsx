@@ -284,7 +284,7 @@ export default function RequestDetailForm() {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [recipientName, setRecipientName] = useState('')
-  // Issuance date (owner request, 2026-08-16) — matches the "Date:" metarow
+  // Issuance date (owner request, 2026-08-16) — matches the "Created:" metarow
   // Request Response/Response Detail already show; Request Detail never had
   // one, so created_at was never even fetched here before now.
   const [createdAt, setCreatedAt] = useState<string | null>(null)
@@ -1726,7 +1726,7 @@ export default function RequestDetailForm() {
             )}
 
             <div className="fgroup">
-              <div className="metarow"><span className="mlabel">Date:</span><span className="mval">{formatLongDateTime(createdAt)}</span></div>
+              <div className="metarow"><span className="mlabel">Created:</span><span className="mval">{formatLongDateTime(createdAt)}</span></div>
               <div className="metarow"><span className="mlabel">Recipient:</span><span className="mval">{recipientName}</span></div>
               {/* Receipt Confirmation status (migration 069, 2026-09-24) —
                   read-only here; only Create Request has the checkbox that
