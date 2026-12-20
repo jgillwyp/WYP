@@ -10,6 +10,7 @@ import DateTimeField from './DateTimeField'
 import Linkified from './Linkified'
 import ConversionBanner from './ConversionBanner'
 import AddToCalendarAlarmsDialog from './AddToCalendarAlarmsDialog'
+import BarnabyIcon, { type BarnabyState } from './BarnabyIcon'
 import { Capacitor } from '@capacitor/core'
 import { supabase } from '@/lib/supabaseClient'
 import { buildCalendarEventFields, buildIcsContent, cameFromCalendarLink, todayISODate, truncate, type IcsAlarmOffset } from '@/lib/ics'
@@ -1153,6 +1154,22 @@ export default function ResponseDetailForm() {
     )
   }
 
+  // Barnaby mascot state (2026-12-19 rollout) — same precedence as
+  // RequestDetailForm.tsx's own: Done wins outright, then Repeat, then
+  // Overdue, then "no Due Date yet" reads as Neutral, else Open. Reuses the
+  // identical overdue check the Due: metarow already uses (line ~1248).
+  const barnabyIsOverdue = receivedArchivedAt === null && doneDate.trim() === '' && !!data.due_date && data.due_date < todayISODate()
+  const barnabyState: BarnabyState =
+    doneDate.trim() !== ''
+      ? 'completed'
+      : data.repeat_rule
+        ? 'repeating'
+        : barnabyIsOverdue
+          ? 'overdue'
+          : !data.due_date
+            ? 'neutral'
+            : 'open'
+
   return (
     <div className="frame-none">
       <div className="app no-print">
@@ -1176,6 +1193,7 @@ export default function ResponseDetailForm() {
         />
 
         <div className="band">
+          <BarnabyIcon state={barnabyState} itemType="Request" size={56} placement="right" />
           <span className="glabel">Response Detail</span>
           <span className="bandcluster">
             <button className="btn" type="submit" form="response-detail-form" disabled={sending || (!hasChanges && !contentChanged)}>

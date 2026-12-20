@@ -11,6 +11,7 @@ import DateTimeField from './DateTimeField'
 import Linkified from './Linkified'
 import ConversionBanner from './ConversionBanner'
 import AddToCalendarAlarmsDialog from './AddToCalendarAlarmsDialog'
+import BarnabyIcon, { type BarnabyState } from './BarnabyIcon'
 import Link from 'next/link'
 import { Capacitor } from '@capacitor/core'
 import { supabase, getCurrentUser } from '@/lib/supabaseClient'
@@ -590,6 +591,25 @@ export default function TodoDetailForm() {
   // reasoning above.
   const isOverdue =
     archivedAt === null && form.doneDate.trim() === '' && form.dueDate.trim() !== '' && form.dueDate < todayISODate()
+
+  // Barnaby mascot state (2026-12-19 rollout) — same precedence as
+  // RequestDetailForm.tsx's own, with the one ToDo-specific wrinkle: when
+  // Show Due/Done Dates (ToDos) is off, there's no real Due Date to read
+  // "overdue"/"neutral" off of, so it falls back to the plain Open/Done
+  // Status chip (todoStatus) the same way isDone already does elsewhere in
+  // this file (e.g. the AttachmentsPanel `isDone` prop below).
+  const todoIsDone = todoDatesEnabled ? form.doneDate.trim() !== '' : todoStatus === 'done'
+  const barnabyState: BarnabyState =
+    todoIsDone
+      ? 'completed'
+      : repeatRule !== null
+        ? 'repeating'
+        : todoDatesEnabled && isOverdue
+          ? 'overdue'
+          : !todoDatesEnabled || form.dueDate.trim() === ''
+            ? 'neutral'
+            : 'open'
+
   const todoReminderTooltip = todoReminderArchived
     ? 'Reminders are not available for archived ToDos.'
     : todoReminderPrereqsMissing
@@ -1298,6 +1318,7 @@ export default function TodoDetailForm() {
         />
 
         <div className="band">
+          <BarnabyIcon state={barnabyState} itemType="ToDo" size={56} placement="right" />
           <span className="glabel">ToDo Detail</span>
           <span className="bandcluster">
             <button className="btn" type="submit" form="todo-detail-form" disabled={saving || (!hasChanges && !contentChanged)}>

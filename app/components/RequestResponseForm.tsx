@@ -10,6 +10,7 @@ import AttachmentsPanel from './AttachmentsPanel'
 import DateTimeField from './DateTimeField'
 import Linkified from './Linkified'
 import AddToCalendarAlarmsDialog from './AddToCalendarAlarmsDialog'
+import BarnabyIcon, { type BarnabyState } from './BarnabyIcon'
 import { Capacitor } from '@capacitor/core'
 import { supabase } from '@/lib/supabaseClient'
 import { buildCalendarEventFields, buildIcsContent, cameFromCalendarLink, todayISODate, truncate, type IcsAlarmOffset } from '@/lib/ics'
@@ -1036,6 +1037,23 @@ export default function RequestResponseForm() {
     )
   }
 
+  // Barnaby mascot state (2026-12-19 rollout) — same precedence as
+  // RequestDetailForm.tsx's own. No archive check here (unlike Response
+  // Detail/Request Detail) — this is the recipient's own anonymous-or-
+  // signed-in link, and archiving is the owner's own Sent-view concept,
+  // never something this screen's data carries.
+  const barnabyIsOverdue = doneDate.trim() === '' && !!data.due_date && data.due_date < todayISODate()
+  const barnabyState: BarnabyState =
+    doneDate.trim() !== ''
+      ? 'completed'
+      : data.repeat_rule
+        ? 'repeating'
+        : barnabyIsOverdue
+          ? 'overdue'
+          : !data.due_date
+            ? 'neutral'
+            : 'open'
+
   return (
     <div className="frame-none">
       <div className="app">
@@ -1081,6 +1099,7 @@ export default function RequestResponseForm() {
             genuinely anonymous visitor (isSignedIn false), nothing changes
             — Send is still the band's only button, exactly as it was. */}
         <div className="band">
+          <BarnabyIcon state={barnabyState} itemType="Request" size={56} placement="right" />
           <span className="glabel">Request Response</span>
           <span className="bandcluster">
             {isSignedIn && !hasUnsentChanges && !sending ? (

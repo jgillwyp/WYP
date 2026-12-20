@@ -8,17 +8,26 @@
 // the one dynamic per-state accent color, which is set as a CSS custom
 // property rather than scattered through element-by-element style props).
 //
-// Trial scope (2026-12-19): wired into Request Detail only, to see the
-// spec's own font sizes/spacing/colors at real render size before deciding
-// whether to roll it out further — nothing else references this file yet.
+// Trial (2026-12-19) on Request Detail confirmed good, then rolled out the
+// same day to every screen showing one Request/ToDo's own status: ToDo
+// Detail, Response Detail, and Request Response.
 //
-// SVG geometry, the white outer badge halos, the beak-chatter keyframe
-// animation, and the accessibility attributes (role="img", <title>,
-// aria-label) are preserved from the spec as given; only the *colors* were
+// SVG geometry, the white outer badge halos, and the beak-chatter keyframe
+// animation are preserved from the spec as given; only the *colors* were
 // promoted from literal hex values to named CSS custom properties
-// (--barnaby-*, added to app/globals.css's :root block) — this file's own
-// design-system rule is "never introduce a hex value that is not a token,"
-// and a hand-illustrated mascot is no exception.
+// (--barnaby-*, scoped to the .barnaby class in app/globals.css, not the
+// canonical :root token block — Barnaby has no mockup to keep in sync) —
+// this file's own design-system rule is "never introduce a hex value that
+// is not a token," and a hand-illustrated mascot is no exception.
+//
+// Accessibility: the spec's own <title>/role="img" on the <svg> caused a
+// real bug found in the trial — Windows shows its native hover tooltip
+// (triggered by the <title>) on top of, and visually fighting with, the
+// custom speech bubble. Since the <button> already carries a complete
+// aria-label describing the same state, the <svg> is now aria-hidden and
+// carries no title of its own — one accessible name for the control
+// instead of two competing ones, and no more native tooltip to collide
+// with the bubble.
 //
 // Tap-outside-to-close uses `pointerdown` (not this codebase's more common
 // `mousedown`, see DateTimeField.tsx) deliberately — it's the one listener
@@ -129,10 +138,8 @@ export default function BarnabyIcon({ state = 'neutral', itemType = 'Request', s
           viewBox={isNeutral ? '0 0 105 115' : '0 0 120 115'}
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
-          role="img"
+          aria-hidden="true"
         >
-          <title>{`Barnaby (${config.label}): ${primaryText}`}</title>
-
           {/* Legs */}
           <path d="M42 86 L42 103 M34 103 L47 103" stroke="var(--barnaby-limb)" strokeWidth="3.5" strokeLinecap="round" />
           <path d="M64 86 L64 103 M56 103 L69 103" stroke="var(--barnaby-limb)" strokeWidth="3.5" strokeLinecap="round" />

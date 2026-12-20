@@ -11223,3 +11223,41 @@ link is built only after the stack is proven on Add Contact.
   yet and this is only a one-screen trial. `npx tsc --noEmit`/`npm run lint`
   clean. No mockup — this control has none, same as every other
   chat-described (not mockup-first) control in this app's history.
+- **Barnaby rolled out to every Request/ToDo Detail-type screen; a real
+  Windows tooltip-overlap bug fixed; sized up (2026-12-19), no migration.**
+  Jim, after the Request Detail trial: "It looks great, I noticed the hover
+  text overwrites the speech bubble in Windows. With that fixed, let's roll
+  it out. The Barnaby size seems to be related to the button height — so
+  the next request may not work. But, if it is possible to make Barnaby a
+  little larger, that would be ideal." Two real findings and one
+  clarification. (1) **Real bug**: the spec's own `<title>` element inside
+  the `<svg>` (preserved verbatim in the first trial) triggers a native
+  browser hover tooltip on Windows that visually fought with the custom
+  speech bubble — both rendered at once. `BarnabyIcon.tsx`'s `<svg>` no
+  longer carries `<title>` or `role="img"`; it's `aria-hidden="true"`
+  instead, since the wrapping `<button>` already has a complete
+  `aria-label` describing the same state — one accessible name for the
+  control, not two competing ones, and nothing left to trigger a native
+  tooltip. (2) **Not actually coupled** — Barnaby's `size` prop sets the
+  `<svg>`'s own `width`/`height` directly and has no relationship to the
+  Send/Close buttons' height; `.band`'s `display: flex; align-items:
+  center` with no fixed height just grows to fit whichever child is
+  tallest, so a bigger Barnaby simply makes the band taller, buttons
+  re-centered alongside it. Bumped from the trial's `size={42}` to `56`
+  everywhere. (3) **Rolled out** to the three other screens that show one
+  Request's or ToDo's own status: `ResponseDetailForm.tsx` (signed-in
+  recipient) and `RequestResponseForm.tsx` (the anonymous `/r/[token]`
+  link) — same state precedence as Request Detail, but keyed off each
+  screen's own already-loaded `data.due_date`/`data.repeat_rule`/local
+  `doneDate` rather than a `form` object, and with no archive check on
+  `RequestResponseForm.tsx` specifically (archiving is the owner's own
+  Sent-view concept, never part of this screen's own data); and
+  `TodoDetailForm.tsx`, whose own state derivation has one ToDo-specific
+  wrinkle — when "Show Due/Done Dates (ToDos)" is off there's no real Due
+  Date to read Overdue/Neutral off of, so it falls back to the plain
+  Open/Done Status chip (`todoStatus`), the same fallback this file's own
+  `AttachmentsPanel` `isDone` prop already uses. Deliberately **not**
+  wired into Create Request/Create ToDo — neither has a persisted item
+  yet, so Barnaby would only ever show Neutral there, nothing useful to
+  evaluate. `npx tsc --noEmit`/`npm run lint` clean. No mockup — same as
+  the trial itself.
