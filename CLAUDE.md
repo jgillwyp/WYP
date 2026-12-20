@@ -11314,3 +11314,25 @@ link is built only after the stack is proven on Add Contact.
   overwriting the original file directly — left in place rather than
   silently deleted, since it was never committed; ask Jim whether to
   remove it now that its content has been folded into the canonical file.
+  **Jim confirmed, same day — the stray file was deleted** (it was never
+  committed, so nothing to preserve).
+- **Main Screen's own four section headers (Requests, ToDos, Housekeeping,
+  Search) each get a plain Neutral Barnaby with custom text, same day
+  (2026-12-19) — the first screen built out of the prompt draft above.**
+  `BarnabyIcon.tsx` gained an optional `line1`/`line2` override pair,
+  explicitly for exactly this case: a screen with no Request/ToDo of its
+  own for Barnaby to react to, where the draft doc's own bespoke two-line
+  text is used instead of a state's built-in message — `state="neutral"`
+  stays the badge/color/label, only the two text lines are overridden.
+  Wired into `MainScreen.tsx` at all four `.band` headers (Housekeeping's
+  own `.band hk-band` nests its `.glabel` inside a `.hk-band-row`, so
+  Barnaby sits as that row's own first child instead of the `.band`'s),
+  using the exact Line 1/Line 2 text already settled in the prompt draft
+  — `size={56}`/`placement="right"`, matching the four status-aware
+  screens. The draft document's own Main Screen section was moved out of
+  "to be built" into "Already live," and the file's own top-of-document
+  status line now reads "Main Screen is now live... everything else is
+  still DRAFT." `npx tsc --noEmit`/`npm run lint` clean. The rest of the
+  draft (Create Request/ToDo, Contacts, Account/Profile/Subscription,
+  Archive/Calendar/Storage, Text Messaging, Help, Checklists, Policy) is
+  still pure documentation, not built.

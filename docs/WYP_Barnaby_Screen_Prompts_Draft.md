@@ -1,15 +1,17 @@
 # Barnaby — Screen-by-Screen Prompt Draft
 
-**Status: DRAFT, for review. Nothing in this document is built yet.**
+**Status: Main Screen is now live (2026-12-19). Everything else below
+"Already live" is still DRAFT, for review — nothing else in this document
+is built yet.**
 
 Scope: every screen in the live app that currently has no Request/ToDo
 status for Barnaby to react to would show the plain **Neutral** Barnaby
 (teal collar, no held badge) with a two-line speech bubble: Line 1 sets up
 what the screen is, Line 2 offers one genuinely useful tip. The four
-screens Barnaby already lives on (Request Detail, ToDo Detail, Response
-Detail, Request Response) are listed first for completeness only — they
-already have their own dynamic, five-state content and aren't part of this
-draft.
+screens Barnaby already lives on with its own dynamic, five-state content
+(Request Detail, ToDo Detail, Response Detail, Request Response), and Main
+Screen's own four section-level Neutral Barnabys, are listed first for
+completeness only — they're already built, not part of the draft below.
 
 ## Open questions before this gets built
 
@@ -24,13 +26,12 @@ draft.
    Say if any screen needs a different placement (e.g. a screen where
    Barnaby would sit near the right edge instead).
 
-**Resolved, already reflected below:** Admin screens, the two Help-less
-dev/demo utility pages (`/android`, `/ad-landing`), and the
-pre-authentication `/login` screen are out of scope — dropped from this
-draft entirely, not just flagged. Main Screen does **not** get a single
-logo-level Barnaby — its title band stays plain, and each of its four
-internal sections (Requests, ToDos, Housekeeping, Search) gets its own
-Barnaby instead.
+**Resolved:** Admin screens, the two Help-less dev/demo utility pages
+(`/android`, `/ad-landing`), and the pre-authentication `/login` screen are
+out of scope — dropped from this draft entirely, not just flagged. Main
+Screen does **not** get a single logo-level Barnaby — its title band stays
+plain, and each of its four internal sections (Requests, ToDos,
+Housekeeping, Search) got its own Barnaby instead, built the same day.
 
 ---
 
@@ -55,12 +56,10 @@ Open/Overdue/Neutral, by the finer-grained nuances below (built
 | Neutral | "Ready—no due date set yet." / "Add a due date anytime to start tracking." | *(same)* | Same as Request **if** Due/Done Dates are on for ToDos; "Ready—choose a Priority." / "Add a description to start tracking." if that account toggle is off. |
 | Repeating | "Scheduled to repeat automatically." / "Repeating is not affected by a Done status for this item." | *(same)* | *(same)* |
 
----
-
-## Main Screen
-
-The screen's own title/logo band does **not** get a Barnaby — only its
-four internal sections do, each with its own:
+Main Screen's title/logo band does **not** get a Barnaby — only its four
+internal sections do, each a plain Neutral with its own custom two-line
+text (via `BarnabyIcon`'s own `line1`/`line2` override props, built for
+exactly this case):
 
 | Screen | Line 1 | Line 2 |
 |---|---|---|
@@ -68,6 +67,8 @@ four internal sections do, each with its own:
 | Main Screen ToDos | Organize and itemize your own activities. | Use Dialog comments to track progress. |
 | Main Screen Housekeeping | Manage your preferences and settings. | Use Profile to control how you receive Requests and Reminders. |
 | Main Screen Search | Just look for keywords or date ranges. | Or, find anything current or in history with Advanced Search. |
+
+---
 
 ## Creating something new
 

@@ -10,7 +10,16 @@
 //
 // Trial (2026-12-19) on Request Detail confirmed good, then rolled out the
 // same day to every screen showing one Request/ToDo's own status: ToDo
-// Detail, Response Detail, and Request Response.
+// Detail, Response Detail, and Request Response. Those four screens' own
+// Open/Overdue/Neutral messages were further refined the same day to vary
+// by item type and, where it matters, by role (Request-overdue, sent vs.
+// received) or todoDatesEnabled (ToDo-neutral) — see BARNABY_STATES below.
+//
+// A separate, optional line1/line2 override pair lets a screen with no
+// Request/ToDo of its own (Main Screen's section headers, and eventually
+// the rest of docs/WYP_Barnaby_Screen_Prompts_Draft.md) show a plain
+// Neutral Barnaby with its own two-line tip instead of the generic
+// "Ready—no due date set yet." message.
 //
 // SVG geometry, the white outer badge halos, and the beak-chatter keyframe
 // animation are preserved from the spec as given; only the *colors* were
@@ -114,6 +123,16 @@ type Props = {
   role?: BarnabyRole
   /** ToDo-neutral only — whether this ToDo's account has "Show Due/Done Dates (ToDos)" on. Defaults to true. */
   todoDatesEnabled?: boolean
+  /**
+   * Overrides the state's own built-in Line 1/Line 2 — for a screen with no
+   * Request/ToDo of its own for Barnaby to react to (Main Screen's own
+   * section headers, Contacts, Account Options, etc.), per Jim's own
+   * screen-by-screen prompt draft (docs/WYP_Barnaby_Screen_Prompts_Draft.md).
+   * Always paired with the plain Neutral state at these call sites — this
+   * doesn't make a non-Neutral state's own badge/message mix-and-match.
+   */
+  line1?: string
+  line2?: string
 }
 
 export default function BarnabyIcon({
@@ -123,13 +142,17 @@ export default function BarnabyIcon({
   placement = 'right',
   role = 'sent',
   todoDatesEnabled = true,
+  line1: line1Override,
+  line2: line2Override,
 }: Props) {
   const [isOpen, setIsOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
   const isTouchRef = useRef(false)
 
   const config = BARNABY_STATES[state] ?? BARNABY_STATES.neutral
-  const { line1: primaryText, line2 } = config.message(itemType, role, todoDatesEnabled)
+  const computedMessage = config.message(itemType, role, todoDatesEnabled)
+  const primaryText = line1Override ?? computedMessage.line1
+  const line2 = line2Override ?? computedMessage.line2
   const isNeutral = state === 'neutral'
 
   // Close the speech bubble on a tap/click anywhere outside it — iOS,

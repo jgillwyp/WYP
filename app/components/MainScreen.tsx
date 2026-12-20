@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 
 import WypHeader from './WypHeader'
 import AppFooter from './AppFooter'
+import BarnabyIcon from './BarnabyIcon'
 import WelcomeDialog from './WelcomeDialog'
 import { supabase, getCurrentUser } from '@/lib/supabaseClient'
 import { usePWAInstall } from './PWAProvider'
@@ -2483,6 +2484,13 @@ export default function MainScreen() {
         >
           {/* ---------------------------------------------------------- Requests */}
           <div className="band">
+            <BarnabyIcon
+              state="neutral"
+              line1="Create and send Requests. See your received Requests."
+              line2="Choose what to see; e.g. All, Open, Overdue. Tap a row to open it."
+              size={56}
+              placement="right"
+            />
             <span className="glabel">Requests</span>
             <Link className="btn" href="/requests/new">Create&nbsp;Request</Link>
           </div>
@@ -2748,6 +2756,13 @@ export default function MainScreen() {
 
           {/* ---------------------------------------------------------- ToDos */}
           <div className="band">
+            <BarnabyIcon
+              state="neutral"
+              line1="Organize and itemize your own activities."
+              line2="Use Dialog comments to track progress."
+              size={56}
+              placement="right"
+            />
             <span className="glabel">ToDos</span>
             <Link className="btn" href="/todos/new">Create&nbsp;ToDo</Link>
           </div>
@@ -2900,6 +2915,13 @@ export default function MainScreen() {
               a future addition needs the same stacking idea again. */}
           <div className="band hk-band">
             <div className="hk-band-row">
+              <BarnabyIcon
+                state="neutral"
+                line1="Manage your preferences and settings."
+                line2="Use Profile to control how you receive Requests and Reminders."
+                size={56}
+                placement="right"
+              />
               <span className="glabel">Housekeeping</span>
               <button className="btn-quiet" type="button" onClick={handleLogOut} disabled={signingOut}>
                 {signingOut ? 'Logging out…' : 'Log Out'}
@@ -3444,6 +3466,13 @@ export default function MainScreen() {
               the line's width now that this band isn't squeezed into a
               fixed-height footer strip either. */}
           <div className="band">
+            <BarnabyIcon
+              state="neutral"
+              line1="Just look for keywords or date ranges."
+              line2="Or, find anything current or in history with Advanced Search."
+              size={56}
+              placement="right"
+            />
             <span className="glabel">Search</span>
             <span className="bandcluster">
               <div className="scopechips" role="group" aria-label="Search scope">
