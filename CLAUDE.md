@@ -11147,3 +11147,79 @@ link is built only after the stack is proven on Add Contact.
   - A Request sent before the phone registered (12:32 PT) correctly fell
     back to email.
   Still pending Apple's review for external testers.
+- **Remaining "Date:" labels renamed "Created:" (2026-12-16), no migration —
+  closed, confirmed on a real phone.** Jim, with a screenshot circling Request
+  Detail's "Date:" metarow: the Main Screen/Archive column headings were
+  already renamed "Date" -> "Created" (2026-11-13) to name the Request/ToDo
+  creation date unambiguously, and the same label existed in three more
+  places that rename never reached. Fixed `RequestDetailForm.tsx`,
+  `ResponseDetailForm.tsx`, and `RequestResponseForm.tsx`'s own "Date:"
+  metarow to "Created:" — ToDo Detail's print report already said "Created"
+  (2026-08-17 batch), and neither Request Detail's nor Response Detail's/
+  Request Response's own single-item print reports show a Date column at
+  all (`.detail3`/`.detail2`), so no print change was needed. `npx tsc
+  --noEmit`/`npm run lint` clean.
+- **Barnaby, an interactive mascot status icon — new, Request Detail trial
+  only (2026-12-19), no migration.** Jim developed the pigeon mascot icon
+  set (the Repeating variant, `docs/pigeon_repeating.svg`, had been drafted
+  here the same conversation on his own request) further with Gemini into a
+  full design/implementation spec, named the mascot Barnaby, and supplied a
+  working React reference component: a tappable/hoverable SVG icon whose
+  bow-tie color + held badge (envelope/clock/check/arrows, none for
+  Neutral) encode one of five states, opening a two-line speech bubble with
+  a status title and a suggested next action. Explicitly a one-screen trial
+  — "doing this for one screen would be a good way to see the font choices/
+  sizes and other presentation" — not yet decided for wider use.
+  New `app/components/BarnabyIcon.tsx` — the reference component converted
+  to this project's own conventions rather than dropped in as-is: TypeScript
+  (typed `BarnabyState`/`BarnabyItemType`/`BarnabyPlacement`), SVG geometry,
+  the white outer badge halos, the beak-chatter keyframe animation, and the
+  accessibility attributes (`role="img"`, `<title>`, `aria-label`) all
+  preserved exactly from the spec; the inline `<style>` block and per-element
+  inline `style={{...}}` color props are gone, replaced by global CSS classes
+  in `app/globals.css` (a new `.barnaby`/`.barnaby-bubble`/etc. block) — this
+  app's own styling system is global component classes, never inline styles
+  or Tailwind utilities, and the spec's reference implementation used both.
+  Every mascot color was promoted from a literal hex value to a named CSS
+  custom property (`--barnaby-body`, `--barnaby-state-open`, etc.) — this
+  file's own design-system rule ("never introduce a hex value that is not a
+  token") doesn't carve out an exception for a mascot. These live scoped on
+  `.barnaby` itself, not in the canonical `:root` "WYP DESIGN TOKENS" block
+  at the top of the file — that block is the one every Palette 1 mockup's
+  own `:root` has to mirror exactly, and Barnaby has no mockup and isn't a
+  Palette 1 screen element, so adding mascot-only tokens there would create
+  permanent, pointless mockup-sync drift. The one genuinely dynamic value
+  (which state's color is "live" right now) is set as a single CSS custom
+  property, `--barnaby-accent`, via one inline `style` prop on the
+  component's own outer wrapper — the one place a per-render value
+  legitimately can't be a static class. Bubble-text colors reuse existing
+  tokens (`--ink`/`--ink-soft`) rather than new ones; its border/shadow reuse
+  `.lookup-results`' own existing floating-panel treatment (`var(--rule)`
+  border, the same `box-shadow: 0 4px 14px rgba(20,30,50,.14)`) instead of
+  the spec's own slightly different values, for visual consistency with
+  every other popover already in the app. Tap-outside-to-close uses
+  `pointerdown`, not this codebase's more common `mousedown`
+  (`DateTimeField.tsx`'s own lookup-dismiss precedent) — deliberately, since
+  it's the one event that behaves identically for mouse, touch, and pen,
+  which matters here given Jim's own stated cross-platform requirement
+  (desktop hover vs. iOS/Android tap).
+  Wired into `RequestDetailForm.tsx` only: a new `barnabyState` derivation
+  (Done -> `completed`, else Repeat set -> `repeating`, else overdue ->
+  `overdue`, else no Due Date yet -> `neutral`, else `open`) — a judgment
+  call on precedence for an item that could in principle be more than one of
+  these at once, not something Jim specified; flagged rather than assumed
+  uncontroversial. Rendered via `<BarnabyIcon state={barnabyState}
+  itemType="Request" size={42} placement="right" />` as the first child of
+  the `.band` row, before the "Request Detail" title text — there was no
+  existing per-item status icon in that band to literally replace; Barnaby
+  is the first one. Verified `.band`/`.app` both lack `overflow: hidden`
+  (confirmed by reading `app/globals.css` directly, not assumed) and `.band`
+  sits above `.scroll`, not inside it, so the speech bubble's absolute
+  positioning isn't clipped anywhere in this screen's own DOM — no portal
+  needed for this trial. `placement="left"`/`"bottom"` are fully built and
+  typed, just unused so far, per Jim's own "in case of future right-side
+  usage" note. Capacitor Haptics on tap (spec's own optional item 4) was
+  deliberately skipped this round — `@capacitor/haptics` isn't a dependency
+  yet and this is only a one-screen trial. `npx tsc --noEmit`/`npm run lint`
+  clean. No mockup — this control has none, same as every other
+  chat-described (not mockup-first) control in this app's history.

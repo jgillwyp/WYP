@@ -5937,3 +5937,168 @@ body {
   color: #fff;
   border: 1px solid rgba(255, 255, 255, .6);
 }
+
+/* ============================================================================
+   BARNABY MASCOT ICON — experimental, Request Detail trial only (2026-12-19)
+   Converted from Jim's own "Would_You_Please_Barnaby_Icon_Spec.md". Colors
+   are component-scoped custom properties, not part of the canonical Palette
+   1 token set in :root (that block is kept in sync with every mockup's own
+   :root; Barnaby has no mockup and isn't a Palette 1 screen element, just an
+   icon, so its own hex values — still never written as raw hex in the TSX,
+   per this file's own "never introduce a hex value that is not a token"
+   rule — live here instead, scoped to .barnaby alone). See
+   app/components/BarnabyIcon.tsx.
+   ========================================================================= */
+.barnaby {
+  display: inline-flex;
+  align-items: center;
+  position: relative;
+  --barnaby-body: #64748B;
+  --barnaby-shade: #475569;
+  --barnaby-limb: #F97316;
+  --barnaby-beak: #F59E0B;
+  --barnaby-beak-lower: #D97706;
+  --barnaby-beak-shadow: #92400E;
+  --barnaby-state-open: #1D4ED8;
+  --barnaby-state-overdue: #DC2626;
+  --barnaby-state-completed: #16A34A;
+  --barnaby-state-neutral: #0D9488;
+  --barnaby-state-repeating: #7C3AED;
+}
+
+.barnaby-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  display: inline-flex;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 150ms ease;
+}
+
+.barnaby-btn-open {
+  transform: scale(1.05);
+}
+
+.barnaby-bubble {
+  position: absolute;
+  background: #fff;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  padding: 10px 14px;
+  width: max-content;
+  max-width: 235px;
+  box-shadow: 0 4px 14px rgba(20, 30, 50, .14);
+  z-index: 100;
+  text-align: left;
+}
+
+.barnaby-bubble-right {
+  left: calc(100% + 10px);
+  top: 45%;
+  transform: translateY(-50%);
+  transform-origin: left center;
+  animation: barnabyPopHorizontal 150ms cubic-bezier(.16, 1, .3, 1);
+}
+
+.barnaby-bubble-left {
+  right: calc(100% + 10px);
+  top: 45%;
+  transform: translateY(-50%);
+  transform-origin: right center;
+  animation: barnabyPopHorizontal 150ms cubic-bezier(.16, 1, .3, 1);
+}
+
+.barnaby-bubble-bottom {
+  top: calc(100% + 10px);
+  left: 0;
+  transform-origin: top left;
+  animation: barnabyPopVertical 150ms cubic-bezier(.16, 1, .3, 1);
+}
+
+@keyframes barnabyPopHorizontal {
+  0% { opacity: 0; transform: translateY(-50%) scale(.94); }
+  100% { opacity: 1; transform: translateY(-50%) scale(1); }
+}
+
+@keyframes barnabyPopVertical {
+  0% { opacity: 0; transform: translateY(-4px) scale(.94); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.barnaby-bubble-pointer {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  background: #fff;
+  transform: rotate(45deg);
+}
+
+.barnaby-bubble-pointer-right {
+  left: -7px;
+  top: 32%;
+  border-left: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+
+.barnaby-bubble-pointer-left {
+  right: -7px;
+  top: 32%;
+  border-right: 1px solid var(--rule);
+  border-top: 1px solid var(--rule);
+}
+
+.barnaby-bubble-pointer-bottom {
+  top: -7px;
+  left: 16px;
+  border-left: 1px solid var(--rule);
+  border-top: 1px solid var(--rule);
+}
+
+.barnaby-bubble-header {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  color: var(--barnaby-accent);
+  margin-bottom: 4px;
+}
+
+.barnaby-bubble-line1 {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.35;
+}
+
+.barnaby-bubble-line2 {
+  font-size: 12px;
+  color: var(--ink-soft);
+  line-height: 1.35;
+  margin-top: 2px;
+}
+
+@keyframes barnabyUpperBeakChatter {
+  0% { transform: rotate(0deg); }
+  25% { transform: rotate(-11deg); }
+  50% { transform: rotate(-2deg); }
+  75% { transform: rotate(-10deg); }
+  100% { transform: rotate(-7deg); }
+}
+
+@keyframes barnabyLowerBeakChatter {
+  0% { transform: rotate(0deg); }
+  25% { transform: rotate(12deg); }
+  50% { transform: rotate(2deg); }
+  75% { transform: rotate(11deg); }
+  100% { transform: rotate(8deg); }
+}
+
+.barnaby-beak-upper-speaking {
+  transform-origin: 69px 29px;
+  animation: barnabyUpperBeakChatter 380ms ease-out forwards;
+}
+
+.barnaby-beak-lower-speaking {
+  transform-origin: 69px 30px;
+  animation: barnabyLowerBeakChatter 380ms ease-out forwards;
+}

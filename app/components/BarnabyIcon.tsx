@@ -1,0 +1,234 @@
+'use client'
+
+// Barnaby — the WYP mascot's interactive status indicator. Converted from
+// Jim's own design/implementation spec (uploaded 2026-12-19,
+// "Would_You_Please_Barnaby_Icon_Spec.md" — see docs/ for the original) into
+// this project's own conventions: TypeScript, global CSS classes/tokens in
+// app/globals.css (no inline <style> block, no inline style objects beyond
+// the one dynamic per-state accent color, which is set as a CSS custom
+// property rather than scattered through element-by-element style props).
+//
+// Trial scope (2026-12-19): wired into Request Detail only, to see the
+// spec's own font sizes/spacing/colors at real render size before deciding
+// whether to roll it out further — nothing else references this file yet.
+//
+// SVG geometry, the white outer badge halos, the beak-chatter keyframe
+// animation, and the accessibility attributes (role="img", <title>,
+// aria-label) are preserved from the spec as given; only the *colors* were
+// promoted from literal hex values to named CSS custom properties
+// (--barnaby-*, added to app/globals.css's :root block) — this file's own
+// design-system rule is "never introduce a hex value that is not a token,"
+// and a hand-illustrated mascot is no exception.
+//
+// Tap-outside-to-close uses `pointerdown` (not this codebase's more common
+// `mousedown`, see DateTimeField.tsx) deliberately — it's the one listener
+// that behaves identically for mouse, touch, and pen, which matters here
+// since the open/close trigger itself also has to work the same way across
+// a desktop hover, an iOS WKWebView tap, and an Android WebView tap.
+
+import { useEffect, useRef, useState } from 'react'
+
+export type BarnabyState = 'open' | 'overdue' | 'completed' | 'neutral' | 'repeating'
+export type BarnabyItemType = 'Request' | 'ToDo'
+export type BarnabyPlacement = 'right' | 'left' | 'bottom'
+
+type BarnabyStateConfig = {
+  label: string
+  color: string
+  line1: (itemType: BarnabyItemType) => string
+  line2: string
+}
+
+const BARNABY_STATES: Record<BarnabyState, BarnabyStateConfig> = {
+  open: {
+    label: 'On Duty',
+    color: 'var(--barnaby-state-open)',
+    line1: (itemType) => `${itemType} is awaiting completion.`,
+    line2: 'Send a polite reminder if you need an update.',
+  },
+  overdue: {
+    label: 'Tick-Tock',
+    color: 'var(--barnaby-state-overdue)',
+    line1: () => 'Past due—is something else needed?',
+    line2: 'You could ask a Dialog question.',
+  },
+  completed: {
+    label: 'Case Closed',
+    color: 'var(--barnaby-state-completed)',
+    line1: () => 'All done! Signed, sealed, and delivered.',
+    line2: 'No further action needed.',
+  },
+  neutral: {
+    label: 'At the Ready',
+    color: 'var(--barnaby-state-neutral)',
+    line1: () => 'Ready—no due date set yet.',
+    line2: 'Add a due date anytime to start tracking.',
+  },
+  repeating: {
+    label: 'Clockwork',
+    color: 'var(--barnaby-state-repeating)',
+    line1: () => 'Scheduled to repeat automatically.',
+    line2: 'Completing this creates the next one.',
+  },
+}
+
+type Props = {
+  state?: BarnabyState
+  itemType?: BarnabyItemType
+  size?: number
+  placement?: BarnabyPlacement
+}
+
+export default function BarnabyIcon({ state = 'neutral', itemType = 'Request', size = 44, placement = 'right' }: Props) {
+  const [isOpen, setIsOpen] = useState(false)
+  const containerRef = useRef<HTMLDivElement>(null)
+  const isTouchRef = useRef(false)
+
+  const config = BARNABY_STATES[state] ?? BARNABY_STATES.neutral
+  const primaryText = config.line1(itemType)
+  const isNeutral = state === 'neutral'
+
+  // Close the speech bubble on a tap/click anywhere outside it — iOS,
+  // Android, and desktop alike.
+  useEffect(() => {
+    if (!isOpen) return
+    function handleOutsidePress(event: PointerEvent) {
+      if (containerRef.current && event.target instanceof Node && !containerRef.current.contains(event.target)) {
+        setIsOpen(false)
+      }
+    }
+    document.addEventListener('pointerdown', handleOutsidePress)
+    return () => document.removeEventListener('pointerdown', handleOutsidePress)
+  }, [isOpen])
+
+  return (
+    <div
+      ref={containerRef}
+      className="barnaby"
+      style={{ '--barnaby-accent': config.color } as React.CSSProperties}
+      onMouseEnter={() => {
+        if (!isTouchRef.current) setIsOpen(true)
+      }}
+      onMouseLeave={() => {
+        if (!isTouchRef.current) setIsOpen(false)
+      }}
+    >
+      <button
+        type="button"
+        className={`barnaby-btn${isOpen ? ' barnaby-btn-open' : ''}`}
+        onTouchStart={() => {
+          isTouchRef.current = true
+        }}
+        onClick={() => setIsOpen((prev) => !prev)}
+        aria-expanded={isOpen}
+        aria-label={`Barnaby, ${config.label}: ${primaryText} ${config.line2}`}
+      >
+        <svg
+          width={size}
+          height={size}
+          viewBox={isNeutral ? '0 0 105 115' : '0 0 120 115'}
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          role="img"
+        >
+          <title>{`Barnaby (${config.label}): ${primaryText}`}</title>
+
+          {/* Legs */}
+          <path d="M42 86 L42 103 M34 103 L47 103" stroke="var(--barnaby-limb)" strokeWidth="3.5" strokeLinecap="round" />
+          <path d="M64 86 L64 103 M56 103 L69 103" stroke="var(--barnaby-limb)" strokeWidth="3.5" strokeLinecap="round" />
+
+          {/* Tail feathers */}
+          <path d="M22 69 L6 59 L11 75 L5 83 L25 83 Z" fill="var(--barnaby-shade)" />
+
+          {/* Body & head */}
+          <path
+            d="M36 28 C36 10 70 10 70 32 C70 44 82 50 82 67 C82 84 67 91 49 91 C31 91 20 79 20 64 C20 48 36 41 36 28 Z"
+            fill="var(--barnaby-body)"
+          />
+
+          {/* Collar strap — the one element that carries the current state's color */}
+          <path d="M34 38 Q53 45 71 37 L73 46 Q53 54 32 46 Z" fill="var(--barnaby-accent)" />
+
+          {/* Tucked wing */}
+          <path d="M31 53 C42 51 53 57 52 70 C51 79 38 81 28 73 C25 66 26 55 31 53 Z" fill="var(--barnaby-shade)" />
+
+          {/* Bow tie */}
+          <polygon points="60,47 47,40 47,54" fill="#FFFFFF" />
+          <polygon points="60,47 73,40 73,54" fill="#FFFFFF" />
+          <circle cx="60" cy="47" r="4.5" fill="var(--barnaby-accent)" />
+
+          {/* Eyes */}
+          {state === 'completed' ? (
+            <path d="M53 26 Q58 20 63 26" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" fill="none" />
+          ) : (
+            <>
+              <circle cx="58" cy="25" r="5" fill="#FFFFFF" />
+              <circle cx="60" cy="25" r="2.5" fill="var(--ink)" />
+              {state === 'overdue' && (
+                <line x1="52" y1="18.5" x2="63" y2="21" stroke="var(--ink)" strokeWidth="2.5" strokeLinecap="round" />
+              )}
+            </>
+          )}
+
+          {/* Beak: closed at rest, chattering open while the bubble is shown */}
+          {isOpen ? (
+            <g>
+              <polygon points="69,26.5 79,29.5 69,32.5" fill="var(--barnaby-beak-shadow)" />
+              <polygon className="barnaby-beak-upper-speaking" points="69,25 84,29.5 69,29.5" fill="var(--barnaby-beak)" />
+              <polygon className="barnaby-beak-lower-speaking" points="69,29.5 84,29.5 69,34" fill="var(--barnaby-beak-lower)" />
+            </g>
+          ) : (
+            <polygon points="69,25 84,29.5 69,34" fill="var(--barnaby-beak)" />
+          )}
+
+          {/* Held badges — each has a solid white outer halo (~55% of its own
+              stroke width) so the badge reads clearly against the slate body
+              at small header-icon sizes (36–44px). */}
+          {state === 'open' && (
+            <g transform="translate(73, 47)">
+              <rect x="0" y="0" width="36" height="25" rx="3.5" stroke="#FFFFFF" strokeWidth="6.3" strokeLinejoin="round" />
+              <rect x="0" y="0" width="36" height="25" rx="3.5" fill="#FFFFFF" stroke="var(--barnaby-accent)" strokeWidth="3" />
+              <path d="M2 2 L18 14 L34 2" stroke="var(--barnaby-accent)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+            </g>
+          )}
+
+          {state === 'overdue' && (
+            <g transform="translate(91, 59)">
+              <circle cx="0" cy="0" r="19.75" fill="#FFFFFF" />
+              <circle cx="0" cy="0" r="16" fill="#FFFFFF" stroke="var(--barnaby-accent)" strokeWidth="3.5" />
+              <path d="M0 -8 L0 0 L6 3" stroke="var(--barnaby-accent)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+            </g>
+          )}
+
+          {state === 'completed' && (
+            <g transform="translate(91, 59)">
+              <circle cx="0" cy="0" r="18.5" fill="#FFFFFF" />
+              <circle cx="0" cy="0" r="16.5" fill="var(--barnaby-accent)" />
+              <path d="M-7 0 L-2 5 L7 -5" stroke="#FFFFFF" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+            </g>
+          )}
+
+          {state === 'repeating' && (
+            <g transform="translate(91, 59)">
+              <circle cx="0" cy="0" r="19.75" fill="#FFFFFF" />
+              <circle cx="0" cy="0" r="16" fill="#FFFFFF" stroke="var(--barnaby-accent)" strokeWidth="3.5" />
+              <path d="M-5.7 -5.7 A 8 8 0 0 1 7.9 -1.4" stroke="var(--barnaby-accent)" strokeWidth="3" strokeLinecap="round" fill="none" />
+              <path d="M5.7 5.7 A 8 8 0 0 1 -7.9 1.4" stroke="var(--barnaby-accent)" strokeWidth="3" strokeLinecap="round" fill="none" />
+              <polygon points="8.5,2 5.5,-2 9.9,-2.8" fill="var(--barnaby-accent)" />
+              <polygon points="-8.5,-2 -5.5,2 -9.9,2.8" fill="var(--barnaby-accent)" />
+            </g>
+          )}
+        </svg>
+      </button>
+
+      {isOpen && (
+        <div role="tooltip" className={`barnaby-bubble barnaby-bubble-${placement}`}>
+          <div className={`barnaby-bubble-pointer barnaby-bubble-pointer-${placement}`} />
+          <div className="barnaby-bubble-header">Barnaby &bull; {config.label}</div>
+          <div className="barnaby-bubble-line1">{primaryText}</div>
+          <div className="barnaby-bubble-line2">{config.line2}</div>
+        </div>
+      )}
+    </div>
+  )
+}

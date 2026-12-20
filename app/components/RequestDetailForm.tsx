@@ -11,6 +11,7 @@ import DateTimeField from './DateTimeField'
 import Linkified from './Linkified'
 import ConversionBanner from './ConversionBanner'
 import AddToCalendarAlarmsDialog from './AddToCalendarAlarmsDialog'
+import BarnabyIcon, { type BarnabyState } from './BarnabyIcon'
 import Link from 'next/link'
 import { Capacitor } from '@capacitor/core'
 import { supabase, getCurrentUser } from '@/lib/supabaseClient'
@@ -1114,6 +1115,23 @@ export default function RequestDetailForm() {
   const isOverdue =
     archivedAt === null && form.doneDate.trim() === '' && form.dueDate.trim() !== '' && form.dueDate < todayIso()
 
+  // Barnaby mascot state (2026-12-19 trial) — judgment call on precedence,
+  // since a Request could in principle be both repeating and overdue at
+  // once: Done always wins outright ("completed" is the most specific fact
+  // about the Request), then Repeat (a repeating Request's own next
+  // occurrence is the more useful thing to show than "this one is late"),
+  // then Overdue, then "no Due Date yet" reads as Neutral, else Open.
+  const barnabyState: BarnabyState =
+    form.doneDate.trim() !== ''
+      ? 'completed'
+      : repeatRule !== null
+        ? 'repeating'
+        : isOverdue
+          ? 'overdue'
+          : form.dueDate.trim() === ''
+            ? 'neutral'
+            : 'open'
+
   // Manual "Send Reminder" (owner, 2026-08-22) — mints a fresh response-link
   // token (issue_request_link, migration 008, same owner-only RPC
   // CreateRequestForm.tsx's own automatic Initial-email flow already calls)
@@ -1505,6 +1523,7 @@ export default function RequestDetailForm() {
         />
 
         <div className="band">
+          <BarnabyIcon state={barnabyState} itemType="Request" size={42} placement="right" />
           <span className="glabel">Request Detail</span>
           <span className="bandcluster">
             <button className="btn" type="submit" form="request-detail-form" disabled={saving || (!hasChanges && !contentChanged)}>
