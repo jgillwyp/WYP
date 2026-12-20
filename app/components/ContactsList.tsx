@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 
 import WypHeader from './WypHeader'
 import AppFooter from './AppFooter'
+import BarnabyIcon from './BarnabyIcon'
 import { supabase } from '@/lib/supabaseClient'
 import { printWithExpandedWindow } from '@/lib/platform'
 
@@ -234,6 +235,13 @@ export default function ContactsList() {
         />
 
         <div className="band">
+          <BarnabyIcon
+            state="neutral"
+            line1="Your Contacts, all in one place."
+            line2="Tap Add Contact to bring someone new into the loop."
+            size={56}
+            placement="right"
+          />
           <span className="glabel">Contacts</span>
           <span className="bandcluster">
             <Link className="btn" href="/contacts/new">Add&nbsp;Contact</Link>

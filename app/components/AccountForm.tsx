@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 
 import WypHeader from './WypHeader'
 import AppFooter from './AppFooter'
+import BarnabyIcon from './BarnabyIcon'
 import { supabase, getCurrentUser } from '@/lib/supabaseClient'
 import { AccountStatusSection } from './SubscriptionPanels'
 import { markLocalChecklistUsage } from '@/lib/featureUsage'
@@ -876,6 +877,13 @@ export default function AccountForm() {
         <WypHeader />
 
         <div className="band">
+          <BarnabyIcon
+            state="neutral"
+            line1="Tune the app to how you actually work."
+            line2="Reminders, Repeat, and Categories can each be turned on independently for Requests and ToDos."
+            size={56}
+            placement="right"
+          />
           <span className="glabel">Account Options</span>
           <button className="btn" type="button" onClick={handleClose}>
             Close

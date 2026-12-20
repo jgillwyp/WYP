@@ -10,7 +10,13 @@ import HelpAccountLink from './HelpAccountLink'
  * reasoning; same schematic-SVG approach here. */
 export default function TodoFeaturesHelp() {
   return (
-    <HelpTopicShell title="ToDo Features">
+    <HelpTopicShell
+      title="ToDo Features"
+      barnaby={{
+        line1: 'ToDos keep it simple by default.',
+        line2: 'Turn on Due/Done Dates in Account Options if you want more structure.',
+      }}
+    >
       <p className="help-lead">
         A ToDo is a Request without a recipient — a personal task, tracked the same way,
         with most of the same power features available to it. Would You Please keeps ToDos

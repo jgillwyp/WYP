@@ -10,6 +10,7 @@ import interactionPlugin from '@fullcalendar/interaction'
 
 import WypHeader from './WypHeader'
 import AppFooter from './AppFooter'
+import BarnabyIcon from './BarnabyIcon'
 import { supabase, getCurrentUser } from '@/lib/supabaseClient'
 import { printWithExpandedWindow } from '@/lib/platform'
 import {
@@ -339,6 +340,13 @@ export default function CalendarView() {
       <div className="app no-print">
         <WypHeader />
         <div className="band">
+          <BarnabyIcon
+            state="neutral"
+            line1="See everything due, at a glance."
+            line2="Tap an event to jump straight to its Request or ToDo."
+            size={56}
+            placement="right"
+          />
           <span className="glabel">Calendar</span>
           <span className="bandcluster">
             <button className="btn-secondary" type="button" onClick={() => router.back()}>Close</button>

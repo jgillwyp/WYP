@@ -9,7 +9,13 @@ import HelpAccountLink from './HelpAccountLink'
  * reasoning; same schematic-SVG approach here. */
 export default function CreatingRequestHelp() {
   return (
-    <HelpTopicShell title="Creating a Request">
+    <HelpTopicShell
+      title="Creating a Request"
+      barnaby={{
+        line1: 'Everything that goes into a good Request.',
+        line2: "Repeat and Reminders are both worth trying once you're comfortable.",
+      }}
+    >
       <p className="help-lead">
         A Request is a tracked ask, sent to a Contact with a Due Date. Once it&rsquo;s Sent, Would
         You Please can handle the follow-up for you — reminding the recipient, and telling you

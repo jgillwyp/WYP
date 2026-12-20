@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 
 import WypHeader from './WypHeader'
 import AppFooter from './AppFooter'
+import BarnabyIcon from './BarnabyIcon'
 import ChangeEmailDialog from './ChangeEmailDialog'
 import { supabase, getCurrentUser } from '@/lib/supabaseClient'
 import { detectBrowserTimeZone, getAllTimeZones } from '@/lib/timeZones'
@@ -503,6 +504,13 @@ export default function ProfileForm() {
         <WypHeader />
 
         <div className="band">
+          <BarnabyIcon
+            state="neutral"
+            line1="Just your name, time zone, and email."
+            line2="Optionally choose Device Notification to get Reminders without email."
+            size={56}
+            placement="right"
+          />
           <span className="glabel">Profile</span>
           <span className="bandcluster">
             <button

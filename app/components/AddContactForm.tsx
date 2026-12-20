@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 
 import WypHeader from './WypHeader'
 import AppFooter from './AppFooter'
+import BarnabyIcon from './BarnabyIcon'
 import { supabase, getCurrentUser } from '@/lib/supabaseClient'
 import { detectBrowserTimeZone, getAllTimeZones } from '@/lib/timeZones'
 import { isKeyboardDevice, scrollLookupFieldToTop, scrollActiveLookupFieldToTop } from '@/lib/lookupField'
@@ -357,6 +358,13 @@ export default function AddContactForm() {
         <WypHeader />
 
         <div className="band">
+          <BarnabyIcon
+            state="neutral"
+            line1="New Contact, new possibilities."
+            line2="Email works right away; Text needs a quick approval from them first."
+            size={56}
+            placement="right"
+          />
           <span className="glabel">Add Contact</span>
           <span className="bandcluster">
             <button

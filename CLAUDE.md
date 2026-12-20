@@ -11336,3 +11336,49 @@ link is built only after the stack is proven on Add Contact.
   draft (Create Request/ToDo, Contacts, Account/Profile/Subscription,
   Archive/Calendar/Storage, Text Messaging, Help, Checklists, Policy) is
   still pure documentation, not built.
+- **Confirmed on a real phone, same day — Jim: "verify it on a real phone -
+  the main is updated. Please apply Barnaby to the other screens."** The
+  rest of the prompt draft (everything except the Admin screens, the two
+  dev/demo utility pages, and `/login`, all three already excluded) is now
+  built, same Neutral-with-custom-text pattern as Main Screen: Create
+  Request, Create ToDo, Contacts, Add Contact, Contact Detail, Private
+  Categories, Account Options, Profile, Account Status, Create Free
+  Account, Archive, Calendar, Storage Management, all four Help topics
+  (Getting Started, Creating a Request, Responding to a Request, ToDo
+  Features), both Tester Checklist variants, Privacy Policy, and Terms of
+  Service — 22 screens across 20 files. Each got the same `<BarnabyIcon
+  state="neutral" line1="..." line2="..." size={56} placement="right" />`
+  as the first child of its own `.band`, using the exact text already
+  settled in the draft doc.
+
+  Two genuinely shared cases, not just a repeated pattern: **Text
+  Messaging** (`TextMessagingForm.tsx`) renders one of three mutually
+  exclusive `.band` blocks (pending/already-active/stopped) depending on
+  state — all three got the identical Barnaby, since it's the same screen
+  either way; a first `replace_all` edit only caught two of the three
+  (the third branch's `.band` sits one indent level shallower than the
+  other two, so the exact-whitespace match missed it) — caught by
+  grepping for the expected count afterward and fixed individually, not
+  assumed correct from the edit tool's own success message alone. **The
+  four Help topics** share one component, `HelpTopicShell.tsx`
+  (`app/components/help/`) — rather than duplicate the Barnaby markup
+  across four files, the shell gained a new required `barnaby: {line1,
+  line2}` prop, rendered once inside the shell itself; each of the four
+  topic files (`GettingStartedHelp.tsx` etc.) now passes its own pair
+  alongside its existing `title` prop. **Tester Checklist and Features
+  Usage Checklist** are likewise one component on two `variant`s
+  (`TesterChecklistForm.tsx`) — a local `barnabyMessage` ternary on
+  `variant` picks the right text before the one shared `.band` renders it.
+
+  Deliberately **not** touched: `ProfileTextDemoForm.tsx` and
+  `TextMessagingDemoForm.tsx` (the public, no-account Twilio-review demo
+  pages — same "no Barnaby on a dev/demo utility page" exclusion as
+  `/android`/`/ad-landing`), and Archive's own second, per-record-type
+  sub-band (`archsecband`) — only its main screen-title band got one.
+
+  Draft doc rewritten from "draft, for review" into a plain reference —
+  every screen it lists is now live, so the two previously-open questions
+  (bubble header wording, placement/size) are recorded as the defaults
+  actually used (never explicitly confirmed, just proceeded with on "go
+  ahead") rather than left open. `npx tsc --noEmit`/`npm run lint` clean
+  across all 20 files.

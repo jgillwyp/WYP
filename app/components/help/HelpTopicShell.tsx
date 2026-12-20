@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 
 import WypHeader from '../WypHeader'
 import AppFooter from '../AppFooter'
+import BarnabyIcon from '../BarnabyIcon'
 
 /**
  * HelpTopicShell (2026-09-03) — shared frame for the four Help-chip topic
@@ -32,9 +33,12 @@ import AppFooter from '../AppFooter'
  */
 export default function HelpTopicShell({
   title,
+  barnaby,
   children,
 }: {
   title: string
+  /** This topic's own plain-Neutral Barnaby tip — see docs/WYP_Barnaby_Screen_Prompts_Draft.md. */
+  barnaby: { line1: string; line2: string }
   children: React.ReactNode
 }) {
   const router = useRouter()
@@ -45,6 +49,7 @@ export default function HelpTopicShell({
         <WypHeader />
 
         <div className="band">
+          <BarnabyIcon state="neutral" line1={barnaby.line1} line2={barnaby.line2} size={56} placement="right" />
           <span className="glabel">{title}</span>
           <button className="btn" type="button" onClick={() => router.push('/')}>
             Close

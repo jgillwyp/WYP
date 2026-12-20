@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 
 import WypHeader from './WypHeader'
 import AppFooter from './AppFooter'
+import BarnabyIcon from './BarnabyIcon'
 import { supabase } from '@/lib/supabaseClient'
 import {
   MAX_ATTACHMENT_BYTES,
@@ -287,6 +288,13 @@ export default function StorageManagementForm() {
         <WypHeader />
 
         <div className="band">
+          <BarnabyIcon
+            state="neutral"
+            line1="Reduce your attachment storage if desired."
+            line2="Selectively download and/or delete."
+            size={56}
+            placement="right"
+          />
           <span className="glabel">Storage Management</span>
           <span className="bandcluster">
             <button className="btn" type="button" onClick={() => router.back()}>

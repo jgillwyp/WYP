@@ -8,7 +8,13 @@ import HelpNext from './HelpNext'
  * reasoning; same schematic-SVG approach here. */
 export default function RespondingRequestHelp() {
   return (
-    <HelpTopicShell title="Responding to a Request">
+    <HelpTopicShell
+      title="Responding to a Request"
+      barnaby={{
+        line1: 'What it looks like from the other side.',
+        line2: 'No account needed — just the link in the email or text.',
+      }}
+    >
       <p className="help-lead">
         When someone sends you a Request, you don&rsquo;t need a Would You Please account to
         respond. The email links straight to a secure page for that one Request — open it, do

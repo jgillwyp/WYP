@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation'
 
 import WypHeader from './WypHeader'
 import AppFooter from './AppFooter'
+import BarnabyIcon from './BarnabyIcon'
 import { supabase, getCurrentUser } from '@/lib/supabaseClient'
 import { detectBrowserTimeZone, getAllTimeZones } from '@/lib/timeZones'
 import { isKeyboardDevice, scrollLookupFieldToTop, scrollActiveLookupFieldToTop } from '@/lib/lookupField'
@@ -680,6 +681,13 @@ export default function ContactDetailForm() {
         <WypHeader />
 
         <div className="band">
+          <BarnabyIcon
+            state="neutral"
+            line1="Here's everything we need to know about this Contact."
+            line2="The Activity Summary shows how many Requests you've sent them."
+            size={56}
+            placement="right"
+          />
           <span className="glabel">Contact Detail</span>
           <span className="bandcluster">
             <button className="btn" type="submit" form="contact-detail-form" disabled={saving}>

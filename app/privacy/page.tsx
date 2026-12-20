@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import WypHeader from '../components/WypHeader'
+import BarnabyIcon from '../components/BarnabyIcon'
 import './privacy.css'
 
 // Privacy Policy — new route, 2026-09-01. Jim asked for a data privacy
@@ -105,6 +106,13 @@ export default function PrivacyPolicyPage() {
       <WypHeader />
 
       <div className="band">
+        <BarnabyIcon
+          state="neutral"
+          line1="The straight story on what this app collects, and why."
+          line2="Not legal terminology — just a plain-language account of our own practices."
+          size={56}
+          placement="right"
+        />
         <h1 className="glabel">Privacy Policy</h1>
         <span className="bandcluster">
           <button className="btn-secondary" type="button" onClick={() => router.back()}>

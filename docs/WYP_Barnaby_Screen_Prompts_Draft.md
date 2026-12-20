@@ -1,41 +1,30 @@
-# Barnaby — Screen-by-Screen Prompt Draft
+# Barnaby — Screen-by-Screen Reference
 
-**Status: Main Screen is now live (2026-12-19). Everything else below
-"Already live" is still DRAFT, for review — nothing else in this document
-is built yet.**
+**Status: live everywhere below (built 2026-12-19).** Admin screens, the
+two dev/demo utility pages (`/android`, `/ad-landing`), and the
+pre-authentication `/login` screen remain out of scope — no Barnaby on
+any of those.
 
-Scope: every screen in the live app that currently has no Request/ToDo
-status for Barnaby to react to would show the plain **Neutral** Barnaby
-(teal collar, no held badge) with a two-line speech bubble: Line 1 sets up
-what the screen is, Line 2 offers one genuinely useful tip. The four
-screens Barnaby already lives on with its own dynamic, five-state content
-(Request Detail, ToDo Detail, Response Detail, Request Response), and Main
-Screen's own four section-level Neutral Barnabys, are listed first for
-completeness only — they're already built, not part of the draft below.
+Scope: every screen in the app that has no Request/ToDo status of its own
+for Barnaby to react to shows the plain **Neutral** Barnaby (teal collar,
+no held badge) with a two-line speech bubble: Line 1 sets up what the
+screen is, Line 2 offers one genuinely useful tip. The four screens
+Barnaby reacts to a live Request/ToDo's own status on (Request Detail,
+ToDo Detail, Response Detail, Request Response) are listed first, since
+they have their own dynamic, five-state content instead.
 
-## Open questions before this gets built
+**Two defaults used everywhere, never explicitly confirmed — flag if
+either should change:**
 
-1. **Bubble header wording.** Every row below assumes the existing
-   Neutral header, "Barnaby • At the Ready," reused as-is. Would you
-   rather each screen (or each group of screens) get its own header
-   instead (e.g. "Barnaby • Storage" on Storage Management)? That's a
-   bigger content job — 40 custom headers instead of one reused label —
-   so worth confirming before writing them.
-2. **Placement/size.** Assumed `placement="right"`, `size={56}` — the
-   same as the four live screens — for every row, for visual consistency.
-   Say if any screen needs a different placement (e.g. a screen where
-   Barnaby would sit near the right edge instead).
-
-**Resolved:** Admin screens, the two Help-less dev/demo utility pages
-(`/android`, `/ad-landing`), and the pre-authentication `/login` screen are
-out of scope — dropped from this draft entirely, not just flagged. Main
-Screen does **not** get a single logo-level Barnaby — its title band stays
-plain, and each of its four internal sections (Requests, ToDos,
-Housekeeping, Search) got its own Barnaby instead, built the same day.
+1. **Bubble header wording.** Every Neutral screen reuses the existing
+   header, "Barnaby • At the Ready" — no per-screen custom header was
+   written.
+2. **Placement/size.** Every screen uses `placement="right"`,
+   `size={56}`, matching the four status-aware screens.
 
 ---
 
-## Already live (status-aware, not Neutral — for reference only)
+## Five-state screens (Request/ToDo status-aware)
 
 | Screen | Notes |
 |---|---|
@@ -44,9 +33,8 @@ Housekeeping, Search) got its own Barnaby instead, built the same day.
 | Response Detail | Same five states, signed-in recipient — Overdue reads as the recipient's own ("received") view. |
 | Request Response | Same five states, the anonymous `/r/[token]` link — Overdue reads "received" too. |
 
-Each state's own Line 1/Line 2 now varies by item type and, for
-Open/Overdue/Neutral, by the finer-grained nuances below (built
-2026-12-19, from your own state-taxonomy table):
+Each state's own Line 1/Line 2 varies by item type and, for
+Open/Overdue/Neutral, by the finer-grained nuances below:
 
 | State | Request (sent) | Request (received) | ToDo |
 |---|---|---|---|
@@ -56,10 +44,12 @@ Open/Overdue/Neutral, by the finer-grained nuances below (built
 | Neutral | "Ready—no due date set yet." / "Add a due date anytime to start tracking." | *(same)* | Same as Request **if** Due/Done Dates are on for ToDos; "Ready—choose a Priority." / "Add a description to start tracking." if that account toggle is off. |
 | Repeating | "Scheduled to repeat automatically." / "Repeating is not affected by a Done status for this item." | *(same)* | *(same)* |
 
-Main Screen's title/logo band does **not** get a Barnaby — only its four
-internal sections do, each a plain Neutral with its own custom two-line
-text (via `BarnabyIcon`'s own `line1`/`line2` override props, built for
-exactly this case):
+---
+
+## Main Screen
+
+Its title/logo band does **not** get a Barnaby — only its four internal
+sections do, each a plain Neutral with its own custom text:
 
 | Screen | Line 1 | Line 2 |
 |---|---|---|
@@ -67,8 +57,6 @@ exactly this case):
 | Main Screen ToDos | Organize and itemize your own activities. | Use Dialog comments to track progress. |
 | Main Screen Housekeeping | Manage your preferences and settings. | Use Profile to control how you receive Requests and Reminders. |
 | Main Screen Search | Just look for keywords or date ranges. | Or, find anything current or in history with Advanced Search. |
-
----
 
 ## Creating something new
 
@@ -103,9 +91,11 @@ exactly this case):
 | Calendar | See everything due, at a glance. | Tap an event to jump straight to its Request or ToDo. |
 | Storage Management | Reduce your attachment storage if desired. | Selectively download and/or delete. |
 
-*(Storage Management's line is your own example, used verbatim.)*
-
 ## Text Messaging
+
+A Contact's own carrier-compliant opt-in screen (`/textmessaging?token=`) —
+all three of its mutually-exclusive states (pending, already-active,
+stopped) carry the identical Barnaby:
 
 | Screen | Line 1 | Line 2 |
 |---|---|---|
@@ -121,6 +111,9 @@ exactly this case):
 | ToDo Features | ToDos keep it simple by default. | Turn on Due/Done Dates in Account Options if you want more structure. |
 
 ## Checklists
+
+Both are the same screen component (`TesterChecklistForm.tsx`), one per
+`variant`:
 
 | Screen | Line 1 | Line 2 |
 |---|---|---|

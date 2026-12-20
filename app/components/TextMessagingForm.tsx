@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 
 import WypHeader from './WypHeader'
+import BarnabyIcon from './BarnabyIcon'
 import { supabase } from '@/lib/supabaseClient'
 
 /**
@@ -191,6 +192,13 @@ export default function TextMessagingForm() {
         <div className="app">
           <WypHeader />
           <div className="band">
+            <BarnabyIcon
+              state="neutral"
+              line1="A quick, regulatory-requirement step before texts can go out."
+              line2="They can stop anytime — by replying STOP, or right here."
+              size={56}
+              placement="right"
+            />
             <span className="glabel">Text Messaging</span>
           </div>
           <div className="scroll">
@@ -217,6 +225,13 @@ export default function TextMessagingForm() {
         <div className="app">
           <WypHeader />
           <div className="band">
+            <BarnabyIcon
+              state="neutral"
+              line1="A quick, regulatory-requirement step before texts can go out."
+              line2="They can stop anytime — by replying STOP, or right here."
+              size={56}
+              placement="right"
+            />
             <span className="glabel">Text Messaging</span>
           </div>
           <div className="scroll">
@@ -258,6 +273,13 @@ export default function TextMessagingForm() {
       <div className="app">
         <WypHeader />
         <div className="band">
+          <BarnabyIcon
+            state="neutral"
+            line1="A quick, regulatory-requirement step before texts can go out."
+            line2="They can stop anytime — by replying STOP, or right here."
+            size={56}
+            placement="right"
+          />
           <span className="glabel">Text Messaging</span>
         </div>
         <div className="scroll">

@@ -6,6 +6,7 @@ import Link from 'next/link'
 
 import WypHeader from './WypHeader'
 import AppFooter from './AppFooter'
+import BarnabyIcon from './BarnabyIcon'
 import RepeatControl from './RepeatControl'
 import DateTimeField from './DateTimeField'
 import Linkified from './Linkified'
@@ -1168,6 +1169,13 @@ export default function CreateTodoForm() {
         />
 
         <div className="band">
+          <BarnabyIcon
+            state="neutral"
+            line1="A ToDo is just for you — no Recipient needed."
+            line2="Use Due/Done Dates in Account Options if you'd like to track them."
+            size={56}
+            placement="right"
+          />
           <span className="glabel">Create ToDo</span>
           <span className="bandcluster">
             <button className="btn" type="submit" form="create-todo-form" disabled={saving}>

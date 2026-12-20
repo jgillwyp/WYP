@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 
 import WypHeader from './WypHeader'
 import AppFooter from './AppFooter'
+import BarnabyIcon from './BarnabyIcon'
 import { supabase, getCurrentUser } from '@/lib/supabaseClient'
 import { printWithExpandedWindow } from '@/lib/platform'
 
@@ -278,6 +279,13 @@ export default function PrivateCategoriesList() {
         />
 
         <div className="band">
+          <BarnabyIcon
+            state="neutral"
+            line1="Categories help you sort things your own way."
+            line2="Mark as Inactive to retire one without losing its history."
+            size={56}
+            placement="right"
+          />
           <span className="glabel">Private Categories</span>
           <span className="bandcluster">
             <button className="btn" type="button" onClick={openAdd}>

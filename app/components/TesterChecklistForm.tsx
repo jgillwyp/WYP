@@ -6,6 +6,7 @@ import { Capacitor } from '@capacitor/core'
 
 import WypHeader from './WypHeader'
 import AppFooter from './AppFooter'
+import BarnabyIcon from './BarnabyIcon'
 import { isAndroidDevice, isIOSDevice, isMacOSDevice } from '@/lib/platform'
 import { supabase, getCurrentUser } from '@/lib/supabaseClient'
 import { readLocalChecklistMarks } from '@/lib/featureUsage'
@@ -361,6 +362,16 @@ export default function TesterChecklistForm({ variant = 'tester' }: { variant?: 
   const checkableDone = counted.filter((it) => checked[it.id]).length
   const title = variant === 'user' ? 'Features Usage Checklist' : PLATFORM_TITLE[platform]
   const feedbackLabel = variant === 'user' ? 'Feedback' : GROUP_LABEL.feedback
+  const barnabyMessage =
+    variant === 'user'
+      ? {
+          line1: 'See if you are using all of the beneficial features.',
+          line2: "For convenience, we track what you've tried automatically.",
+        }
+      : {
+          line1: 'Work through this at your own pace.',
+          line2: "We track what you've tried automatically — nothing to check by hand.",
+        }
 
   return (
     <div className="frame-none">
@@ -368,6 +379,7 @@ export default function TesterChecklistForm({ variant = 'tester' }: { variant?: 
         <WypHeader />
 
         <div className="band">
+          <BarnabyIcon state="neutral" line1={barnabyMessage.line1} line2={barnabyMessage.line2} size={56} placement="right" />
           <span className="glabel">{title}</span>
           <button className="btn" type="button" onClick={() => router.back()}>
             Close

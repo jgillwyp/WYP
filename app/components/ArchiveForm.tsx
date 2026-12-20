@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 
 import WypHeader from './WypHeader'
 import AppFooter from './AppFooter'
+import BarnabyIcon from './BarnabyIcon'
 import { supabase, getCurrentUser } from '@/lib/supabaseClient'
 import { type RepeatRule, describeRepeat } from '@/lib/repeatRule'
 import { printWithExpandedWindow } from '@/lib/platform'
@@ -1484,6 +1485,13 @@ export default function ArchiveForm() {
         />
 
         <div className="band">
+          <BarnabyIcon
+            state="neutral"
+            line1="Out of the way, not gone."
+            line2="Archived items still show up the moment you search for them."
+            size={56}
+            placement="right"
+          />
           <span className="glabel">Archive</span>
           <span className="bandcluster">
             <button

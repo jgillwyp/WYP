@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 
 import WypHeader from './WypHeader'
+import BarnabyIcon from './BarnabyIcon'
 import { supabase, getCurrentUser } from '@/lib/supabaseClient'
 import { detectBrowserTimeZone, getAllTimeZones } from '@/lib/timeZones'
 import { scrollLookupFieldToTop } from '@/lib/lookupField'
@@ -255,6 +256,13 @@ export default function CreateFreeAccountForm() {
         <WypHeader />
 
         <div className="band">
+          <BarnabyIcon
+            state="neutral"
+            line1="Welcome to Would You Please!"
+            line2="Just a name, time zone, and email, and you're ready to go."
+            size={56}
+            placement="right"
+          />
           <span className="glabel">Create Free Account</span>
           <span className="bandcluster">
             <button

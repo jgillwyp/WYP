@@ -16,7 +16,13 @@ import HelpAccountLink from './HelpAccountLink'
  */
 export default function GettingStartedHelp() {
   return (
-    <HelpTopicShell title="Getting Started">
+    <HelpTopicShell
+      title="Getting Started"
+      barnaby={{
+        line1: 'New here? Start with this one.',
+        line2: 'It walks through Main Screen, Requests, and ToDos at a glance.',
+      }}
+    >
       <p className="help-lead">
         Would You Please tracks two kinds of things: Requests you send to someone else or
         receive, and ToDos you keep for yourself. Everything lives on one Main Screen, in three

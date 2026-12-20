@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 
 import WypHeader from './WypHeader'
+import BarnabyIcon from './BarnabyIcon'
 import { supabase, getCurrentUser } from '@/lib/supabaseClient'
 import { AccountStatusSection } from './SubscriptionPanels'
 import { markLocalChecklistUsage } from '@/lib/featureUsage'
@@ -344,6 +345,13 @@ export default function SubscriptionForm() {
         <WypHeader />
 
         <div className="band">
+          <BarnabyIcon
+            state="neutral"
+            line1="Here's where your subscription actually stands."
+            line2="Cancel Renewal never cuts you off early — you keep every feature through the period you already paid for."
+            size={56}
+            placement="right"
+          />
           <span className="glabel">Account Status</span>
           <button className="btn" type="button" onClick={handleClose}>
             Close

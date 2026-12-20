@@ -6,6 +6,7 @@ import Link from 'next/link'
 
 import WypHeader from './WypHeader'
 import AppFooter from './AppFooter'
+import BarnabyIcon from './BarnabyIcon'
 import RepeatControl from './RepeatControl'
 import DateTimeField from './DateTimeField'
 import Linkified from './Linkified'
@@ -1423,6 +1424,13 @@ export default function CreateRequestForm() {
         />
 
         <div className="band">
+          <BarnabyIcon
+            state="neutral"
+            line1="Let's get this Request moving."
+            line2="Recipient, Due Date, and Description are the essentials — everything else is optional."
+            size={56}
+            placement="right"
+          />
           <span className="glabel">Create Request</span>
           <span className="bandcluster">
             <button className="btn" type="submit" form="create-request-form" disabled={saving}>
