@@ -56,8 +56,36 @@
 // edge, growing upward) before the browser ever paints the clipped guess —
 // each with its own matching pointer position and pop-in animation in
 // app/globals.css.
+//
+// Fixed same day — the first version compared against `window.innerHeight`,
+// which is the whole browser viewport, not what's actually visible: on
+// Main Screen, Barnaby's own .band sits inside .scroll (`overflow-y: auto`
+// — see app/globals.css), whose own visible box excludes the fixed
+// WypHeader above and AppFooter below. A bubble that "fit" within the full
+// window could still get clipped by .scroll's own narrower, scrolled
+// viewport, which is exactly the symptom reported ("the app is considering
+// the scrolled area under the header or footer to be part of the viewing
+// area"). findClipBounds() now walks up from the icon to the nearest
+// ancestor that actually clips (the first `overflow-y: auto/scroll/hidden`
+// it finds — .scroll itself for Main Screen's sections, or html/body's own
+// overflow:hidden, 2026-11-16, for every screen whose band sits outside any
+// scrolling container) and measures against that ancestor's own rect
+// instead of the window.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+
+function findClipBounds(start: HTMLElement | null): { top: number; bottom: number } {
+  let node = start ? start.parentElement : null
+  while (node) {
+    const overflowY = window.getComputedStyle(node).overflowY
+    if (overflowY === 'auto' || overflowY === 'scroll' || overflowY === 'hidden') {
+      const rect = node.getBoundingClientRect()
+      return { top: rect.top, bottom: rect.bottom }
+    }
+    node = node.parentElement
+  }
+  return { top: 0, bottom: window.innerHeight }
+}
 
 export type BarnabyState = 'open' | 'overdue' | 'completed' | 'neutral' | 'repeating'
 export type BarnabyItemType = 'Request' | 'ToDo'
@@ -212,9 +240,10 @@ export default function BarnabyIcon({
     if (!bubble) return
     const EDGE_MARGIN = 8
     const rect = bubble.getBoundingClientRect()
-    if (rect.top < EDGE_MARGIN) {
+    const clip = findClipBounds(containerRef.current)
+    if (rect.top < clip.top + EDGE_MARGIN) {
       Promise.resolve().then(() => setValign('top'))
-    } else if (rect.bottom > window.innerHeight - EDGE_MARGIN) {
+    } else if (rect.bottom > clip.bottom - EDGE_MARGIN) {
       Promise.resolve().then(() => setValign('bottom'))
     }
   }, [isOpen])

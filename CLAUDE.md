@@ -11436,3 +11436,27 @@ link is built only after the stack is proven on Add Contact.
   mention of the reused bubble header updated to match. `npx tsc
   --noEmit`/`npm run lint` clean. **Not yet confirmed on a real device** —
   awaiting Jim's own retest of both fixes.
+- **Real bug found in the bubble-flip fix itself, same day (2026-12-19).**
+  Jim retested: "the 2 screens were fixed for the Android. The upper/lower
+  speech bubble cutoff behavior has not changed. It seems the app is
+  considering the scrolled area under the header or footer to be part of
+  the viewing area." Exactly right — the edge-flip effect measured the
+  bubble against `window.innerHeight` (the whole browser viewport), but
+  Main Screen's own Requests/ToDos/Housekeeping/Search bands sit inside
+  `.scroll` (`overflow-y: auto`, `app/globals.css`), whose own visible box
+  excludes the fixed `WypHeader` above and `AppFooter` below — a bubble
+  that geometrically "fit" within the full window could still get clipped
+  by `.scroll`'s own narrower, scrolled viewport, which doesn't shrink or
+  grow with the bubble's own measured position the way the window does.
+  New `findClipBounds()` walks up from the icon's own container to the
+  nearest ancestor whose computed `overflow-y` is `auto`/`scroll`/`hidden`
+  and measures against *that* element's rect instead — `.scroll` itself
+  for Main Screen's four sections, or (for every other screen, whose band
+  sits outside any scrolling container) `html`/`body`'s own `overflow:
+  hidden` rule (2026-11-16), which closely matches the window after all,
+  but now for the right reason rather than an assumption. Falls back to
+  `{top: 0, bottom: window.innerHeight}` only if the walk somehow finds no
+  clipping ancestor at all (shouldn't happen given the html/body rule, but
+  a safe default rather than a thrown error). `npx tsc --noEmit`/`npm run
+  lint` clean. **Not yet confirmed on a real device** — awaiting Jim's own
+  retest.
