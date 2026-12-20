@@ -1099,7 +1099,7 @@ export default function RequestResponseForm() {
             genuinely anonymous visitor (isSignedIn false), nothing changes
             — Send is still the band's only button, exactly as it was. */}
         <div className="band">
-          <BarnabyIcon state={barnabyState} itemType="Request" size={56} placement="right" />
+          <BarnabyIcon state={barnabyState} itemType="Request" role="received" size={56} placement="right" />
           <span className="glabel">Request Response</span>
           <span className="bandcluster">
             {isSignedIn && !hasUnsentChanges && !sending ? (

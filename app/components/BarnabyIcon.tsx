@@ -40,44 +40,68 @@ import { useEffect, useRef, useState } from 'react'
 export type BarnabyState = 'open' | 'overdue' | 'completed' | 'neutral' | 'repeating'
 export type BarnabyItemType = 'Request' | 'ToDo'
 export type BarnabyPlacement = 'right' | 'left' | 'bottom'
+// Only meaningful for state 'overdue' on itemType 'Request' — 'sent' is the
+// owner's own Sent-view wording, 'received' is the recipient's (signed-in or
+// the anonymous /r/[token] link). Ignored everywhere else.
+export type BarnabyRole = 'sent' | 'received'
+
+type BarnabyMessage = { line1: string; line2: string }
 
 type BarnabyStateConfig = {
   label: string
   color: string
-  line1: (itemType: BarnabyItemType) => string
-  line2: string
+  message: (itemType: BarnabyItemType, role: BarnabyRole, todoDatesEnabled: boolean) => BarnabyMessage
 }
 
+// Per Jim's own 2026-12-19 state-taxonomy table: Open/Overdue/Neutral each
+// have a genuinely different Line 1/Line 2 depending on itemType — and
+// Overdue further splits a Request's own text by which side of the
+// conversation is looking (role), while Neutral further splits a ToDo's own
+// text by whether that ToDo even uses Due/Done Dates at all
+// (todoDatesEnabled — the account's own "Show Due/Done Dates (ToDos)"
+// toggle). Completed and Repeating are the same message for both item types,
+// so they ignore all three message() arguments.
 const BARNABY_STATES: Record<BarnabyState, BarnabyStateConfig> = {
   open: {
     label: 'On Duty',
     color: 'var(--barnaby-state-open)',
-    line1: (itemType) => `${itemType} is awaiting completion.`,
-    line2: 'Send a polite reminder if you need an update.',
+    message: (itemType) =>
+      itemType === 'ToDo'
+        ? { line1: 'ToDo is awaiting completion.', line2: 'Use the Dialog Comment to log your progress.' }
+        : { line1: 'Request is awaiting completion.', line2: 'Send a polite reminder if you need an update.' },
   },
   overdue: {
     label: 'Tick-Tock',
     color: 'var(--barnaby-state-overdue)',
-    line1: () => 'Past due—is something else needed?',
-    line2: 'You could ask a Dialog question.',
+    message: (itemType, role) => {
+      if (itemType === 'ToDo') {
+        return { line1: 'ToDo—what options are available?', line2: 'Can any lower-priority items be delayed?' }
+      }
+      return role === 'received'
+        ? { line1: 'Past due—is something else needed?', line2: 'You could ask a Dialog question.' }
+        : { line1: 'Past due—can this be rescheduled?', line2: 'You can send a Reminder.' }
+    },
   },
   completed: {
     label: 'Case Closed',
     color: 'var(--barnaby-state-completed)',
-    line1: () => 'All done! Signed, sealed, and delivered.',
-    line2: 'No further action needed.',
+    message: () => ({ line1: 'Done! Signed, sealed, and delivered.', line2: 'No further action needed.' }),
   },
   neutral: {
     label: 'At the Ready',
     color: 'var(--barnaby-state-neutral)',
-    line1: () => 'Ready—no due date set yet.',
-    line2: 'Add a due date anytime to start tracking.',
+    message: (itemType, _role, todoDatesEnabled) =>
+      itemType === 'ToDo' && !todoDatesEnabled
+        ? { line1: 'Ready—choose a Priority.', line2: 'Add a description to start tracking.' }
+        : { line1: 'Ready—no due date set yet.', line2: 'Add a due date anytime to start tracking.' },
   },
   repeating: {
     label: 'Clockwork',
     color: 'var(--barnaby-state-repeating)',
-    line1: () => 'Scheduled to repeat automatically.',
-    line2: 'Completing this creates the next one.',
+    message: () => ({
+      line1: 'Scheduled to repeat automatically.',
+      line2: 'Repeating is not affected by a Done status for this item.',
+    }),
   },
 }
 
@@ -86,15 +110,26 @@ type Props = {
   itemType?: BarnabyItemType
   size?: number
   placement?: BarnabyPlacement
+  /** Request-overdue only — which side of the conversation this view is. Defaults to 'sent' (the owner's own view). */
+  role?: BarnabyRole
+  /** ToDo-neutral only — whether this ToDo's account has "Show Due/Done Dates (ToDos)" on. Defaults to true. */
+  todoDatesEnabled?: boolean
 }
 
-export default function BarnabyIcon({ state = 'neutral', itemType = 'Request', size = 44, placement = 'right' }: Props) {
+export default function BarnabyIcon({
+  state = 'neutral',
+  itemType = 'Request',
+  size = 44,
+  placement = 'right',
+  role = 'sent',
+  todoDatesEnabled = true,
+}: Props) {
   const [isOpen, setIsOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
   const isTouchRef = useRef(false)
 
   const config = BARNABY_STATES[state] ?? BARNABY_STATES.neutral
-  const primaryText = config.line1(itemType)
+  const { line1: primaryText, line2 } = config.message(itemType, role, todoDatesEnabled)
   const isNeutral = state === 'neutral'
 
   // Close the speech bubble on a tap/click anywhere outside it — iOS,
@@ -130,7 +165,7 @@ export default function BarnabyIcon({ state = 'neutral', itemType = 'Request', s
         }}
         onClick={() => setIsOpen((prev) => !prev)}
         aria-expanded={isOpen}
-        aria-label={`Barnaby, ${config.label}: ${primaryText} ${config.line2}`}
+        aria-label={`Barnaby, ${config.label}: ${primaryText} ${line2}`}
       >
         <svg
           width={size}
@@ -233,7 +268,7 @@ export default function BarnabyIcon({ state = 'neutral', itemType = 'Request', s
           <div className={`barnaby-bubble-pointer barnaby-bubble-pointer-${placement}`} />
           <div className="barnaby-bubble-header">Barnaby &bull; {config.label}</div>
           <div className="barnaby-bubble-line1">{primaryText}</div>
-          <div className="barnaby-bubble-line2">{config.line2}</div>
+          <div className="barnaby-bubble-line2">{line2}</div>
         </div>
       )}
     </div>

@@ -1193,7 +1193,7 @@ export default function ResponseDetailForm() {
         />
 
         <div className="band">
-          <BarnabyIcon state={barnabyState} itemType="Request" size={56} placement="right" />
+          <BarnabyIcon state={barnabyState} itemType="Request" role="received" size={56} placement="right" />
           <span className="glabel">Response Detail</span>
           <span className="bandcluster">
             <button className="btn" type="submit" form="response-detail-form" disabled={sending || (!hasChanges && !contentChanged)}>

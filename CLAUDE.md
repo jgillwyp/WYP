@@ -11261,3 +11261,56 @@ link is built only after the stack is proven on Add Contact.
   yet, so Barnaby would only ever show Neutral there, nothing useful to
   evaluate. `npx tsc --noEmit`/`npm run lint` clean. No mockup — same as
   the trial itself.
+- **Barnaby's own messaging made Request/ToDo- and viewer-aware, per Jim's
+  own state-taxonomy table (2026-12-19), same day as the rollout above; a
+  screen-by-screen prompt draft for every other screen reviewed and
+  trimmed down to its own open questions.** Jim pasted the full five-state
+  table (plus a color-coded reference image) showing that three of the
+  five states — Open, Overdue, Neutral — carry genuinely different Line
+  1/Line 2 text depending on item type, and that Overdue further splits a
+  Request's own text by SENT (the owner's own view) vs. RECEIVED (the
+  recipient's), while Neutral further splits a ToDo's own text by whether
+  that account's "Show Due/Done Dates (ToDos)" toggle is on at all.
+  `BARNABY_STATES`' old `line1(itemType)`/static `line2` shape in
+  `BarnabyIcon.tsx` was rebuilt into one `message(itemType, role,
+  todoDatesEnabled)` function per state, returning both lines together —
+  Completed and Repeating ignore all three arguments (same message either
+  way, per Jim's own table), Open/Overdue/Neutral branch on them. Two new
+  props, both optional with safe defaults so none of the trial's own
+  earlier call sites broke: `role?: 'sent' | 'received'` (meaningful only
+  for Request-Overdue, default `'sent'`) and `todoDatesEnabled?: boolean`
+  (meaningful only for ToDo-Neutral, default `true`). Wired at all four
+  live call sites: `RequestDetailForm.tsx` passes `role="sent"` (the
+  owner's own view), `ResponseDetailForm.tsx`/`RequestResponseForm.tsx`
+  both pass `role="received"`, and `TodoDetailForm.tsx` passes
+  `todoDatesEnabled={todoDatesEnabled}` — its own existing local variable,
+  already used to decide `barnabyState` itself, now also threaded into the
+  message lookup so the two stay in sync. Two small wording corrections
+  made from Jim's literal pasted text at the same time: Completed's Line 1
+  dropped its leading "All" ("Done! Signed, sealed, and delivered.," not
+  "All done!..."), and Repeating's Line 2 changed from the trial's own
+  placeholder ("Completing this creates the next one.") to Jim's actual
+  text ("Repeating is not affected by a Done status for this item.").
+  **Separately, the screen-by-screen Neutral-Barnaby draft doc
+  (`docs/WYP_Barnaby_Screen_Prompts_Draft.md`) was updated to Jim's own
+  edited version** — he removed the Admin screens, the two dev/demo
+  utility pages, and the pre-authentication Login screen outright (not
+  just flagged optional, as the first draft had them), and split Main
+  Screen from one combined row into four section-level rows (Requests/
+  ToDos/Housekeeping/Search), confirming the screen's own logo/title band
+  does **not** get a Barnaby. Both of those were open questions in the
+  first draft — now resolved and reflected directly in the document, with
+  the two genuinely still-open questions (bubble header wording;
+  placement/size consistency) kept. The document's own "Already live"
+  reference table also gained the new Request/ToDo/SENT/RECEIVED/
+  ToDo-dates breakdown table, so it documents what's actually live rather
+  than the single flat description it had before. **Still a pure draft —
+  nothing in the "to be built" portion of the document (every Neutral-
+  Barnaby screen) is wired into code yet**; only the four already-live
+  screens' own existing messaging was touched this batch. `npx tsc
+  --noEmit`/`npm run lint` clean. **Flagged, not acted on**: Jim's own
+  edited copy of the prompt draft was saved to disk at `docs/
+  WYP_Barnaby_Screen_Prompts_Draft modified.md` (untracked) rather than
+  overwriting the original file directly — left in place rather than
+  silently deleted, since it was never committed; ask Jim whether to
+  remove it now that its content has been folded into the canonical file.

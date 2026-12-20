@@ -1318,7 +1318,7 @@ export default function TodoDetailForm() {
         />
 
         <div className="band">
-          <BarnabyIcon state={barnabyState} itemType="ToDo" size={56} placement="right" />
+          <BarnabyIcon state={barnabyState} itemType="ToDo" todoDatesEnabled={todoDatesEnabled} size={56} placement="right" />
           <span className="glabel">ToDo Detail</span>
           <span className="bandcluster">
             <button className="btn" type="submit" form="todo-detail-form" disabled={saving || (!hasChanges && !contentChanged)}>
