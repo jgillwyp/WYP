@@ -38,7 +38,7 @@ Open/Overdue/Neutral, by the finer-grained nuances below:
 
 | State | Request (sent) | Request (received) | ToDo |
 |---|---|---|---|
-| Open | "Request is awaiting completion." / "Send a polite reminder if you need an update." | *(same as sent)* | "ToDo is awaiting completion." / "Use the Dialog Comment to log your progress." |
+| Open | "Request is awaiting completion." / "Send a polite reminder if you need an update." | "Request is awaiting completion." / "Ask a Dialog Question if needed." | "ToDo is awaiting completion." / "Use the Dialog Comment to log your progress." |
 | Overdue | "Past due—can this be rescheduled?" / "You can send a Reminder." | "Past due—is something else needed?" / "You could ask a Dialog question." | "ToDo—what options are available?" / "Can any lower-priority items be delayed?" |
 | Completed | "Done! Signed, sealed, and delivered." / "No further action needed." | *(same)* | *(same)* |
 | Neutral | "Ready—no due date set yet." / "Add a due date anytime to start tracking." | *(same)* | Same as Request **if** Due/Done Dates are on for ToDos; "Ready—choose a Priority." / "Add a description to start tracking." if that account toggle is off. |

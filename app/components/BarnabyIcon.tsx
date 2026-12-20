@@ -74,6 +74,12 @@ import { useEffect, useRef, useState } from 'react'
 
 const EDGE_MARGIN = 8
 const ESTIMATED_BUBBLE_HEIGHT = 130
+// The closed beak's own tip sits at SVG y=29.5 in a 115-unit-tall viewBox
+// (true for both the neutral 105×115 and the five-state 120×115 variants —
+// only the width differs). Used below to compute exactly where the
+// pointer should sit, in real pixels, for whatever icon size is actually
+// rendered — not a guessed constant tied to one specific `size` prop value.
+const BEAK_Y_FRACTION = 29.5 / 115
 
 function findClipBounds(start: HTMLElement | null): { top: number; bottom: number } {
   let node = start ? start.parentElement : null
@@ -91,6 +97,15 @@ function findClipBounds(start: HTMLElement | null): { top: number; bottom: numbe
 function computeBubblePosition(iconEl: HTMLElement): {
   valign: 'center' | 'top' | 'bottom'
   maxHeight: number
+  // Exact pixel offset for the pointer, in 'top'/'bottom' valign only —
+  // 'center' keeps its existing CSS percentage (app/globals.css), which
+  // approximates well enough there since the bubble's own real height
+  // isn't known at this point. 'top'/'bottom' anchor the bubble to a
+  // *known* reference (the icon's own top/bottom edge), so the pointer's
+  // exact distance from the beak is computable directly from the icon's
+  // own real rendered height — no guessed constant that only happens to
+  // match one specific `size` prop value.
+  pointerOffset: number | null
 } {
   const iconRect = iconEl.getBoundingClientRect()
   const clip = findClipBounds(iconEl)
@@ -102,7 +117,17 @@ function computeBubblePosition(iconEl: HTMLElement): {
     valign = 'bottom'
   }
   const maxHeight = Math.max(60, clip.bottom - clip.top - EDGE_MARGIN * 2)
-  return { valign, maxHeight }
+  // The bubble is pinned 4px outside the icon's own edge in both
+  // directions (app/globals.css's .barnaby-valign-top/-bottom, `top:-4px`/
+  // `bottom:-4px`) — the +4/-4 below cancels that offset back out so the
+  // pointer lands on the beak's own real screen position either way.
+  let pointerOffset: number | null = null
+  if (valign === 'top') {
+    pointerOffset = iconRect.height * BEAK_Y_FRACTION + 4
+  } else if (valign === 'bottom') {
+    pointerOffset = iconRect.height * (1 - BEAK_Y_FRACTION) - 4
+  }
+  return { valign, maxHeight, pointerOffset }
 }
 
 export type BarnabyState = 'open' | 'overdue' | 'completed' | 'neutral' | 'repeating'
@@ -133,10 +158,14 @@ const BARNABY_STATES: Record<BarnabyState, BarnabyStateConfig> = {
   open: {
     label: 'On Duty',
     color: 'var(--barnaby-state-open)',
-    message: (itemType) =>
-      itemType === 'ToDo'
-        ? { line1: 'ToDo is awaiting completion.', line2: 'Use the Dialog Comment to log your progress.' }
-        : { line1: 'Request is awaiting completion.', line2: 'Send a polite reminder if you need an update.' },
+    message: (itemType, role) => {
+      if (itemType === 'ToDo') {
+        return { line1: 'ToDo is awaiting completion.', line2: 'Use the Dialog Comment to log your progress.' }
+      }
+      return role === 'received'
+        ? { line1: 'Request is awaiting completion.', line2: 'Ask a Dialog Question if needed.' }
+        : { line1: 'Request is awaiting completion.', line2: 'Send a polite reminder if you need an update.' }
+    },
   },
   overdue: {
     label: 'Tick-Tock',
@@ -227,15 +256,20 @@ export default function BarnabyIcon({
   // no way to read it. null (no cap) in the ordinary case, where the
   // bubble's natural height is nowhere near the available room.
   const [maxHeight, setMaxHeight] = useState<number | null>(null)
+  // Exact pixel offset for the pointer in 'top'/'bottom' valign — see
+  // computeBubblePosition()'s own comment. null in 'center' valign, which
+  // keeps the CSS-driven approximation instead (app/globals.css).
+  const [pointerOffset, setPointerOffset] = useState<number | null>(null)
 
-  // Decides valign/maxHeight from the icon's own geometry before the bubble
-  // ever opens, then opens it — a single state commit, so the bubble's
-  // first-ever paint already reflects its final position.
+  // Decides valign/maxHeight/pointerOffset from the icon's own geometry
+  // before the bubble ever opens, then opens it — a single state commit,
+  // so the bubble's first-ever paint already reflects its final position.
   function openBubble() {
     if (containerRef.current) {
       const position = computeBubblePosition(containerRef.current)
       setValign(position.valign)
       setMaxHeight(position.maxHeight)
+      setPointerOffset(position.pointerOffset)
     }
     setIsOpen(true)
   }
@@ -383,7 +417,16 @@ export default function BarnabyIcon({
           className={`barnaby-bubble barnaby-bubble-${placement} barnaby-valign-${valign}`}
           style={maxHeight != null ? { maxHeight, overflowY: 'auto' } : undefined}
         >
-          <div className={`barnaby-bubble-pointer barnaby-bubble-pointer-${placement} barnaby-valign-${valign}`} />
+          <div
+            className={`barnaby-bubble-pointer barnaby-bubble-pointer-${placement} barnaby-valign-${valign}`}
+            style={
+              valign === 'top' && pointerOffset != null
+                ? { top: pointerOffset }
+                : valign === 'bottom' && pointerOffset != null
+                  ? { top: 'auto', bottom: pointerOffset }
+                  : undefined
+            }
+          />
           <div className="barnaby-bubble-header">Barnaby &bull; {config.label}</div>
           <div className="barnaby-bubble-line1">{primaryText}</div>
           <div className="barnaby-bubble-line2">{line2}</div>

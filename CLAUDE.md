@@ -11506,3 +11506,32 @@ link is built only after the stack is proven on Add Contact.
   clipping-ancestor logic (same-day fix above) is unchanged, just called
   earlier. `npx tsc --noEmit`/`npm run lint` clean. **Not yet confirmed on
   a real device** — awaiting Jim's own retest.
+- **Response Detail's Open-state wording fixed; pointer's 'bottom'-valign
+  offset was a real, computable ~24px miss — both same day (2026-12-19).**
+  Jim, with a screenshot of this file's own reference table: a Request's
+  recipient-side Open state (Response Detail, `role="received"`) was
+  reading the owner's own "Send a polite reminder if you need an update."
+  — nonsensical from a recipient's own perspective, who has no one to
+  remind. `BARNABY_STATES.open` had never branched on `role` at all
+  (only Overdue did) — fixed to match Jim's own corrected text: "Ask a
+  Dialog Question if needed." for `role === 'received'`, Line 1 and the
+  `sent`/ToDo branches unchanged. Draft doc's own reference table updated
+  to match (previously claimed Open was `*(same as sent)*` for Received).
+  Separately, Jim reported the bubble's pointer/tail "lost" its connection
+  to the beak — re-derived the exact geometry rather than guess again:
+  the beak's own tip sits at a fixed, known fraction of the icon's SVG
+  viewBox (y=29.5 of 115, true for both viewBox variants), so for 'top'/
+  'bottom' valign (anchored to the icon's own known edge, unlike 'center',
+  whose exact position depends on the bubble's own not-yet-known height)
+  the pointer's exact offset is computable directly from the icon's real
+  rendered height, not a guessed constant. The 'bottom' case's old guess
+  (14px) was ~24px off from the computed value (~38px for the 56px icon
+  size used everywhere) — large enough, relative to the pointer's own
+  12-17px size, to read as disconnected from the icon entirely, matching
+  "lost." `computeBubblePosition()` now returns a `pointerOffset` applied
+  as an inline style (overriding the CSS approximation) for 'top'/'bottom'
+  only; 'center' keeps the existing CSS percentage, since its own exact
+  position depends on the bubble's real height, still not measured under
+  the proactive-decision approach. `npx tsc --noEmit`/`npm run lint`
+  clean. **Not yet confirmed on a real device** — awaiting Jim's own
+  retest of both fixes.
