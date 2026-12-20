@@ -17,7 +17,7 @@ they have their own dynamic, five-state content instead.
 either should change:**
 
 1. **Bubble header wording.** Every Neutral screen reuses the existing
-   header, "Barnaby • At the Ready" — no per-screen custom header was
+   header, "Barnaby • Available" — no per-screen custom header was
    written.
 2. **Placement/size.** Every screen uses `placement="right"`,
    `size={56}`, matching the four status-aware screens.

@@ -374,7 +374,7 @@ export default function PrivateCategoriesList() {
         {editing && (
           <>
             <div className="scrim" onClick={closeEdit} />
-            <div className="modal" role="dialog" aria-modal="true" aria-labelledby="editcat-title">
+            <div className="modal category-modal" role="dialog" aria-modal="true" aria-labelledby="editcat-title">
               <p className="modal-title" id="editcat-title">
                 Edit Category
               </p>

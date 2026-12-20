@@ -43,8 +43,21 @@
 // that behaves identically for mouse, touch, and pen, which matters here
 // since the open/close trigger itself also has to work the same way across
 // a desktop hover, an iOS WKWebView tap, and an Android WebView tap.
+//
+// Edge-aware bubble flip (2026-12-19, real-device report): the bubble's
+// ordinary vertical-centered-on-the-icon positioning clips off the top of
+// the viewport for a Barnaby sitting right under a fixed header, or off the
+// bottom for one near the end of a scrolled screen — worse on a phone than
+// a desktop, since there's so much less vertical headroom either side of
+// the icon to begin with. A `useLayoutEffect` measures the bubble's actual
+// rendered position the instant it opens and, only if the default 'center'
+// guess would clip, re-renders with 'top' (pinned to the icon's own top
+// edge, growing downward) or 'bottom' (pinned to the icon's own bottom
+// edge, growing upward) before the browser ever paints the clipped guess —
+// each with its own matching pointer position and pop-in animation in
+// app/globals.css.
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 export type BarnabyState = 'open' | 'overdue' | 'completed' | 'neutral' | 'repeating'
 export type BarnabyItemType = 'Request' | 'ToDo'
@@ -97,7 +110,7 @@ const BARNABY_STATES: Record<BarnabyState, BarnabyStateConfig> = {
     message: () => ({ line1: 'Done! Signed, sealed, and delivered.', line2: 'No further action needed.' }),
   },
   neutral: {
-    label: 'At the Ready',
+    label: 'Available',
     color: 'var(--barnaby-state-neutral)',
     message: (itemType, _role, todoDatesEnabled) =>
       itemType === 'ToDo' && !todoDatesEnabled
@@ -147,7 +160,18 @@ export default function BarnabyIcon({
 }: Props) {
   const [isOpen, setIsOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
+  const bubbleRef = useRef<HTMLDivElement>(null)
   const isTouchRef = useRef(false)
+  // Which edge the bubble is pinned to, so it never gets clipped by the top
+  // or bottom of the viewport on a screen whose own band sits close to
+  // either edge (e.g. right under a fixed header, or scrolled near the
+  // bottom). 'center' is the ordinary vertically-centered-on-the-icon case;
+  // 'top'/'bottom' pin the bubble to the icon's own top/bottom edge instead,
+  // so it only ever grows away from whichever edge is actually tight on
+  // room. Re-measured fresh every time the bubble opens (useLayoutEffect, so
+  // the flip — if needed — lands before the browser ever paints the
+  // 'center' guess).
+  const [valign, setValign] = useState<'center' | 'top' | 'bottom'>('center')
 
   const config = BARNABY_STATES[state] ?? BARNABY_STATES.neutral
   const computedMessage = config.message(itemType, role, todoDatesEnabled)
@@ -166,6 +190,33 @@ export default function BarnabyIcon({
     }
     document.addEventListener('pointerdown', handleOutsidePress)
     return () => document.removeEventListener('pointerdown', handleOutsidePress)
+  }, [isOpen])
+
+  // Flip the bubble off the viewport edge it would otherwise clip against.
+  // Starts from 'center' (the common case) on every open, measures the
+  // actual rendered bubble before paint, and switches to 'top' (pins the
+  // bubble to the icon's own top edge, growing downward) or 'bottom' (pins
+  // to the icon's own bottom edge, growing upward) only if that first guess
+  // would have clipped.
+  useLayoutEffect(() => {
+    if (!isOpen) {
+      // Deferred one microtask — same react-hooks/set-state-in-effect-
+      // satisfying pattern already used elsewhere in this codebase (e.g.
+      // CreateRequestForm.tsx's voiceSupported) — still flushes before the
+      // browser's next paint, so this never shows a visible flash of the
+      // wrong alignment.
+      Promise.resolve().then(() => setValign('center'))
+      return
+    }
+    const bubble = bubbleRef.current
+    if (!bubble) return
+    const EDGE_MARGIN = 8
+    const rect = bubble.getBoundingClientRect()
+    if (rect.top < EDGE_MARGIN) {
+      Promise.resolve().then(() => setValign('top'))
+    } else if (rect.bottom > window.innerHeight - EDGE_MARGIN) {
+      Promise.resolve().then(() => setValign('bottom'))
+    }
   }, [isOpen])
 
   return (
@@ -287,8 +338,12 @@ export default function BarnabyIcon({
       </button>
 
       {isOpen && (
-        <div role="tooltip" className={`barnaby-bubble barnaby-bubble-${placement}`}>
-          <div className={`barnaby-bubble-pointer barnaby-bubble-pointer-${placement}`} />
+        <div
+          ref={bubbleRef}
+          role="tooltip"
+          className={`barnaby-bubble barnaby-bubble-${placement} barnaby-valign-${valign}`}
+        >
+          <div className={`barnaby-bubble-pointer barnaby-bubble-pointer-${placement} barnaby-valign-${valign}`} />
           <div className="barnaby-bubble-header">Barnaby &bull; {config.label}</div>
           <div className="barnaby-bubble-line1">{primaryText}</div>
           <div className="barnaby-bubble-line2">{line2}</div>

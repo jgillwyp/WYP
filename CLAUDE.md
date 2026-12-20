@@ -11382,3 +11382,57 @@ link is built only after the stack is proven on Add Contact.
   actually used (never explicitly confirmed, just proceeded with on "go
   ahead") rather than left open. `npx tsc --noEmit`/`npm run lint` clean
   across all 20 files.
+- **Two real bugs from the first full-rollout phone pass, plus a wording
+  change, same day (2026-12-19).** Jim, pasting two Android screenshots:
+  "A couple of screens on the Android didn't seem right... I noticed that
+  when Barnaby was at the top of the display area or at the bottom, the
+  speech bubble cut off its top or bottom. Could the viewing area when
+  Barnaby is at the top/bottom result in the speech bubble being below or
+  above Barnaby?" (1) **Bubble edge-flip, `BarnabyIcon.tsx`**. Every
+  Neutral screen's bubble always vertically centered on the icon
+  (`top:45%`, `translateY(-50%)`) — fine mid-screen, but a Barnaby sitting
+  right under a fixed header (or near the end of a scrolled screen) had
+  nowhere near half the bubble's own height of room on that side, clipping
+  it against the real viewport edge. New `useLayoutEffect` measures the
+  bubble's actual `getBoundingClientRect()` the instant it opens (starting
+  from the ordinary centered guess) and, only if that guess would clip,
+  flips to a new `valign` state — `'top'` (pins the bubble to the icon's
+  own top edge, growing downward) or `'bottom'` (pins to the icon's own
+  bottom edge, growing upward) — before the browser ever paints the
+  clipped guess, same "measure then correct before paint" shape as any
+  floating-UI collision-detection library, just hand-rolled for this one
+  component rather than a new dependency. Hit the established
+  `react-hooks/set-state-in-effect` lint rule on the first pass (flagged
+  an unconditional `setValign` call inside the effect) — fixed the same
+  way this codebase already does elsewhere (`CreateRequestForm.tsx`'s own
+  `voiceSupported`): deferred one microtask, which still flushes before
+  the browser's next paint, so there's no visible flash of the wrong
+  alignment. New `app/globals.css` rules split the old single
+  `.barnaby-bubble-right`/`-left` positioning into a horizontal-offset-only
+  base plus three `.barnaby-valign-{center,top,bottom}` modifiers (own
+  `top`/`bottom`, `transform-origin`, and a matching keyframe — only
+  `'center'` needs a baked-in `translateY(-50%)` in its keyframe, since
+  `'top'`/`'bottom'` position via plain `top`/`bottom` with no transform at
+  all), and the pointer diamond's own vertical position follows the same
+  three-way split so it still points roughly at the icon regardless of
+  which edge the bubble is pinned to. `.barnaby-bubble-bottom` (the
+  `placement="bottom"` option, unused anywhere in the live app) is
+  untouched — this fix only applies to `right`/`left` placement, the only
+  one any screen actually uses. (2) **Private Categories' Edit Category
+  dialog, real and separate from Barnaby** — its own content (Category
+  Name, Inactive's checkbox + explanatory paragraph, the In Use/Delete
+  Category row) is tall enough that plain `.modal`'s `top:34%` centering
+  pushed its top edge above y:0 on a short Android phone, clipping
+  "Category Name" under the status bar — the same bug class already fixed
+  for the Feedback and Advanced Search Filters dialogs (2026-11-15/23).
+  New `.category-modal` (`app/globals.css`) is the identical top-anchored,
+  safe-area-aware pattern as `.feedback-modal`, applied via
+  `PrivateCategoriesList.tsx`'s own Edit Category modal only — Add
+  Category's own modal (just one field) is much shorter and was never
+  reported as clipped, so left on plain `.modal`. (3) **Wording**, mid-
+  batch: "the state/phrase 'at the Ready' would be improved by changing it
+  to 'Available'" — the Neutral state's own `label` in `BARNABY_STATES`
+  changed from `'At the Ready'` to `'Available'`; the draft doc's own
+  mention of the reused bubble header updated to match. `npx tsc
+  --noEmit`/`npm run lint` clean. **Not yet confirmed on a real device** —
+  awaiting Jim's own retest of both fixes.
