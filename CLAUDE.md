@@ -11460,3 +11460,21 @@ link is built only after the stack is proven on Add Contact.
   a safe default rather than a thrown error). `npx tsc --noEmit`/`npm run
   lint` clean. **Not yet confirmed on a real device** — awaiting Jim's own
   retest.
+- **Max-height safety net added under the flip, same day (2026-12-19).**
+  Jim, pasting two Windows screenshots of a browser window resized far
+  shorter than any real phone ("extreme tests... it would be nice to avoid
+  the bubble text being cut off"): the Search section's bubble (near the
+  bottom of Main Screen's own `.scroll`) still trailed off mid-sentence.
+  The clip-bounds fix picks the *better* of two edges to pin against, but
+  in a clip box genuinely shorter than the bubble's own natural height,
+  neither edge actually has enough room — the chosen one just clips
+  slightly less badly. New `maxHeight` state, computed alongside `valign`
+  in the same measurement effect: capped to the clip box's own total
+  available height (`clip.bottom - clip.top`, minus margin), applied as an
+  inline `maxHeight` + `overflow-y: auto` on the bubble whenever it's set.
+  In the ordinary case (any real phone) the bubble's natural ~90–110px is
+  nowhere near this cap, so it never visibly binds; only a window resized
+  shorter than that now scrolls internally instead of silently clipping
+  text with no way to read the rest. `npx tsc --noEmit`/`npm run lint`
+  clean. **Not yet confirmed on a real device** — awaiting Jim's own
+  retest.

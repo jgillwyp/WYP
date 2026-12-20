@@ -71,6 +71,14 @@
 // overflow:hidden, 2026-11-16, for every screen whose band sits outside any
 // scrolling container) and measures against that ancestor's own rect
 // instead of the window.
+//
+// Same day, a second real-device report ("extreme tests" — a desktop
+// browser window resized far shorter than any real phone): even the
+// best-chosen edge can still be shorter than the bubble's own natural
+// height in a genuinely too-short clip box. The bubble's own max-height is
+// now always capped to whatever room the clip box actually has (internal
+// `overflow-y: auto` when it binds), so the rest of the text stays
+// reachable by scrolling rather than silently rendered past the boundary.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
@@ -200,6 +208,16 @@ export default function BarnabyIcon({
   // the flip — if needed — lands before the browser ever paints the
   // 'center' guess).
   const [valign, setValign] = useState<'center' | 'top' | 'bottom'>('center')
+  // A safety net under the flip above: in a genuinely too-short clip box
+  // (a resized browser window far shorter than any real phone — see the
+  // "extreme test" report this was built for), even the best-chosen edge
+  // to pin against can still be less tall than the bubble's own natural
+  // content height. Capped to whatever room the clip box actually has and
+  // made internally scrollable, so the rest of the text is always still
+  // reachable rather than silently rendered past the clip boundary with
+  // no way to read it. null (no cap) in the ordinary case, where the
+  // bubble's natural height is nowhere near the available room.
+  const [maxHeight, setMaxHeight] = useState<number | null>(null)
 
   const config = BARNABY_STATES[state] ?? BARNABY_STATES.neutral
   const computedMessage = config.message(itemType, role, todoDatesEnabled)
@@ -233,7 +251,10 @@ export default function BarnabyIcon({
       // CreateRequestForm.tsx's voiceSupported) — still flushes before the
       // browser's next paint, so this never shows a visible flash of the
       // wrong alignment.
-      Promise.resolve().then(() => setValign('center'))
+      Promise.resolve().then(() => {
+        setValign('center')
+        setMaxHeight(null)
+      })
       return
     }
     const bubble = bubbleRef.current
@@ -241,11 +262,20 @@ export default function BarnabyIcon({
     const EDGE_MARGIN = 8
     const rect = bubble.getBoundingClientRect()
     const clip = findClipBounds(containerRef.current)
+    let nextValign: 'center' | 'top' | 'bottom' = 'center'
     if (rect.top < clip.top + EDGE_MARGIN) {
-      Promise.resolve().then(() => setValign('top'))
+      nextValign = 'top'
     } else if (rect.bottom > clip.bottom - EDGE_MARGIN) {
-      Promise.resolve().then(() => setValign('bottom'))
+      nextValign = 'bottom'
     }
+    // Whatever edge it's pinned to, the bubble can never physically exceed
+    // the clip box's own total height — cap it there regardless, so even a
+    // too-short clip box scrolls internally instead of clipping invisibly.
+    const available = Math.max(60, clip.bottom - clip.top - EDGE_MARGIN * 2)
+    Promise.resolve().then(() => {
+      setValign(nextValign)
+      setMaxHeight(available)
+    })
   }, [isOpen])
 
   return (
@@ -371,6 +401,7 @@ export default function BarnabyIcon({
           ref={bubbleRef}
           role="tooltip"
           className={`barnaby-bubble barnaby-bubble-${placement} barnaby-valign-${valign}`}
+          style={maxHeight != null ? { maxHeight, overflowY: 'auto' } : undefined}
         >
           <div className={`barnaby-bubble-pointer barnaby-bubble-pointer-${placement} barnaby-valign-${valign}`} />
           <div className="barnaby-bubble-header">Barnaby &bull; {config.label}</div>
