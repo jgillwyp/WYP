@@ -44,43 +44,36 @@
 // since the open/close trigger itself also has to work the same way across
 // a desktop hover, an iOS WKWebView tap, and an Android WebView tap.
 //
-// Edge-aware bubble flip (2026-12-19, real-device report): the bubble's
-// ordinary vertical-centered-on-the-icon positioning clips off the top of
-// the viewport for a Barnaby sitting right under a fixed header, or off the
-// bottom for one near the end of a scrolled screen — worse on a phone than
-// a desktop, since there's so much less vertical headroom either side of
-// the icon to begin with. A `useLayoutEffect` measures the bubble's actual
-// rendered position the instant it opens and, only if the default 'center'
-// guess would clip, re-renders with 'top' (pinned to the icon's own top
-// edge, growing downward) or 'bottom' (pinned to the icon's own bottom
-// edge, growing upward) before the browser ever paints the clipped guess —
-// each with its own matching pointer position and pop-in animation in
-// app/globals.css.
+// Edge-aware bubble position (2026-12-19, real-device reports): the
+// bubble's ordinary vertical-centered-on-the-icon positioning clips off
+// the top of the viewport for a Barnaby sitting right under a fixed
+// header, or off the bottom for one near the end of a scrolled screen.
+// findClipBounds() walks up from the icon to the nearest ancestor that
+// actually clips (the first `overflow-y: auto/scroll/hidden` it finds —
+// .scroll itself for Main Screen's sections, whose own visible box
+// excludes the fixed WypHeader/AppFooter either side of it, or html/
+// body's own overflow:hidden, 2026-11-16, for every screen whose band
+// sits outside any scrolling container) rather than assuming the whole
+// browser window is the visible area.
 //
-// Fixed same day — the first version compared against `window.innerHeight`,
-// which is the whole browser viewport, not what's actually visible: on
-// Main Screen, Barnaby's own .band sits inside .scroll (`overflow-y: auto`
-// — see app/globals.css), whose own visible box excludes the fixed
-// WypHeader above and AppFooter below. A bubble that "fit" within the full
-// window could still get clipped by .scroll's own narrower, scrolled
-// viewport, which is exactly the symptom reported ("the app is considering
-// the scrolled area under the header or footer to be part of the viewing
-// area"). findClipBounds() now walks up from the icon to the nearest
-// ancestor that actually clips (the first `overflow-y: auto/scroll/hidden`
-// it finds — .scroll itself for Main Screen's sections, or html/body's own
-// overflow:hidden, 2026-11-16, for every screen whose band sits outside any
-// scrolling container) and measures against that ancestor's own rect
-// instead of the window.
-//
-// Same day, a second real-device report ("extreme tests" — a desktop
-// browser window resized far shorter than any real phone): even the
-// best-chosen edge can still be shorter than the bubble's own natural
-// height in a genuinely too-short clip box. The bubble's own max-height is
-// now always capped to whatever room the clip box actually has (internal
-// `overflow-y: auto` when it binds), so the rest of the text stays
-// reachable by scrolling rather than silently rendered past the boundary.
+// Originally built as a two-pass "render at 'center', measure the actual
+// bubble, correct before paint" useLayoutEffect — reverted the same day:
+// Jim reported the bubble visibly animating/stepping through more than
+// one position rather than landing directly on its final one ("it would
+// be nice... could it jump to approximately one of the three settings").
+// The position is now decided proactively, from the icon's own geometry,
+// in the same click/hover handler that sets isOpen — so the bubble's
+// first-ever paint already reflects its final valign/maxHeight, with
+// nothing to correct after the fact. ESTIMATED_BUBBLE_HEIGHT is a
+// deliberately generous guess (this component never needs pixel-exact
+// precision here, only a directionally correct flip decision) rather
+// than the bubble's own real height, which isn't knowable before it's
+// rendered at all under this proactive approach.
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+
+const EDGE_MARGIN = 8
+const ESTIMATED_BUBBLE_HEIGHT = 130
 
 function findClipBounds(start: HTMLElement | null): { top: number; bottom: number } {
   let node = start ? start.parentElement : null
@@ -93,6 +86,23 @@ function findClipBounds(start: HTMLElement | null): { top: number; bottom: numbe
     node = node.parentElement
   }
   return { top: 0, bottom: window.innerHeight }
+}
+
+function computeBubblePosition(iconEl: HTMLElement): {
+  valign: 'center' | 'top' | 'bottom'
+  maxHeight: number
+} {
+  const iconRect = iconEl.getBoundingClientRect()
+  const clip = findClipBounds(iconEl)
+  const iconCenterY = iconRect.top + iconRect.height / 2
+  let valign: 'center' | 'top' | 'bottom' = 'center'
+  if (iconCenterY - ESTIMATED_BUBBLE_HEIGHT / 2 < clip.top + EDGE_MARGIN) {
+    valign = 'top'
+  } else if (iconCenterY + ESTIMATED_BUBBLE_HEIGHT / 2 > clip.bottom - EDGE_MARGIN) {
+    valign = 'bottom'
+  }
+  const maxHeight = Math.max(60, clip.bottom - clip.top - EDGE_MARGIN * 2)
+  return { valign, maxHeight }
 }
 
 export type BarnabyState = 'open' | 'overdue' | 'completed' | 'neutral' | 'repeating'
@@ -196,7 +206,6 @@ export default function BarnabyIcon({
 }: Props) {
   const [isOpen, setIsOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
-  const bubbleRef = useRef<HTMLDivElement>(null)
   const isTouchRef = useRef(false)
   // Which edge the bubble is pinned to, so it never gets clipped by the top
   // or bottom of the viewport on a screen whose own band sits close to
@@ -204,11 +213,11 @@ export default function BarnabyIcon({
   // bottom). 'center' is the ordinary vertically-centered-on-the-icon case;
   // 'top'/'bottom' pin the bubble to the icon's own top/bottom edge instead,
   // so it only ever grows away from whichever edge is actually tight on
-  // room. Re-measured fresh every time the bubble opens (useLayoutEffect, so
-  // the flip — if needed — lands before the browser ever paints the
-  // 'center' guess).
+  // room. Decided once, proactively, in openBubble() below — see this
+  // file's own header comment for why that replaced an earlier
+  // measure-after-render approach.
   const [valign, setValign] = useState<'center' | 'top' | 'bottom'>('center')
-  // A safety net under the flip above: in a genuinely too-short clip box
+  // A safety net alongside the flip above: in a genuinely too-short clip box
   // (a resized browser window far shorter than any real phone — see the
   // "extreme test" report this was built for), even the best-chosen edge
   // to pin against can still be less tall than the bubble's own natural
@@ -218,6 +227,18 @@ export default function BarnabyIcon({
   // no way to read it. null (no cap) in the ordinary case, where the
   // bubble's natural height is nowhere near the available room.
   const [maxHeight, setMaxHeight] = useState<number | null>(null)
+
+  // Decides valign/maxHeight from the icon's own geometry before the bubble
+  // ever opens, then opens it — a single state commit, so the bubble's
+  // first-ever paint already reflects its final position.
+  function openBubble() {
+    if (containerRef.current) {
+      const position = computeBubblePosition(containerRef.current)
+      setValign(position.valign)
+      setMaxHeight(position.maxHeight)
+    }
+    setIsOpen(true)
+  }
 
   const config = BARNABY_STATES[state] ?? BARNABY_STATES.neutral
   const computedMessage = config.message(itemType, role, todoDatesEnabled)
@@ -238,53 +259,13 @@ export default function BarnabyIcon({
     return () => document.removeEventListener('pointerdown', handleOutsidePress)
   }, [isOpen])
 
-  // Flip the bubble off the viewport edge it would otherwise clip against.
-  // Starts from 'center' (the common case) on every open, measures the
-  // actual rendered bubble before paint, and switches to 'top' (pins the
-  // bubble to the icon's own top edge, growing downward) or 'bottom' (pins
-  // to the icon's own bottom edge, growing upward) only if that first guess
-  // would have clipped.
-  useLayoutEffect(() => {
-    if (!isOpen) {
-      // Deferred one microtask — same react-hooks/set-state-in-effect-
-      // satisfying pattern already used elsewhere in this codebase (e.g.
-      // CreateRequestForm.tsx's voiceSupported) — still flushes before the
-      // browser's next paint, so this never shows a visible flash of the
-      // wrong alignment.
-      Promise.resolve().then(() => {
-        setValign('center')
-        setMaxHeight(null)
-      })
-      return
-    }
-    const bubble = bubbleRef.current
-    if (!bubble) return
-    const EDGE_MARGIN = 8
-    const rect = bubble.getBoundingClientRect()
-    const clip = findClipBounds(containerRef.current)
-    let nextValign: 'center' | 'top' | 'bottom' = 'center'
-    if (rect.top < clip.top + EDGE_MARGIN) {
-      nextValign = 'top'
-    } else if (rect.bottom > clip.bottom - EDGE_MARGIN) {
-      nextValign = 'bottom'
-    }
-    // Whatever edge it's pinned to, the bubble can never physically exceed
-    // the clip box's own total height — cap it there regardless, so even a
-    // too-short clip box scrolls internally instead of clipping invisibly.
-    const available = Math.max(60, clip.bottom - clip.top - EDGE_MARGIN * 2)
-    Promise.resolve().then(() => {
-      setValign(nextValign)
-      setMaxHeight(available)
-    })
-  }, [isOpen])
-
   return (
     <div
       ref={containerRef}
       className="barnaby"
       style={{ '--barnaby-accent': config.color } as React.CSSProperties}
       onMouseEnter={() => {
-        if (!isTouchRef.current) setIsOpen(true)
+        if (!isTouchRef.current) openBubble()
       }}
       onMouseLeave={() => {
         if (!isTouchRef.current) setIsOpen(false)
@@ -296,7 +277,7 @@ export default function BarnabyIcon({
         onTouchStart={() => {
           isTouchRef.current = true
         }}
-        onClick={() => setIsOpen((prev) => !prev)}
+        onClick={() => (isOpen ? setIsOpen(false) : openBubble())}
         aria-expanded={isOpen}
         aria-label={`Barnaby, ${config.label}: ${primaryText} ${line2}`}
       >
@@ -398,7 +379,6 @@ export default function BarnabyIcon({
 
       {isOpen && (
         <div
-          ref={bubbleRef}
           role="tooltip"
           className={`barnaby-bubble barnaby-bubble-${placement} barnaby-valign-${valign}`}
           style={maxHeight != null ? { maxHeight, overflowY: 'auto' } : undefined}

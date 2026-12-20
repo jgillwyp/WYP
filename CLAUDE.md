@@ -11478,3 +11478,31 @@ link is built only after the stack is proven on Add Contact.
   text with no way to read the rest. `npx tsc --noEmit`/`npm run lint`
   clean. **Not yet confirmed on a real device** — awaiting Jim's own
   retest.
+- **Position decided proactively instead of measured-and-corrected after
+  render, same day (2026-12-19) — a real timing bug in the flip fix
+  itself.** Jim, pasting his own reference image of the three intended
+  snap positions: "I think the speech bubble aspect is visually important.
+  Instead of incrementally moving the box (which it seems is being done),
+  could it jump to approximately one of the three settings?" The flip
+  fix's own design assumed a `useLayoutEffect`'s deferred-microtask
+  `setState` would always land before the browser's first paint, so the
+  bubble would only ever show its final, correct position — in practice
+  this wasn't holding, and the bubble was visibly stepping from 'center'
+  to its corrected 'top'/'bottom' position (each with its own fresh 150ms
+  pop-in `animation`, since the two valigns use different keyframe names),
+  reading as the box "incrementally moving." Rebuilt to decide the
+  position *before* the bubble ever opens, rather than after: new
+  `computeBubblePosition()` reads the icon's own `getBoundingClientRect()`
+  and `findClipBounds()` directly in a new `openBubble()` function, called
+  from `onMouseEnter`/the open branch of `onClick` — `valign` and
+  `maxHeight` are set in the same handler, before `setIsOpen(true)`, so
+  React batches all three into one commit and the bubble's first-ever
+  paint already reflects its final position. No more `useLayoutEffect`,
+  no more measuring the bubble itself (which isn't rendered yet under this
+  approach) — a new `ESTIMATED_BUBBLE_HEIGHT` constant (130px, deliberately
+  generous) stands in for the real, not-yet-knowable bubble height, since
+  this only ever needs to get the *direction* of the flip right, not a
+  pixel-exact height. `findClipBounds()`'s own walk-up-to-the-real-
+  clipping-ancestor logic (same-day fix above) is unchanged, just called
+  earlier. `npx tsc --noEmit`/`npm run lint` clean. **Not yet confirmed on
+  a real device** — awaiting Jim's own retest.
