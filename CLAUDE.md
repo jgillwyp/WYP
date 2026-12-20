@@ -11535,3 +11535,25 @@ link is built only after the stack is proven on Add Contact.
   the proactive-decision approach. `npx tsc --noEmit`/`npm run lint`
   clean. **Not yet confirmed on a real device** — awaiting Jim's own
   retest of both fixes.
+- **Real bug, the actual cause of "lost" pointer across every bubble, not
+  just the flipped ones — found and fixed same day (2026-12-19).** Jim:
+  "there is no pointer on any speech bubble" — broader than the earlier
+  reports, ruling out the 'bottom'-offset fix above as the whole story.
+  Root cause: the max-height safety net (added earlier the same day) set
+  `overflowY: 'auto'` directly on `.barnaby-bubble` itself — and per the
+  CSS overflow spec, giving one axis anything other than `visible` makes
+  the browser treat the *other*, unset axis as `auto` too. That silently
+  clipped the pointer's own deliberate `left:-7px`/`right:-7px` ("sticks
+  out toward Barnaby") overflow on every single bubble, not just the rare
+  one whose `maxHeight` actually binds — `maxHeight` itself is computed
+  and applied on literally every open (never null in the proactive-
+  decision design, despite an earlier comment saying otherwise), so this
+  wasn't an edge case at all, it fired every time. Fixed by moving the
+  header/line1/line2 text into a new `.barnaby-bubble-content` wrapper
+  div (its own `padding: 10px 14px`, moved off `.barnaby-bubble` itself)
+  and putting `maxHeight`/`overflowY: 'auto'` on *that* wrapper instead —
+  the pointer stays a sibling of the content wrapper, a direct child of
+  `.barnaby-bubble`, which keeps its own default `overflow: visible` and
+  so never clips it again, regardless of whether the content wrapper
+  itself ever needs to scroll. `npx tsc --noEmit`/`npm run lint` clean.
+  **Not yet confirmed on a real device** — awaiting Jim's own retest.

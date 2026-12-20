@@ -415,7 +415,6 @@ export default function BarnabyIcon({
         <div
           role="tooltip"
           className={`barnaby-bubble barnaby-bubble-${placement} barnaby-valign-${valign}`}
-          style={maxHeight != null ? { maxHeight, overflowY: 'auto' } : undefined}
         >
           <div
             className={`barnaby-bubble-pointer barnaby-bubble-pointer-${placement} barnaby-valign-${valign}`}
@@ -427,9 +426,14 @@ export default function BarnabyIcon({
                   : undefined
             }
           />
-          <div className="barnaby-bubble-header">Barnaby &bull; {config.label}</div>
-          <div className="barnaby-bubble-line1">{primaryText}</div>
-          <div className="barnaby-bubble-line2">{line2}</div>
+          <div
+            className="barnaby-bubble-content"
+            style={maxHeight != null ? { maxHeight, overflowY: 'auto' } : undefined}
+          >
+            <div className="barnaby-bubble-header">Barnaby &bull; {config.label}</div>
+            <div className="barnaby-bubble-line1">{primaryText}</div>
+            <div className="barnaby-bubble-line2">{line2}</div>
+          </div>
         </div>
       )}
     </div>

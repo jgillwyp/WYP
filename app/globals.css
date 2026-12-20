@@ -6003,12 +6003,26 @@ body {
   background: #fff;
   border: 1px solid var(--rule);
   border-radius: 12px;
-  padding: 10px 14px;
   width: max-content;
   max-width: 235px;
   box-shadow: 0 4px 14px rgba(20, 30, 50, .14);
   z-index: 100;
   text-align: left;
+}
+
+/* Holds the header/line1/line2 text and, when a max-height is set
+   (BarnabyIcon.tsx's own too-short-clip-box safety net), scrolls
+   internally — kept as its own wrapper, separate from .barnaby-bubble
+   itself, specifically so the pointer (a sibling, not a child of this
+   div) never gets clipped by that scroll box. Setting overflow-y: auto
+   directly on .barnaby-bubble was a real bug (2026-12-19/20): per the CSS
+   overflow spec, giving one axis anything other than visible makes the
+   browser treat the OTHER axis as auto too, even if never explicitly set
+   — so the pointer's own deliberate left:-7px/right:-7px "sticks out
+   toward Barnaby" overflow got silently clipped on every single bubble,
+   not just the rare one actually needing the scroll cap. */
+.barnaby-bubble-content {
+  padding: 10px 14px;
 }
 
 .barnaby-bubble-right {
