@@ -114,7 +114,13 @@ table.cmp{width:100%;border-collapse:collapse;}
          prices into an About-only copy — reusing the shared components keeps this
          screen in lockstep with Account Options so the two can never drift. The
          values below match the current app and stand in for the rendered
-         components in this static figure. -->
+         components in this static figure.
+         Synced 2026-12-22 to the real COMPARISON_ROWS — this table had drifted
+         (missing Receipt Confirmation/Data Retention, 2026-10-08; a stale
+         "Support: Help files/Email" row with no live-app counterpart, flagged
+         2026-10-13 and left for a later pass). Receipt Confirmation, Data
+         Retention, and Name the Pigeon (migration 116) added; Support removed;
+         "File Attachments" renamed "File Attachments Storage" to match. -->
     <div class="promo">
       <h2 class="sec-h">Free vs. Subscriber Comparison</h2>
       <div class="cmpwrap">
@@ -123,13 +129,15 @@ table.cmp{width:100%;border-collapse:collapse;}
             <tr><th>Feature</th><th>Free</th><th>Subscribed</th></tr>
           </thead>
           <tbody>
+            <tr><td class="feat">Receipt Confirmation</td><td class="free">Not available</td><td class="sub">Available</td></tr>
             <tr><td class="feat">Voice Dictation</td><td class="free">Not available</td><td class="sub">Available</td></tr>
-            <tr><td class="feat">File Attachments</td><td class="free">100 MB</td><td class="sub">5 GB</td></tr>
+            <tr><td class="feat">File Attachments Storage</td><td class="free">100 MB</td><td class="sub">5 GB</td></tr>
             <tr><td class="feat">Automatic Repeating</td><td class="free">up to 3 at once</td><td class="sub">Unlimited</td></tr>
             <tr><td class="feat">Request Texting</td><td class="free">Not available</td><td class="sub">Available</td></tr>
             <tr><td class="feat">Receiving Messages Control</td><td class="free">Email (ToDo Reminders also by Device Notification)</td><td class="sub">Email, Text or Device Notification</td></tr>
             <tr><td class="feat">Ads</td><td class="free">Shown</td><td class="sub">Not shown</td></tr>
-            <tr><td class="feat">Support</td><td class="free">Help files</td><td class="sub">Email</td></tr>
+            <tr><td class="feat">Data Retention</td><td class="free">1 year after Done</td><td class="sub">Unlimited</td></tr>
+            <tr><td class="feat">Name the Pigeon</td><td class="free">Not available</td><td class="sub">Available</td></tr>
           </tbody>
         </table>
       </div>

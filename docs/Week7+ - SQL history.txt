@@ -3637,3 +3637,379 @@ update public.requests
 --      and receipt_confirmation_requested_at is null;
 --     -- expect 0
 -- ============================================================================
+
+-- ============================================================================
+-- Migration 115 (2026-12-22) -- editable Barnaby speech-bubble content.
+--
+-- Jim started a matrix of per-screen/state Barnaby text (preface, primary
+-- statement, clarifying text) and asked for a way to amend it over time
+-- without a code change each time -- including by whether the viewer is a
+-- Subscriber (e.g. Housekeeping mentions controlling Reminders by Text only
+-- for a Subscriber). Chosen over an in-context "Edit mode" live on every
+-- real screen: a table + admin editor, since the content is naturally a
+-- list of rows keyed by (screen, section, state, item type, subscribed),
+-- more than one row can exist per key (picked at random when more than one
+-- is active -- Jim's own "rotate through various suggestions"), and
+-- reviewing the whole matrix at once in a table beats visiting 24 screens
+-- one at a time, especially for rare states (Overdue, Repeating) that are
+-- awkward to reach live. The admin screen's own edit dialog renders a live
+-- preview via BarnabyIcon itself, so losing on-screen WYSIWYG is mitigated
+-- without a second edit UI scattered across every real screen.
+--
+-- public.barnaby_messages -- one row per content variant. A row only
+-- overrides whichever of preface/primary_text/clarifying_text is non-blank;
+-- a blank field falls back to BarnabyIcon.tsx's own built-in default for
+-- that one field. Zero matching active rows for a given (screen, section,
+-- state, item_type, subscribed) key means the screen shows exactly its
+-- current hardcoded message -- this table starts EMPTY, so nothing live
+-- changes until Jim actually adds content through the new Admin > Barnaby
+-- Content screen.
+--
+-- role and todo_dates (added before this migration was ever run, per
+-- Jim's own same-day follow-up: "We should have the table control the
+-- role (sent/received) and todoDatesEnabled") let a row target exactly
+-- the same branch the hardcoded code default already splits on for
+-- Request-open/Request-overdue (sent vs. received) and ToDo-neutral
+-- (whether "Show Due/Done Dates (ToDos)" is on) -- both default to
+-- 'both', matching regardless, same as every other row either way.
+--
+-- RLS: any signed-in OR anonymous visitor can read active rows directly
+-- (needed for the anonymous /r/[token] screen's own Barnaby) -- anon needs
+-- an explicit grant, same as every other post-2026-10-30 new table. All
+-- writes, and reading inactive rows at all, go through the three SECURITY
+-- DEFINER functions below, each re-checking profiles.is_admin itself --
+-- the Admin screen's own gating is a courtesy, same doctrine as every
+-- other admin-only control in this app.
+-- ============================================================================
+
+create table if not exists public.barnaby_messages (
+  id               bigint generated always as identity primary key,
+  screen           text        not null,
+  section          text,                 -- only meaningful for screen = 'main'
+  state            text        not null check (state in ('open', 'overdue', 'completed', 'neutral', 'repeating')),
+  item_type        text        not null default 'both' check (item_type in ('request', 'todo', 'both')),
+  subscribed       text        not null default 'both' check (subscribed in ('both', 'yes', 'no')),
+  role             text        not null default 'both' check (role in ('both', 'sent', 'received')),  -- Request open/overdue only
+  todo_dates       text        not null default 'both' check (todo_dates in ('both', 'on', 'off')),   -- ToDo neutral only (Show Due/Done Dates)
+  preface          text,       -- full header line, e.g. "Barnaby is on duty" -- blank keeps the built-in "Barnaby • <label>"
+  primary_text     text,       -- blank keeps the built-in Line 1
+  clarifying_text  text,       -- blank keeps the built-in Line 2
+  is_active        boolean     not null default true,
+  created_at       timestamptz not null default now(),
+  updated_at       timestamptz not null default now()
+);
+create index if not exists barnaby_messages_lookup_idx
+  on public.barnaby_messages (screen, state) where is_active;
+
+alter table public.barnaby_messages enable row level security;
+
+drop policy if exists "barnaby_messages: select active" on public.barnaby_messages;
+create policy "barnaby_messages: select active"
+  on public.barnaby_messages for select
+  to anon, authenticated
+  using (is_active);
+-- No insert/update/delete policy -- every write goes through the
+-- SECURITY DEFINER functions below, which run as the table owner and so
+-- bypass RLS regardless of any client-side grant.
+
+grant select on public.barnaby_messages to anon, authenticated;
+grant select, insert, update, delete on public.barnaby_messages to service_role;
+
+-- --- admin_list_barnaby_messages(): every row, active or not -------------
+
+create or replace function public.admin_list_barnaby_messages()
+returns table (
+  id              bigint,
+  screen          text,
+  section         text,
+  state           text,
+  item_type       text,
+  subscribed      text,
+  role            text,
+  todo_dates      text,
+  preface         text,
+  primary_text    text,
+  clarifying_text text,
+  is_active       boolean,
+  created_at      timestamptz,
+  updated_at      timestamptz
+)
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_is_admin boolean;
+begin
+  select p.is_admin into v_is_admin from public.profiles p where p.id = auth.uid();
+  if not coalesce(v_is_admin, false) then
+    raise exception 'Not authorized.';
+  end if;
+
+  return query
+  select
+    m.id, m.screen, m.section, m.state, m.item_type, m.subscribed,
+    m.role, m.todo_dates,
+    m.preface, m.primary_text, m.clarifying_text, m.is_active,
+    m.created_at, m.updated_at
+  from public.barnaby_messages m
+  order by m.screen, coalesce(m.section, ''), m.state, m.id;
+end;
+$$;
+
+revoke all on function public.admin_list_barnaby_messages() from public;
+grant execute on function public.admin_list_barnaby_messages() to authenticated;
+
+-- --- admin_save_barnaby_message(): insert (p_id null) or update ----------
+
+create or replace function public.admin_save_barnaby_message(
+  p_id              bigint,
+  p_screen          text,
+  p_section         text,
+  p_state           text,
+  p_item_type       text,
+  p_subscribed      text,
+  p_role            text,
+  p_todo_dates      text,
+  p_preface         text,
+  p_primary         text,
+  p_clarifying      text,
+  p_is_active       boolean
+)
+returns bigint
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_is_admin boolean;
+  v_screen text := trim(coalesce(p_screen, ''));
+  v_section text := nullif(trim(coalesce(p_section, '')), '');
+  v_preface text := nullif(trim(coalesce(p_preface, '')), '');
+  v_primary text := nullif(trim(coalesce(p_primary, '')), '');
+  v_clarifying text := nullif(trim(coalesce(p_clarifying, '')), '');
+  v_id bigint;
+begin
+  select p.is_admin into v_is_admin from public.profiles p where p.id = auth.uid();
+  if not coalesce(v_is_admin, false) then
+    raise exception 'Not authorized.';
+  end if;
+
+  if v_screen = '' then
+    raise exception 'Screen is required.';
+  end if;
+
+  if p_id is null then
+    insert into public.barnaby_messages (
+      screen, section, state, item_type, subscribed, role, todo_dates,
+      preface, primary_text, clarifying_text, is_active
+    ) values (
+      v_screen, v_section, p_state, p_item_type, p_subscribed,
+      coalesce(p_role, 'both'), coalesce(p_todo_dates, 'both'),
+      v_preface, v_primary, v_clarifying, coalesce(p_is_active, true)
+    )
+    returning id into v_id;
+  else
+    update public.barnaby_messages
+       set screen = v_screen,
+           section = v_section,
+           state = p_state,
+           item_type = p_item_type,
+           subscribed = p_subscribed,
+           role = coalesce(p_role, 'both'),
+           todo_dates = coalesce(p_todo_dates, 'both'),
+           preface = v_preface,
+           primary_text = v_primary,
+           clarifying_text = v_clarifying,
+           is_active = coalesce(p_is_active, true),
+           updated_at = now()
+     where id = p_id
+    returning id into v_id;
+
+    if v_id is null then
+      raise exception 'Message not found.';
+    end if;
+  end if;
+
+  return v_id;
+end;
+$$;
+
+revoke all on function public.admin_save_barnaby_message(bigint, text, text, text, text, text, text, text, text, text, text, boolean) from public;
+grant execute on function public.admin_save_barnaby_message(bigint, text, text, text, text, text, text, text, text, text, text, boolean) to authenticated;
+
+-- --- admin_delete_barnaby_message() ---------------------------------------
+
+create or replace function public.admin_delete_barnaby_message(p_id bigint)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_is_admin boolean;
+begin
+  select p.is_admin into v_is_admin from public.profiles p where p.id = auth.uid();
+  if not coalesce(v_is_admin, false) then
+    raise exception 'Not authorized.';
+  end if;
+
+  delete from public.barnaby_messages where id = p_id;
+end;
+$$;
+
+revoke all on function public.admin_delete_barnaby_message(bigint) from public;
+grant execute on function public.admin_delete_barnaby_message(bigint) to authenticated;
+
+-- Verify:
+--   select * from public.barnaby_messages; -- expect 0 rows, table exists
+--   As a non-admin (from the app, not the SQL editor -- the SQL editor
+--   runs as superuser and bypasses every is_admin check here):
+--     select public.admin_list_barnaby_messages(); -- expect "Not authorized."
+--   As Jim's own admin account, from Admin > Barnaby Content: Add a
+--   message, confirm the preview matches, then reload the real screen it
+--   targets and confirm it shows the new text (the live app caches active
+--   rows for the session, so a screen already open won't pick it up until
+--   reloaded).
+-- ============================================================================
+
+-- ============================================================================
+-- Migration 116 (2026-12-22) -- name the pigeon (Subscriber feature).
+--
+-- Jim, same conversation as migration 115's own Barnaby content table: "One
+-- other larger possibility (for subscribers) would be 'name the pigeon' -
+-- a user may prefer to interact with Roger or Bob." Confirmed: a default
+-- name applies until a Subscriber sets their own.
+--
+-- profiles.barnaby_name -- null means "Barnaby" (the default); any other
+-- value is substituted for the literal word "Barnaby" wherever it shows in
+-- a Barnaby speech bubble -- see app/src/lib/barnabyContent.ts's
+-- applyBarnabyName(). This is a personal viewer preference, not tied to any
+-- Request/ToDo -- the signed-in account's own choice applies everywhere
+-- Barnaby appears while that account is using the app (no effect on the
+-- anonymous /r/[token] screen, which has no account to read a preference
+-- from).
+--
+-- A plain client UPDATE, same as every other simple profiles field
+-- (display_name, time_zone, etc.) -- gated server-side by a trigger, not
+-- just Profile hiding the field for a Free account (the "locked button is
+-- a courtesy" doctrine this app already applies to
+-- receipt_confirmation_requested, migration 074): a Free account's
+-- attempted write is silently reverted to whatever was already stored,
+-- never erroring the whole update. Simpler than migration 074's own
+-- cross-table case -- tier lives on this same profiles row, so the trigger
+-- reads NEW.tier directly, no join needed.
+-- ============================================================================
+
+alter table public.profiles
+  add column if not exists barnaby_name text
+    check (barnaby_name is null or length(trim(barnaby_name)) between 1 and 24);
+
+grant update (barnaby_name) on public.profiles to authenticated;
+
+create or replace function public.enforce_barnaby_name_subscriber()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if new.barnaby_name is not null and coalesce(new.tier, 'free') <> 'subscriber' then
+    new.barnaby_name := old.barnaby_name;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_profiles_barnaby_name_guard on public.profiles;
+create trigger on_profiles_barnaby_name_guard
+  before update of barnaby_name on public.profiles
+  for each row execute function public.enforce_barnaby_name_subscriber();
+
+-- Verify:
+--   select column_name from information_schema.columns
+--    where table_name = 'profiles' and column_name = 'barnaby_name';
+--     -- expect 1 row
+--   As a Free-tier test account: try setting barnaby_name to some value
+--   via the app -- it should silently stay null/unchanged afterward, no
+--   error, and the field shouldn't even show in Profile.
+--   As a Subscriber: set it to e.g. "Roger" on Profile and confirm every
+--   Barnaby bubble now says "Roger" instead of "Barnaby" (reload the
+--   screen first -- the name is cached for the session, same as the
+--   content-table cache migration 115 already uses).
+-- ============================================================================
+
+-- ============================================================================
+-- One-time Barnaby content seed (2026-12-22) -- populates barnaby_messages
+-- from Jim's own draft matrix. Migrations 115/116 confirmed run. Not a
+-- migration itself -- no schema change, just data, same precedent as the
+-- Week2 Main Screen demo-data seed. Safe-ish to re-run (a duplicate just
+-- becomes another equally-likely random variant of the same text, never a
+-- bug), but meant to run once.
+--
+-- Two judgment calls on role, flagged rather than silently assumed (Jim's
+-- own matrix predates the role/todo_dates columns, migration 116, so it
+-- never specified either):
+--  - Open/Request and Open/ToDo ("Barnaby is on duty"/"...at work") go in
+--    as role = 'both' -- the text never implies either side of the
+--    conversation, so it correctly overrides both the sent and received
+--    branch with one unified message.
+--  - Overdue/Request ("Barnabys' alarm is ringing"... "You could send a
+--    Reminder.") goes in as role = 'sent' ONLY -- "send a Reminder" is an
+--    owner-only action, a recipient has no such button. The received side
+--    keeps its own existing code default ("Ask a Dialog Question if
+--    needed.") untouched. Overdue/ToDo has no role split in the code
+--    either way, so it's role = 'both'.
+--
+-- Jim's own literal text is kept as written, typos included ("Barnabys'
+-- comment," "Barnaby suggestion") -- applyBarnabyName() (barnabyContent.ts,
+-- migration 116) already normalizes "Barnabys'"/"Barnaby's" to "<name>'s"
+-- either way, so "name the pigeon" reads correctly regardless of which
+-- possessive form is stored. Two double-spaces in the original pasted text
+-- ("Done!  Signed...", "Overdue.  Tap a row...") are normalized to one.
+-- ============================================================================
+
+insert into public.barnaby_messages
+  (screen, section, state, item_type, subscribed, role, todo_dates, preface, primary_text, clarifying_text)
+values
+  -- Request/ToDo Detail, Response Detail, Request Response
+  ('item-detail', null, 'open', 'request', 'both', 'both', 'both',
+   'Barnaby is on duty', 'This Request is underway.', 'So far, so good.'),
+  ('item-detail', null, 'open', 'todo', 'both', 'both', 'both',
+   'Barnaby is at work', 'This ToDo has been started.', 'So far, so good.'),
+  ('item-detail', null, 'overdue', 'request', 'both', 'sent', 'both',
+   'Barnabys'' alarm is ringing', 'This was not done on time.', 'You could send a Reminder.'),
+  ('item-detail', null, 'overdue', 'todo', 'both', 'both', 'both',
+   'Barnaby noticed', 'This was not completed when planned.', 'Do you want to set a new completion target?'),
+  ('item-detail', null, 'completed', 'both', 'both', 'both', 'both',
+   'Barnaby stipulates', 'Done! Signed, sealed, and delivered.', 'No further action needed.'),
+  ('item-detail', null, 'neutral', 'both', 'both', 'both', 'both',
+   'Barnaby is waiting for instructions', null, null),
+  ('item-detail', null, 'repeating', 'both', 'both', 'both', 'both',
+   'Barnaby has the schedule', null, null),
+
+  -- Main Screen
+  ('main', 'request', 'neutral', 'both', 'both', 'both', 'both',
+   'Barnabys'' comment', 'Create and send Requests, and see Requests you received.',
+   'Choose what to see: for example All, Open, Overdue. Tap a row to open it.'),
+  ('main', 'request', 'neutral', 'both', 'both', 'both', 'both',
+   'Barnaby explains', 'Manage task assignments and see all of your incoming Requests.',
+   'You can create ToDos from Requests.'),
+  ('main', 'request', 'neutral', 'both', 'both', 'both', 'both',
+   'Barnaby comments', 'You can easily manage task assignments and see all incoming Requests.',
+   'Tap any row to see or change details.'),
+  ('main', 'todo', 'neutral', 'both', 'both', 'both', 'both',
+   'Barnaby suggestion', 'Organize your own projects and tasks.', 'Use Dialog comments to log progress.'),
+  ('main', 'todo', 'neutral', 'both', 'both', 'both', 'both',
+   'Barnabys'' comment', 'Organize your own projects and tasks.', 'You can create Requests from ToDos.'),
+  ('main', 'housekeeping', 'neutral', 'both', 'yes', 'both', 'both',
+   'Barnaby explains', 'Manage your preferences and settings.',
+   'Use Profile to control how you receive Requests and Reminders.'),
+  ('main', 'housekeeping', 'neutral', 'both', 'no', 'both', 'both',
+   'Barnaby explains', 'Manage your preferences and settings.',
+   'Set up your Private Categories, manage your attachment storage, optionally subscribe, etc.');
+
+-- Verify:
+--   select screen, section, state, item_type, subscribed, role, preface
+--    from public.barnaby_messages order by screen, coalesce(section,''), state, id;
+--     -- expect 14 rows
+-- ============================================================================

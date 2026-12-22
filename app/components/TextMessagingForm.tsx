@@ -196,6 +196,8 @@ export default function TextMessagingForm() {
               state="neutral"
               line1="A quick, regulatory-requirement step before texts can go out."
               line2="They can stop anytime — by replying STOP, or right here."
+              screen="text-messaging"
+              section="stopped"
               size={56}
               placement="right"
             />
@@ -229,6 +231,8 @@ export default function TextMessagingForm() {
               state="neutral"
               line1="A quick, regulatory-requirement step before texts can go out."
               line2="They can stop anytime — by replying STOP, or right here."
+              screen="text-messaging"
+              section="active"
               size={56}
               placement="right"
             />
@@ -277,6 +281,8 @@ export default function TextMessagingForm() {
             state="neutral"
             line1="A quick, regulatory-requirement step before texts can go out."
             line2="They can stop anytime — by replying STOP, or right here."
+            screen="text-messaging"
+            section="pending"
             size={56}
             placement="right"
           />

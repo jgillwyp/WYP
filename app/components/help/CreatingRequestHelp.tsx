@@ -14,6 +14,7 @@ export default function CreatingRequestHelp() {
       barnaby={{
         line1: 'Everything that goes into a good Request.',
         line2: "Repeat and Reminders are both worth trying once you're comfortable.",
+        screen: 'help-creating-request',
       }}
     >
       <p className="help-lead">

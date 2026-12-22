@@ -260,6 +260,7 @@ export default function CreateFreeAccountForm() {
             state="neutral"
             line1="Welcome to Would You Please!"
             line2="Just a name, time zone, and email, and you're ready to go."
+            screen="create-free-account"
             size={56}
             placement="right"
           />

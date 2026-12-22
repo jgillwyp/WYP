@@ -38,7 +38,7 @@ export default function HelpTopicShell({
 }: {
   title: string
   /** This topic's own plain-Neutral Barnaby tip — see docs/WYP_Barnaby_Screen_Prompts_Draft.md. */
-  barnaby: { line1: string; line2: string }
+  barnaby: { line1: string; line2: string; screen: string }
   children: React.ReactNode
 }) {
   const router = useRouter()
@@ -49,7 +49,14 @@ export default function HelpTopicShell({
         <WypHeader />
 
         <div className="band">
-          <BarnabyIcon state="neutral" line1={barnaby.line1} line2={barnaby.line2} size={56} placement="right" />
+          <BarnabyIcon
+            state="neutral"
+            line1={barnaby.line1}
+            line2={barnaby.line2}
+            screen={barnaby.screen}
+            size={56}
+            placement="right"
+          />
           <span className="glabel">{title}</span>
           <button className="btn" type="button" onClick={() => router.push('/')}>
             Close

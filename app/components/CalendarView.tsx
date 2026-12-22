@@ -344,6 +344,7 @@ export default function CalendarView() {
             state="neutral"
             line1="See everything due, at a glance."
             line2="Tap an event to jump straight to its Request or ToDo."
+            screen="calendar"
             size={56}
             placement="right"
           />

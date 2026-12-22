@@ -21,6 +21,7 @@ export default function GettingStartedHelp() {
       barnaby={{
         line1: 'New here? Start with this one.',
         line2: 'It walks through Main Screen, Requests, and ToDos at a glance.',
+        screen: 'help-getting-started',
       }}
     >
       <p className="help-lead">

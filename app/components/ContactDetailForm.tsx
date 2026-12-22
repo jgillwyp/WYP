@@ -685,6 +685,7 @@ export default function ContactDetailForm() {
             state="neutral"
             line1="Here's everything we need to know about this Contact."
             line2="The Activity Summary shows how many Requests you've sent them."
+            screen="contact-detail"
             size={56}
             placement="right"
           />

@@ -15,6 +15,7 @@ export default function TodoFeaturesHelp() {
       barnaby={{
         line1: 'ToDos keep it simple by default.',
         line2: 'Turn on Due/Done Dates in Account Options if you want more structure.',
+        screen: 'help-todo-features',
       }}
     >
       <p className="help-lead">

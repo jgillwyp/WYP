@@ -13,6 +13,7 @@ export default function RespondingRequestHelp() {
       barnaby={{
         line1: 'What it looks like from the other side.',
         line2: 'No account needed — just the link in the email or text.',
+        screen: 'help-responding-request',
       }}
     >
       <p className="help-lead">

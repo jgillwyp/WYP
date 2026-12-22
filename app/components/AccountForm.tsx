@@ -881,6 +881,8 @@ export default function AccountForm() {
             state="neutral"
             line1="Tune the app to how you actually work."
             line2="Reminders, Repeat, and Categories can each be turned on independently for Requests and ToDos."
+            screen="account-options"
+            tier={tier}
             size={56}
             placement="right"
           />

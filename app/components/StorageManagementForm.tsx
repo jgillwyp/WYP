@@ -292,6 +292,7 @@ export default function StorageManagementForm() {
             state="neutral"
             line1="Reduce your attachment storage if desired."
             line2="Selectively download and/or delete."
+            screen="storage-management"
             size={56}
             placement="right"
           />

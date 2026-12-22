@@ -239,6 +239,7 @@ export default function ContactsList() {
             state="neutral"
             line1="Your Contacts, all in one place."
             line2="Tap Add Contact to bring someone new into the loop."
+            screen="contacts"
             size={56}
             placement="right"
           />

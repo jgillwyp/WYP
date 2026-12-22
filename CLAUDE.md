@@ -11557,3 +11557,233 @@ link is built only after the stack is proven on Add Contact.
   so never clips it again, regardless of whether the content wrapper
   itself ever needs to scroll. `npx tsc --noEmit`/`npm run lint` clean.
   **Not yet confirmed on a real device** — awaiting Jim's own retest.
+- **Barnaby content made Admin-editable — new `barnaby_messages` table + Admin
+  "Barnaby Content" screen, every existing Barnaby call site wired with a
+  `screen`/`section` identifier — migration 115, DRAFTED, NOT YET CONFIRMED
+  RUN (2026-12-22).** Jim: he'd started his own matrix of per-screen/state
+  Barnaby text (a preface, a primary statement, a clarifying line) and
+  wanted a way to amend it over time without a code change each time —
+  including by whether the viewer is a Subscriber (his own example:
+  Housekeeping should mention controlling Reminders by Text only for a
+  Subscriber). Asked for a recommendation between two approaches he'd
+  considered: a plain content table, or an in-context Admin "Edit mode" on
+  every live screen (Edit/Add/Next controls on the bubble itself).
+  Recommended the table — reusing `PrivateCategoriesList.tsx`'s own
+  list/Edit-modal pattern — since it's naturally a list of rows keyed by
+  (screen, section, state, item type, subscribed), several rows can exist
+  per key (picked at random when more than one is active, satisfying
+  Jim's own "rotate through various suggestions" with no separate "Next"
+  control needed), reviewing the whole matrix at once beats visiting 24
+  screens one at a time, and some states (Overdue, Repeating) are awkward
+  to reach live at all — with the edit dialog's own live preview (a real
+  `BarnabyIcon`, fed the typed-in text directly) covering the one real
+  advantage the in-context approach would have had. Jim: "Yes."
+
+  **Migration 115** adds `public.barnaby_messages` (screen, section,
+  state, item_type, subscribed, preface, primary_text, clarifying_text,
+  is_active) — RLS lets any signed-in OR anonymous visitor read active
+  rows directly (needed for the anonymous `/r/[token]` screen's own
+  Barnaby; anon needs an explicit grant, same as every post-2026-10-30 new
+  table), every write and every read of an inactive row goes through three
+  new `SECURITY DEFINER` functions (`admin_list_barnaby_messages`,
+  `admin_save_barnaby_message`, `admin_delete_barnaby_message`), each
+  re-checking `profiles.is_admin` itself, same doctrine as every other
+  admin-only control in this app. The table starts **empty** — every
+  screen keeps showing exactly its current hardcoded message until Jim
+  actually adds content; nothing live changes just from running this
+  migration.
+
+  New `app/src/lib/barnabyContent.ts` — `loadBarnabyMessages()` fetches
+  and caches active rows once per session (module-level, not per-screen;
+  a screen already open when Jim edits content won't pick it up until
+  reloaded — an accepted tradeoff, not a bug) and `resolveBarnabyOverride()`
+  matches a screen's own (screen, section, state, item type, tier) against
+  the cached rows, picking randomly among ties. `BarnabyIcon.tsx` gained
+  four new optional props — `screen`, `section`, `hasItem` (whether this
+  icon has a real Request/ToDo for a row to target by item_type), `tier`
+  — plus a new `preface` override (the header line, "Barnaby • `<label>`"
+  by default) alongside the existing `line1`/`line2` overrides; a matching
+  DB row overrides whichever of preface/primary/clarifying it has
+  non-blank text for, falling back field-by-field to the built-in default
+  otherwise — mirroring Jim's own matrix, where several rows (Neutral,
+  Repeating) only gave a preface with Primary/Clarifying left blank. A
+  screen that omits `screen` entirely skips the DB lookup altogether — the
+  Admin edit dialog's own live preview uses exactly this (no `screen`
+  prop, so it shows precisely the typed-in text with no DB involved).
+
+  **Every one of the 24 existing `<BarnabyIcon>` call sites now carries a
+  `screen` identifier** (and, for Main Screen, a `section`), so nothing
+  needs a second pass to become editable: the four shared "item-detail"
+  screens (Request Detail, ToDo Detail, Response Detail, Request Response)
+  all use `screen="item-detail"` with `hasItem` set (matching Jim's own
+  matrix, which gives one shared row set for "…Detail, Response" covering
+  both Request and ToDo via the `item_type` column); Main Screen's four
+  section bands use `screen="main"` with `section="request"/"todo"/
+  "housekeeping"/"search"` and pass the account's own `tier` (available
+  there already); Text Messaging's three mutually-exclusive render
+  branches use `screen="text-messaging"` with `section="pending"/"active"/
+  "stopped"`; both Tester Checklist variants use `screen="tester-checklist"`/
+  `"features-checklist"` (keyed off the existing `variant` prop) and also
+  pass `tier`; `AccountForm.tsx` passes `screen="account-options"` and its
+  own already-available `tier`; the four Help topics each pass their own
+  `screen` slug through a new required field on `HelpTopicShell.tsx`'s
+  existing `barnaby` prop; every remaining flat screen (Create Request,
+  Create ToDo, Contacts, Add Contact, Contact Detail, Private Categories,
+  Profile, Account Status, Create Free Account, Archive, Calendar, Storage
+  Management, Privacy, Terms) got its own unique slug with no `section`.
+
+  **Known limitation, by design** (matches Jim's own example data, which
+  also doesn't split on this): a DB override does not vary by `role`
+  (Request-overdue, sent vs. received) or `todoDatesEnabled` (ToDo-neutral)
+  the way the hardcoded code default already does — a row added for a key
+  the code branches on replaces **both** branches with that one row's
+  text. Flagged rather than silently built around; easy to add a real
+  matching dimension for this later if it turns out to matter.
+
+  New Admin > **Barnaby Content** screen (`AdminBarnabyMessagesForm.tsx`,
+  `/admin/barnaby-messages`, `RequireAdmin`-gated) — a flat list (Screen /
+  Section / State / Type / Subscribed, Inactive tagged same as Private
+  Categories' own convention) with Add/Edit; the edit dialog has a fixed
+  `<select>` for Screen (so a typo can't silently create an orphan row —
+  same `.fgroup` + plain `<select className="finput">` pattern
+  `AboutForm.tsx`'s own Feedback-subject dropdown already uses) and State/
+  Type/Subscribed, a plain Section text field (with an inline hint for the
+  two screens that actually use one), Preface/Primary/Clarifying fields,
+  an Inactive checkbox, and a live preview rendered via `BarnabyIcon`
+  itself fed the typed-in text directly. New Housekeeping row under the
+  Admin tab, "Barnaby Content," right after Pre-Release Testing Close.
+  `npx tsc --noEmit`/`npm run lint` clean across the whole batch. No
+  mockup — this feature has none beyond Jim's own pasted matrix.
+- **Same-day follow-up, before migration 115 was ever run: `role` and
+  `todo_dates` added as real matching dimensions, closing the limitation
+  flagged in the entry above (2026-12-22).** Jim: "We should have the
+  table control the role (sent/received) and todoDatesEnabled." Since
+  migration 115 had not yet been run, edited it in place rather than
+  drafting a 116 — `barnaby_messages` gained `role text not null default
+  'both' check (... 'both','sent','received')` and `todo_dates text not
+  null default 'both' check (... 'both','on','off')`, both offered on
+  every row regardless of State/Type (same as `subscribed` already is for
+  a state that ignores it); `admin_list_barnaby_messages`'s own `returns
+  table` and `admin_save_barnaby_message`'s own parameter list both grew
+  to match. `app/src/lib/barnabyContent.ts`'s `resolveBarnabyOverride()`
+  gained two more parameters, `role`/`todoDatesEnabled`, matched the same
+  way `subscribed`/`tier` already are — `null` means "this screen has no
+  such dimension," so a row with `role`/`todo_dates` set to anything but
+  `'both'` can never match there. `BarnabyIcon.tsx`'s own resolving effect
+  now passes its own `role`/`todoDatesEnabled` props through, gated on
+  `hasItem` (same gate `itemType` already uses) — so a row can now target
+  exactly the same branch the hardcoded code default already splits on for
+  Request-open/Request-overdue (sent vs. received) and ToDo-neutral
+  (Due/Done Dates on or off), rather than overriding both branches at
+  once. `AdminBarnabyMessagesForm.tsx` gained two more `<select>`s (Role,
+  ToDo Dates) in the edit dialog, both reflected in the live preview and
+  in the list row's own summary line. `npx tsc --noEmit`/`npm run lint`
+  clean.
+- **"Name the pigeon" — a Subscriber-only Profile field lets an account
+  rename Barnaby, substituted everywhere the mascot speaks — migration
+  116, DRAFTED, NOT YET CONFIRMED RUN (2026-12-22).** Jim, the same
+  conversation as the Barnaby Content table above: "One other larger
+  possibility (for subscribers) would be 'name the pigeon' - a user may
+  prefer to interact with Roger or Bob," then confirmed there's a default
+  name (Barnaby) unless a Subscriber sets their own, then "Build it now."
+
+  **Migration 116** adds `profiles.barnaby_name text` (nullable, 1-24
+  chars when set; null means "Barnaby") with the matching `authenticated`
+  column grant every other simple `profiles` field already has. Gated
+  server-side, not just by Profile hiding the field for a Free account —
+  a new `enforce_barnaby_name_subscriber()` trigger (`before update of
+  barnaby_name`) silently reverts an attempted write back to whatever was
+  already stored whenever `coalesce(new.tier, 'free') <> 'subscriber'`,
+  same "the locked button is a courtesy" doctrine migration 074's own
+  `receipt_confirmation_requested` trigger already established — simpler
+  here, since `tier` lives on the very same row being updated, no join
+  needed.
+
+  New `loadBarnabyName()`/`clearBarnabyNameCache()`/`applyBarnabyName()` in
+  `app/src/lib/barnabyContent.ts` — the name is a personal viewer
+  preference, not tied to any screen/section the way the content-override
+  table is, so it's fetched once per session (same module-level-cache
+  shape as `loadBarnabyMessages()`) rather than threaded through every
+  `<BarnabyIcon>` call site. `applyBarnabyName(text, name)` is a plain
+  substring substitution — a no-op whenever `name` is still the real
+  default `'Barnaby'` — that also normalizes the matrix's own "Barnaby's"/
+  "Barnabys'" possessive forms (the latter a typo in Jim's own pasted
+  content, treated as equivalent) to `<name>'s`, so admin-authored content
+  can keep saying "Barnaby" and a Subscriber who renamed it just sees
+  their own name automatically, with no second copy of any message to
+  maintain. `BarnabyIcon.tsx` fetches the name unconditionally (regardless
+  of whether a `screen` prop is set, unlike the content-override fetch)
+  and runs every one of header/Line 1/Line 2 — whichever source they came
+  from, override or built-in default — through it before render, plus the
+  `aria-label`'s own literal "Barnaby," prefix.
+
+  New "Name the Pigeon" section on **Profile** (`ProfileForm.tsx`) — a
+  plain optional text field (max 24 chars), Subscriber-gated the same way
+  Sending by Text already is on this same screen (field shown + a
+  `.gatenote` pointing at "Subscription Features below" for Free); folded
+  into the existing dirty-check/Save flow, and `clearBarnabyNameCache()`
+  called right after a successful Save so a renamed (or reverted-to-
+  default) pigeon shows immediately rather than only after the next
+  reload. `npx tsc --noEmit`/`npm run lint` clean.
+
+  **Deliberately not done this batch, flagged rather than silently
+  skipped**: `SUBSCRIBER_FEATURES`/the Free vs. Subscriber comparison
+  table (`SubscriptionPanels.tsx`) and its three hand-synced static copies
+  (the landing page, its mockup, `docs/WYP onepager.html`) were not
+  updated to list this feature, even though every other real Subscriber
+  feature in this app's history has been added there — worth doing as a
+  quick follow-up if Jim wants it listed alongside Voice Dictation/Receipt
+  Confirmation/etc. No mockup for Profile's own new section — same as
+  every other recent Profile/Account Options addition.
+- **Migrations 115/116 confirmed run by Jim, 2026-12-22. Barnaby content
+  table seeded with Jim's own draft matrix; "Name the Pigeon" added to
+  `SubscriptionPanels.tsx`.** 14 rows inserted (one-time SQL, not a
+  migration — `docs/Week7+ - SQL history.txt`) covering every row of
+  Jim's own pasted matrix: the seven "…Detail, Response" rows (Open/
+  Overdue/Done/Neutral/Repeating, Request and ToDo where given) at
+  `screen='item-detail'`, and the seven Main Screen rows (three Request
+  variants, two ToDo variants, one Housekeeping variant each for
+  Subscriber/Free) at `screen='main'`. Two judgment calls on the new
+  `role` column, since Jim's own matrix predates it and never specified
+  either: Open/Request and Open/ToDo went in as `role='both'` (the text
+  never implies either side of the conversation); Overdue/Request went in
+  as `role='sent'` **only** — "You could send a Reminder" is an owner-only
+  action, so the received side keeps its own existing code default ("Ask
+  a Dialog Question if needed.") untouched rather than being overridden
+  with sent-only language. Jim's own literal wording (and typos — "Barnabys'
+  comment," "Barnaby suggestion") kept as written; `applyBarnabyName()`
+  already normalizes "Barnabys'"/"Barnaby's" either way, so it reads
+  correctly once "Name the Pigeon" renames the mascot regardless of which
+  possessive form is stored. `SubscriptionPanels.tsx`'s `SUBSCRIBER_FEATURES`
+  and `COMPARISON_ROWS` both gained a "Name the Pigeon" entry (Not
+  available / Available), per Jim's own explicit instruction, scoped to
+  just that file — the three hand-synced static copies (landing page,
+  its mockup, `docs/WYP onepager.html`) were NOT touched this batch,
+  flagged rather than silently skipped. `npx tsc --noEmit`/`npm run lint`
+  clean.
+- **Same-day follow-up: "Name the Pigeon" hand-synced into the landing page
+  mockup and the onepager (2026-12-22).** `design/marketing/WYP_landing_page.html`
+  and `docs/WYP onepager.html` both gained the matching bullet and
+  comparison-table row, each file's own existing comment updated to note
+  the addition — the **live** landing page needed no code change at all,
+  since `LandingPage.tsx` already renders `SUBSCRIBER_FEATURES`/
+  `SubscriberComparisonTable` straight from `SubscriptionPanels.tsx`
+  (confirmed by reading its own import line) rather than keeping a
+  separate copy. `WYP_subscribe_palette1.html` and `WYP_about_palette1.html`
+  (the two other hand-synced copies from this feature family's own
+  history) were not touched — out of scope for this message, which named
+  only the landing page and the onepager.
+- **Same-day follow-up: `WYP_subscribe_palette1.html` and
+  `WYP_about_palette1.html` caught up too (2026-12-22).**
+  `WYP_subscribe_palette1.html` — a plain bullet addition, same as the
+  other three files. `WYP_about_palette1.html`'s own comparison table
+  turned out to need more than just the new row: it had already drifted
+  from the real `COMPARISON_ROWS` (missing Receipt Confirmation and Data
+  Retention since 2026-10-08, and still carrying a stale "Support: Help
+  files/Email" row with no live-app counterpart — both flagged, not
+  fixed, back on 2026-10-13's pricing-only pass). Fully resynced rather
+  than layering one more addition onto an already-wrong table: added
+  Receipt Confirmation, Data Retention, and Name the Pigeon; dropped
+  Support; renamed "File Attachments" to "File Attachments Storage" to
+  match the canonical label. Both files' own header comments updated to
+  record it.

@@ -321,6 +321,12 @@ export const SUBSCRIBER_FEATURES: { title: string; desc: string }[] = [
     title: 'Data Retention (expanded from 1 year after Done)',
     desc: 'keep Done Requests, ToDos, and attachments as long as you choose, including forever.',
   },
+  // Added 2026-12-22 (migration 116) — a Subscriber may rename Barnaby on
+  // Profile; the chosen name is substituted wherever the mascot speaks.
+  {
+    title: 'Name the Pigeon',
+    desc: 'give Barnaby a name of your own, on Profile — it shows wherever Barnaby speaks.',
+  },
 ]
 
 /** Free-tier's own "Advanced Subscription Features" card (2026-08-27) —
@@ -372,6 +378,7 @@ const COMPARISON_ROWS: { feature: string; free: string; subscribed: string }[] =
   },
   { feature: 'Ads', free: 'Shown', subscribed: 'Not shown' },
   { feature: 'Data Retention', free: '1 year after Done', subscribed: 'Unlimited' },
+  { feature: 'Name the Pigeon', free: 'Not available', subscribed: 'Available' },
 ]
 
 export function SubscriberComparisonTable() {

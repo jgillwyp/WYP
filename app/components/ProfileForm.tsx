@@ -11,6 +11,7 @@ import { supabase, getCurrentUser } from '@/lib/supabaseClient'
 import { detectBrowserTimeZone, getAllTimeZones } from '@/lib/timeZones'
 import { isKeyboardDevice, scrollLookupFieldToTop, scrollActiveLookupFieldToTop } from '@/lib/lookupField'
 import { type PushPermission, getPushPermission, isAppTooOldForPush, isPushCapable, requestPushPermission } from '@/lib/pushNotifications'
+import { clearBarnabyNameCache } from '@/lib/barnabyContent'
 
 /**
  * Profile (2026-12-01) — converted from design/screens/WYP_profile_palette1.html.
@@ -40,6 +41,12 @@ import { type PushPermission, getPushPermission, isAppTooOldForPush, isPushCapab
  * notify_via is still written (push when ToDo Reminders = Device
  * Notification) until the cron jobs switch to delivery.ts.
  *
+ * Name the Pigeon (2026-12-22, migration 116) — a Subscriber-only text
+ * field for profiles.barnaby_name, substituted for "Barnaby" everywhere
+ * the mascot speaks (app/src/lib/barnabyContent.ts's applyBarnabyName()).
+ * Blank keeps the default. Cache busted on a successful Save so the new
+ * name shows without needing a reload.
+ *
  * Save stays disabled until something actually changes (same dirty-check
  * idea as Request/ToDo Detail), then saves and returns to wherever the
  * screen was opened from (Housekeeping or Account Options), via
@@ -60,6 +67,7 @@ type ProfileState = {
   recvRem: RecvChoice
   recvTodo: RecvChoice
   phone: string
+  barnabyName: string
 }
 
 const emptyState: ProfileState = {
@@ -73,6 +81,7 @@ const emptyState: ProfileState = {
   recvRem: 'none',
   recvTodo: 'none',
   phone: '',
+  barnabyName: '',
 }
 
 type SmsStatus = {
@@ -258,7 +267,7 @@ export default function ProfileForm() {
       const { data, error: profileError } = await supabase
         .from('profiles')
         .select(
-          'first_name, last_name, display_name, time_zone, tier, default_request_send_by, default_reminder_send_by, receive_requests_by, receive_request_reminders_by, receive_todo_reminders_by, sms_phone, sms_consent_requested_at, sms_consent_given_at, sms_opted_out_at'
+          'first_name, last_name, display_name, time_zone, tier, default_request_send_by, default_reminder_send_by, receive_requests_by, receive_request_reminders_by, receive_todo_reminders_by, sms_phone, sms_consent_requested_at, sms_consent_given_at, sms_opted_out_at, barnaby_name'
         )
         .eq('id', userData.user.id)
         .single()
@@ -281,6 +290,7 @@ export default function ProfileForm() {
         recvRem: asRecv(data.receive_request_reminders_by),
         recvTodo: asRecv(data.receive_todo_reminders_by),
         phone: formatE164ForDisplay((data.sms_phone as string | null) ?? null),
+        barnabyName: (data.barnaby_name as string | null) ?? '',
       }
       setTier(data.tier === 'subscriber' ? 'subscriber' : 'free')
       setSms({
@@ -331,7 +341,8 @@ export default function ProfileForm() {
       form.recvReq !== initial.recvReq ||
       form.recvRem !== initial.recvRem ||
       form.recvTodo !== initial.recvTodo ||
-      form.phone.trim() !== initial.phone.trim())
+      form.phone.trim() !== initial.phone.trim() ||
+      form.barnabyName.trim() !== initial.barnabyName.trim())
 
   const isSubscriber = tier === 'subscriber'
   const recvKeys = ['recvReq', 'recvRem', 'recvTodo'] as const
@@ -425,6 +436,7 @@ export default function ProfileForm() {
         receive_todo_reminders_by: recvToDb(form.recvTodo),
         // Kept in step until the cron jobs read receive_todo_reminders_by.
         notify_via: form.recvTodo === 'push' ? 'push' : 'email',
+        barnaby_name: form.barnabyName.trim() === '' ? null : form.barnabyName.trim(),
       })
       .eq('id', userData.user.id)
       .select('id')
@@ -436,6 +448,10 @@ export default function ProfileForm() {
       setError(updateError?.message ?? 'Your profile could not be saved. Try again.')
       return
     }
+
+    // So a renamed (or freshly-restricted-back-to-default) pigeon shows
+    // right away, not only after the next reload.
+    clearBarnabyNameCache()
 
     if (needsConfirmation && typedPhone) {
       const message = await sendConfirmationText(typedPhone)
@@ -508,6 +524,7 @@ export default function ProfileForm() {
             state="neutral"
             line1="Just your name, time zone, and email."
             line2="Optionally choose Device Notification to get Reminders without email."
+            screen="profile"
             size={56}
             placement="right"
           />
@@ -817,6 +834,31 @@ export default function ProfileForm() {
                 <div className="lockrow">
                   <span>Other messages (your Requests marked Done, summaries, account notices) come by email.</span>
                 </div>
+
+                <div className="fsection">Name the Pigeon</div>
+                <div className="sectnote">
+                  Give Barnaby a name of your own — it shows wherever Barnaby speaks. Leave blank to
+                  keep &ldquo;Barnaby.&rdquo;
+                </div>
+                {isSubscriber ? (
+                  <div className="fgroup ffloat">
+                    <input
+                      className="finput"
+                      id="pbn"
+                      type="text"
+                      autoComplete="off"
+                      maxLength={24}
+                      placeholder=" "
+                      value={form.barnabyName}
+                      onChange={(e) => set('barnabyName', e.target.value)}
+                    />
+                    <label className="flabel" htmlFor="pbn">
+                      Pigeon&rsquo;s Name
+                    </label>
+                  </div>
+                ) : (
+                  <div className="gatenote">Available with a subscription, see Subscription Features below.</div>
+                )}
 
                 {error && (
                   <p className="ferror" role="alert" style={{ marginTop: 10 }}>

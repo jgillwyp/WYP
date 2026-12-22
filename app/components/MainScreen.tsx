@@ -2488,6 +2488,9 @@ export default function MainScreen() {
               state="neutral"
               line1="Create and send Requests. See your received Requests."
               line2="Choose what to see; e.g. All, Open, Overdue. Tap a row to open it."
+              screen="main"
+              section="request"
+              tier={tier}
               size={56}
               placement="right"
             />
@@ -2760,6 +2763,9 @@ export default function MainScreen() {
               state="neutral"
               line1="Organize and itemize your own activities."
               line2="Use Dialog comments to track progress."
+              screen="main"
+              section="todo"
+              tier={tier}
               size={56}
               placement="right"
             />
@@ -2919,6 +2925,9 @@ export default function MainScreen() {
                 state="neutral"
                 line1="Manage your preferences and settings."
                 line2="Use Profile to control how you receive Requests and Reminders."
+                screen="main"
+                section="housekeeping"
+                tier={tier}
                 size={56}
                 placement="right"
               />
@@ -3430,6 +3439,23 @@ export default function MainScreen() {
                       <span className="hknote"> — schedule the free trial&rsquo;s end date (30-day notice)</span>
                     </span>
                   </div>
+                  {/* Barnaby Content (2026-12-22, migration 115) — Jim's
+                      own table + admin editor for amending any Barnaby
+                      speech bubble over time, without a code change each
+                      time. See AdminBarnabyMessagesForm.tsx's own header
+                      comment. */}
+                  <div
+                    className="hkrow"
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => router.push('/admin/barnaby-messages')}
+                    onKeyDown={(e) => { if (e.key === 'Enter') router.push('/admin/barnaby-messages') }}
+                  >
+                    <span className="hktext">
+                      <span className="hktitle">Barnaby Content</span>
+                      <span className="hknote"> — amend what Barnaby says per screen, state, and Subscriber status</span>
+                    </span>
+                  </div>
                 </div>
               </div>
             )}
@@ -3470,6 +3496,9 @@ export default function MainScreen() {
               state="neutral"
               line1="Just look for keywords or date ranges."
               line2="Or, find anything current or in history with Advanced Search."
+              screen="main"
+              section="search"
+              tier={tier}
               size={56}
               placement="right"
             />

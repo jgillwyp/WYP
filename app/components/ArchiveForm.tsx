@@ -1489,6 +1489,7 @@ export default function ArchiveForm() {
             state="neutral"
             line1="Out of the way, not gone."
             line2="Archived items still show up the moment you search for them."
+            screen="archive"
             size={56}
             placement="right"
           />

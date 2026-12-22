@@ -1523,7 +1523,7 @@ export default function RequestDetailForm() {
         />
 
         <div className="band">
-          <BarnabyIcon state={barnabyState} itemType="Request" role="sent" size={56} placement="right" />
+          <BarnabyIcon state={barnabyState} itemType="Request" role="sent" screen="item-detail" hasItem size={56} placement="right" />
           <span className="glabel">Request Detail</span>
           <span className="bandcluster">
             <button className="btn" type="submit" form="request-detail-form" disabled={saving || (!hasChanges && !contentChanged)}>

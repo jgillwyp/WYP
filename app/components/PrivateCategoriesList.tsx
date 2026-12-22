@@ -283,6 +283,7 @@ export default function PrivateCategoriesList() {
             state="neutral"
             line1="Categories help you sort things your own way."
             line2="Mark as Inactive to retire one without losing its history."
+            screen="private-categories"
             size={56}
             placement="right"
           />

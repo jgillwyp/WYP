@@ -362,6 +362,7 @@ export default function AddContactForm() {
             state="neutral"
             line1="New Contact, new possibilities."
             line2="Email works right away; Text needs a quick approval from them first."
+            screen="add-contact"
             size={56}
             placement="right"
           />

@@ -349,6 +349,7 @@ export default function SubscriptionForm() {
             state="neutral"
             line1="Here's where your subscription actually stands."
             line2="Cancel Renewal never cuts you off early — you keep every feature through the period you already paid for."
+            screen="account-status"
             size={56}
             placement="right"
           />

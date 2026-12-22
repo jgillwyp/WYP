@@ -30,6 +30,7 @@ export default function TermsOfServicePage() {
           state="neutral"
           line1="The formal terms behind using this app."
           line2="Worth a skim, especially the SMS section if you've turned on texting."
+          screen="terms"
           size={56}
           placement="right"
         />

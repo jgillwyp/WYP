@@ -110,6 +110,7 @@ export default function PrivacyPolicyPage() {
           state="neutral"
           line1="The straight story on what this app collects, and why."
           line2="Not legal terminology — just a plain-language account of our own practices."
+          screen="privacy"
           size={56}
           placement="right"
         />

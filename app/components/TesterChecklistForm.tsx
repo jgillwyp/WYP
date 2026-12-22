@@ -379,7 +379,15 @@ export default function TesterChecklistForm({ variant = 'tester' }: { variant?: 
         <WypHeader />
 
         <div className="band">
-          <BarnabyIcon state="neutral" line1={barnabyMessage.line1} line2={barnabyMessage.line2} size={56} placement="right" />
+          <BarnabyIcon
+            state="neutral"
+            line1={barnabyMessage.line1}
+            line2={barnabyMessage.line2}
+            screen={variant === 'user' ? 'features-checklist' : 'tester-checklist'}
+            tier={tier}
+            size={56}
+            placement="right"
+          />
           <span className="glabel">{title}</span>
           <button className="btn" type="button" onClick={() => router.back()}>
             Close

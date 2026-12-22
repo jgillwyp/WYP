@@ -69,8 +69,26 @@
 // precision here, only a directionally correct flip decision) rather
 // than the bubble's own real height, which isn't knowable before it's
 // rendered at all under this proactive approach.
+//
+// Editable content (2026-12-22, migration 115): Jim wants to amend any
+// Barnaby's speech bubble over time without a code change each time, and
+// have it vary by whether the viewer is a Subscriber. A `screen` (plus,
+// for Main Screen only, `section`) prop identifies which row(s) in the
+// new barnaby_messages table apply — see app/src/lib/barnabyContent.ts.
+// A matching DB row overrides whichever of preface/primary/clarifying it
+// has text for; a screen with no `screen` prop (there shouldn't be any
+// left, but a future one that forgets it) just keeps behaving exactly as
+// before, with no DB lookup at all. Fetched once per session via a
+// module-level cache, not per icon — see that file's own header comment.
 
 import { useEffect, useRef, useState } from 'react'
+import {
+  applyBarnabyName,
+  loadBarnabyMessages,
+  loadBarnabyName,
+  resolveBarnabyOverride,
+  type BarnabyOverride,
+} from '@/lib/barnabyContent'
 
 const EDGE_MARGIN = 8
 const ESTIMATED_BUBBLE_HEIGHT = 130
@@ -221,6 +239,21 @@ type Props = {
    */
   line1?: string
   line2?: string
+  /** Overrides the header ("Barnaby • <label>") — same call sites as line1/line2, and the Admin preview. */
+  preface?: string
+  /**
+   * Which row(s) in barnaby_messages this icon can be overridden by — see
+   * app/src/lib/barnabyContent.ts. Omit entirely to skip the DB lookup
+   * (e.g. the Admin screen's own live preview, which wants exactly the
+   * typed-in preface/line1/line2 and nothing else).
+   */
+  screen?: string
+  /** Only meaningful for screen="main" — 'request' | 'todo' | 'housekeeping' | 'search'. */
+  section?: string | null
+  /** Whether this screen has a real Request/ToDo for a DB row to target by item_type. Defaults false. */
+  hasItem?: boolean
+  /** The viewer's own tier, for a DB row that only applies to Free or Subscriber. Defaults null ('both'-only rows match). */
+  tier?: 'free' | 'subscriber' | null
 }
 
 export default function BarnabyIcon({
@@ -232,8 +265,20 @@ export default function BarnabyIcon({
   todoDatesEnabled = true,
   line1: line1Override,
   line2: line2Override,
+  preface: prefaceOverride,
+  screen,
+  section = null,
+  hasItem = false,
+  tier = null,
 }: Props) {
   const [isOpen, setIsOpen] = useState(false)
+  const [dbOverride, setDbOverride] = useState<BarnabyOverride | null>(null)
+  // "Name the pigeon" (migration 116) — the signed-in viewer's own chosen
+  // name, substituted for every literal "Barnaby" below. A personal
+  // preference, not per-screen, so it's fetched the same way regardless of
+  // whether `screen` is set at all. 'Barnaby' (the real default) until the
+  // fetch resolves, so there's nothing to flash past on first render.
+  const [characterName, setCharacterName] = useState('Barnaby')
   const containerRef = useRef<HTMLDivElement>(null)
   const isTouchRef = useRef(false)
   // Which edge the bubble is pinned to, so it never gets clipped by the top
@@ -276,9 +321,44 @@ export default function BarnabyIcon({
 
   const config = BARNABY_STATES[state] ?? BARNABY_STATES.neutral
   const computedMessage = config.message(itemType, role, todoDatesEnabled)
-  const primaryText = line1Override ?? computedMessage.line1
-  const line2 = line2Override ?? computedMessage.line2
+  const rawHeader = dbOverride?.preface ?? prefaceOverride ?? `Barnaby • ${config.label}`
+  const rawPrimaryText = dbOverride?.primary ?? line1Override ?? computedMessage.line1
+  const rawLine2 = dbOverride?.clarifying ?? line2Override ?? computedMessage.line2
+  const header = applyBarnabyName(rawHeader, characterName)
+  const primaryText = applyBarnabyName(rawPrimaryText, characterName)
+  const line2 = applyBarnabyName(rawLine2, characterName)
   const isNeutral = state === 'neutral'
+
+  // "Name the pigeon" — fetched once per mount, regardless of `screen`
+  // (this is a personal viewer preference, not tied to any particular
+  // screen/section the way the DB content override above is).
+  useEffect(() => {
+    let cancelled = false
+    loadBarnabyName().then((name) => {
+      if (!cancelled) setCharacterName(name)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  // Resolve a DB override (migration 115) once per mount — screen-less
+  // callers (there shouldn't be any; a future one that forgets the prop
+  // just behaves exactly as before) skip the fetch entirely.
+  useEffect(() => {
+    if (!screen) return
+    let cancelled = false
+    const dbItemType = hasItem ? (itemType === 'ToDo' ? 'todo' : 'request') : null
+    const dbRole = hasItem ? role : null
+    const dbTodoDatesEnabled = hasItem ? todoDatesEnabled : null
+    loadBarnabyMessages().then((rows) => {
+      if (cancelled) return
+      setDbOverride(resolveBarnabyOverride(rows, screen, section, state, dbItemType, tier, dbRole, dbTodoDatesEnabled))
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [screen, section, state, hasItem, itemType, tier, role, todoDatesEnabled])
 
   // Close the speech bubble on a tap/click anywhere outside it — iOS,
   // Android, and desktop alike.
@@ -313,7 +393,7 @@ export default function BarnabyIcon({
         }}
         onClick={() => (isOpen ? setIsOpen(false) : openBubble())}
         aria-expanded={isOpen}
-        aria-label={`Barnaby, ${config.label}: ${primaryText} ${line2}`}
+        aria-label={`${characterName}, ${config.label}: ${primaryText} ${line2}`}
       >
         <svg
           width={size}
@@ -430,7 +510,7 @@ export default function BarnabyIcon({
             className="barnaby-bubble-content"
             style={maxHeight != null ? { maxHeight, overflowY: 'auto' } : undefined}
           >
-            <div className="barnaby-bubble-header">Barnaby &bull; {config.label}</div>
+            <div className="barnaby-bubble-header">{header}</div>
             <div className="barnaby-bubble-line1">{primaryText}</div>
             <div className="barnaby-bubble-line2">{line2}</div>
           </div>
