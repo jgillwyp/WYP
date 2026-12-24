@@ -1759,6 +1759,24 @@ export default function MainScreen() {
   // switched back to All/Open/Done still sorts/filters correctly either way.
   const [todoDatesEnabled, setTodoDatesEnabled] = useState(false)
 
+  // Main Screen "Counts" vs "Details" presentation (migration 117,
+  // 2026-12-24) — built from design/screens/WYP_main_screen_counts_palette1.html.
+  // profiles.main_screen_display, a real account-level preference (Jim's
+  // own choice, not sessionStorage like the filter chips above), read on
+  // the same loadPrefs() round trip. Defaults to 'details' — today's
+  // familiar Main Screen, unchanged for every account until it opts in.
+  // countsDrill is Counts mode's own "which single list is currently
+  // shown" state (Jim's "the last Detail list," singular — never more
+  // than one section drilled into at once); null means Level 1, the
+  // chip-counts-only summary. Neither persists across a remount — a fresh
+  // visit always starts at Level 1 in whichever mode is saved.
+  const [mainDisplayMode, setMainDisplayModeState] = useState<'details' | 'counts'>('details')
+  const [countsDrill, setCountsDrill] = useState<null | 'sent' | 'received' | 'todo' | 'hk'>(null)
+  // "No details available for this choice." — a zero-count chip has
+  // nothing to drill into; opening an empty list would read as broken,
+  // not merely uninteresting.
+  const [emptyChoiceDialogOpen, setEmptyChoiceDialogOpen] = useState(false)
+
   const [sentSort, setSentSort] = useState<{ key: SentSortKey; dir: SortDir }>(() =>
     readStoredSort(SENT_SORT_KEY, ['name', 'date', 'due', 'done', 'category'] as const, SENT_SORT_LIST_DEFAULT)
   )
@@ -1799,7 +1817,7 @@ export default function MainScreen() {
       const { data } = await supabase
         .from('profiles')
         .select(
-          'main_chip_prefs, request_category_enabled, todo_category_enabled, request_time_enabled, todo_dates_enabled, tier, is_admin, welcome_dialog_shown_at'
+          'main_chip_prefs, request_category_enabled, todo_category_enabled, request_time_enabled, todo_dates_enabled, tier, is_admin, welcome_dialog_shown_at, main_screen_display'
         )
         .eq('id', uid)
         .single()
@@ -1821,6 +1839,7 @@ export default function MainScreen() {
       setRequestTimeEnabled(data?.request_time_enabled ?? true)
       setTier(data?.tier === 'subscriber' ? 'subscriber' : 'free')
       setIsAdmin(data?.is_admin === true)
+      setMainDisplayModeState(data?.main_screen_display === 'counts' ? 'counts' : 'details')
       const datesEnabled = data?.todo_dates_enabled ?? false
       setTodoDatesEnabled(datesEnabled)
       // A stale sessionStorage/main_chip_prefs value of 'overdue' from
@@ -1870,6 +1889,22 @@ export default function MainScreen() {
         if (error) console.error('Failed to save Main Screen chip preferences:', error.message)
       })
   }, [prefsLoaded, userId, sentFilter, receivedFilter, todoFilter, hkTab])
+
+  // Enter/Return, while viewing a drilled-in Counts-mode list, does the
+  // same thing as clicking Close — only while actually drilled in, so
+  // Enter elsewhere (the Search field, an hkrow's own onKeyDown, etc.) is
+  // unaffected. Jim's own literal ask: "the enter key while viewing the
+  // list should return to the main screen."
+  useEffect(() => {
+    if (!(mainDisplayMode === 'counts' && countsDrill !== null)) return
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key !== 'Enter') return
+      e.preventDefault()
+      setCountsDrill(null)
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [mainDisplayMode, countsDrill])
 
   useEffect(() => {
     writeStoredSort(SENT_SORT_KEY, sentSort)
@@ -2116,6 +2151,44 @@ export default function MainScreen() {
   // switches to either the text query or the Date Range, whichever scope is
   // active — never both, since selectSearchScope keeps the other scope's
   // fields cleared. At rest, behavior is unchanged from before this batch.
+  // Main Screen "Counts" presentation — per-status counts across the full,
+  // currently-visible (non-archived) set, independent of whichever status
+  // happens to already be selected elsewhere (sentFilter/etc. might be
+  // 'overdue' from a prior visit's own saved preference). Open's own count
+  // includes Overdue, via matchesStatusFilter — the exact same rule the
+  // live Open chip has always used, so these numbers can never disagree
+  // with what clicking that chip actually shows. Deliberately NOT affected
+  // by isSearching/search text — a search in progress already replaces
+  // the whole chip row with its own "Search Results" notice, independent
+  // of mainDisplayMode (see sentShowingSummary below).
+  const sentCounts = useMemo(() => {
+    const visible = sent.filter((r) => !r.archived_at)
+    return {
+      all: visible.length,
+      open: visible.filter((r) => matchesStatusFilter(sentStatus(r), 'open')).length,
+      overdue: visible.filter((r) => matchesStatusFilter(sentStatus(r), 'overdue')).length,
+      done: visible.filter((r) => matchesStatusFilter(sentStatus(r), 'done')).length,
+    }
+  }, [sent])
+  const receivedCounts = useMemo(() => {
+    const visible = received.filter((r) => !r.received_archived_at)
+    return {
+      all: visible.length,
+      open: visible.filter((r) => matchesStatusFilter(receivedStatus(r), 'open')).length,
+      overdue: visible.filter((r) => matchesStatusFilter(receivedStatus(r), 'overdue')).length,
+      done: visible.filter((r) => matchesStatusFilter(receivedStatus(r), 'done')).length,
+    }
+  }, [received])
+  const todoCounts = useMemo(() => {
+    const visible = todos.filter((t) => !t.archived_at)
+    return {
+      all: visible.length,
+      open: visible.filter((t) => matchesStatusFilter(todoStatus(t), 'open')).length,
+      overdue: visible.filter((t) => matchesStatusFilter(todoStatus(t), 'overdue')).length,
+      done: visible.filter((t) => matchesStatusFilter(todoStatus(t), 'done')).length,
+    }
+  }, [todos])
+
   const repeatingSentIds = useMemo(() => repeatingHeadIds(sent), [sent])
   const hasRepeatingSent = repeatingSentIds.size > 0
 
@@ -2431,6 +2504,49 @@ export default function MainScreen() {
     }
   }
 
+  // Main Screen "Counts" vs "Details" — writes through to profiles.
+  // main_screen_display (migration 117), optimistic with a revert on
+  // failure, same shape as AccountForm.tsx's own handleToggle. Switching
+  // mode always closes out of whatever's currently drilled into, same as
+  // Close/Enter already do — there's nothing meaningful to stay drilled
+  // into once the mode itself has changed.
+  async function handleSetMainDisplayMode(next: 'details' | 'counts') {
+    const previous = mainDisplayMode
+    setMainDisplayModeState(next)
+    setCountsDrill(null)
+    if (!userId) return
+    const { error } = await supabase.from('profiles').update({ main_screen_display: next }).eq('id', userId)
+    if (error) {
+      console.error('Failed to save Main Screen Display:', error.message)
+      setMainDisplayModeState(previous)
+    }
+  }
+
+  // A zero-count chip has nothing to drill into — rather than open an
+  // empty list (did it work? is the data missing?), say so plainly and
+  // stay put (Jim's own wording, used almost verbatim).
+  function enterCountsDrill(section: 'sent' | 'received' | 'todo', status: Exclude<FilterValue, 'repeating'>, count: number) {
+    if (count === 0) {
+      setEmptyChoiceDialogOpen(true)
+      return
+    }
+    if (section === 'sent') selectSentFilter(status)
+    else if (section === 'received') selectReceivedFilter(status)
+    else selectTodoFilter(status)
+    setCountsDrill(section)
+    scrollRef.current?.scrollTo({ top: 0 })
+  }
+
+  function enterHkDrill(tab: 'tasks' | 'videos' | 'statistics' | 'tester', count: number) {
+    if (count === 0) {
+      setEmptyChoiceDialogOpen(true)
+      return
+    }
+    setHkTab(tab)
+    setCountsDrill('hk')
+    scrollRef.current?.scrollTo({ top: 0 })
+  }
+
   // Advanced Search's own Category/Contact Name lookup dropdowns
   // (2026-11-14) — same filtering shape as CreateRequestForm.tsx's own
   // filteredContacts/filteredCategories: focus (advContactBrowsing/
@@ -2472,6 +2588,136 @@ export default function MainScreen() {
     setAdvCategoryResultsOpen(false)
   }
 
+  // Housekeeping's four tabs each lead to a genuinely different list, not
+  // a filtered subset of one shared list the way Sent/Received/ToDos'
+  // All/Open/Overdue/Done chips do — so a tab's own "count," for the
+  // Counts presentation, is just how many rows actually render under it.
+  // Built as one array per tab (title/note/onClick), consumed by BOTH the
+  // row-rendering .map() below and the Counts-mode chip count, so the two
+  // can never drift apart — the same conditionals (Private Categories,
+  // the Install row) that already gated a row's visibility now gate its
+  // presence in the array instead, nothing duplicated.
+  type HkListItem = { key: string; title: string; note: React.ReactNode; onClick: () => void }
+
+  const hkTasksItems: HkListItem[] = [
+    { key: 'about', title: 'About', note: ' — Would You Please application information', onClick: () => router.push('/about') },
+    { key: 'account', title: 'Account Options', note: ' — personalize Would You Please', onClick: () => router.push('/account') },
+    { key: 'archive', title: 'Archive', note: ' — view, edit, or delete archived items', onClick: () => router.push('/archive') },
+    { key: 'contacts', title: 'Contacts', note: ' — add, view, edit, or delete', onClick: () => router.push('/contacts') },
+    ...(sentCategoriesEnabled || todoCategoriesEnabled
+      ? [{ key: 'categories', title: 'Private Categories', note: ' — add, rename, or delete', onClick: () => router.push('/categories') }]
+      : []),
+    { key: 'profile', title: 'Profile', note: ' — your name and time zone', onClick: () => router.push('/account/profile') },
+    { key: 'storage', title: 'Storage Management', note: ' — view, download, or remove attachments', onClick: () => router.push('/account/storage') },
+    ...(canInstall
+      ? [{
+          key: 'install',
+          title: installLabel === 'Homepage' ? 'Add to Home Screen' : 'Add to Desktop',
+          note: (
+            <>
+              {' '}— add a Would You Please icon to your{' '}
+              {installLabel === 'Homepage' ? 'home screen' : 'desktop'}
+            </>
+          ),
+          onClick: () => { promptInstall() },
+        }]
+      : installGuidance !== 'none'
+        ? [{
+            key: 'install-help',
+            title: installLabel === 'Homepage' ? 'Add to Home Screen' : 'Add to Desktop',
+            note: (
+              <>
+                {' '}— add a Would You Please icon to your{' '}
+                {installLabel === 'Homepage' ? 'home screen' : 'desktop'}
+              </>
+            ),
+            onClick: () => { setInstallHelpOpen(true) },
+          }]
+        : []),
+  ]
+
+  const hkHelpItems: HkListItem[] = [
+    { key: 'getting-started', title: 'Getting Started', note: ' — a quick tour and efficiency tips', onClick: () => router.push('/help/getting-started') },
+    { key: 'creating-a-request', title: 'Creating a Request', note: ' — Reminders, Repeat, and Attachments', onClick: () => router.push('/help/creating-a-request') },
+    { key: 'responding-to-a-request', title: 'Responding to a Request', note: ' — quick Done, Dialog, no account needed', onClick: () => router.push('/help/responding-to-a-request') },
+    { key: 'todo-features', title: 'ToDo Features', note: ' — Status, Reminders, Repeat, and Attachments', onClick: () => router.push('/help/todo-features') },
+    { key: 'features-checklist', title: 'Features Usage Checklist', note: <> — see which features you haven&apos;t tried yet</>, onClick: () => router.push('/help/features-checklist') },
+    { key: 'feedback', title: 'Feedback', note: ' — send us comments and suggestions by email', onClick: () => openFeedbackDialog('user') },
+  ]
+
+  const hkTesterItems: HkListItem[] = [
+    { key: 'feedback', title: 'Feedback', note: ' — send comments or report an issue by email', onClick: () => openFeedbackDialog('tester') },
+    { key: 'checklist', title: 'Checklist', note: ' — track your own testing progress', onClick: () => router.push('/testers/checklist') },
+  ]
+
+  const hkAdminItems: HkListItem[] = [
+    { key: 'stripe-audit', title: 'Stripe Audit', note: ' — purchase, cancel, and capacity-change transactions', onClick: () => router.push('/admin/stripe-audit') },
+    { key: 'accounts', title: 'Accounts', note: ' — new free and subscribed accounts by period', onClick: () => router.push('/admin/stats/accounts') },
+    { key: 'admin-contacts', title: 'Contacts', note: ' — added, deleted, and current totals', onClick: () => router.push('/admin/stats/contacts') },
+    { key: 'admin-requests', title: 'Requests', note: ' — created, changed, done, archived, deleted', onClick: () => router.push('/admin/stats/requests') },
+    { key: 'admin-todos', title: 'ToDos', note: ' — created, changed, done, archived, deleted', onClick: () => router.push('/admin/stats/todos') },
+    { key: 'summary', title: 'Sum and Averages', note: ' — grand totals and per-account roster', onClick: () => router.push('/admin/stats/summary') },
+    { key: 'ad-activity', title: 'Ad Activity', note: ' — impressions and clicks on the sample ad, by period', onClick: () => router.push('/admin/ad-activity') },
+    { key: 'feature-usage', title: 'Feature Usage', note: ' — real usage of tracked features (Dialog entries), by period', onClick: () => router.push('/admin/feature-usage') },
+    { key: 'trial-close', title: 'Pre-Release Testing Close', note: <> — schedule the free trial&rsquo;s end date (30-day notice)</>, onClick: () => router.push('/admin/trial-close') },
+    { key: 'barnaby-messages', title: 'Barnaby Content', note: ' — amend what Barnaby says per screen, state, and Subscriber status', onClick: () => router.push('/admin/barnaby-messages') },
+  ]
+
+  const hkItemsFor = (tab: 'tasks' | 'videos' | 'statistics' | 'tester'): HkListItem[] =>
+    tab === 'tasks' ? hkTasksItems : tab === 'videos' ? hkHelpItems : tab === 'statistics' ? hkAdminItems : hkTesterItems
+
+  function renderHkRows(items: HkListItem[]) {
+    return (
+      <div className="hkrows">
+        {items.map((item) => (
+          <div
+            key={item.key}
+            className="hkrow"
+            role="button"
+            tabIndex={0}
+            onClick={item.onClick}
+            onKeyDown={(e) => { if (e.key === 'Enter') item.onClick() }}
+          >
+            <span className="hktext">
+              <span className="hktitle">{item.title}</span>
+              <span className="hknote">{item.note}</span>
+            </span>
+          </div>
+        ))}
+      </div>
+    )
+  }
+
+  // Counts/Details-mode visibility — see the countsDrill/mainDisplayMode
+  // comment above. isDrilling true means Level 2: only the one drilled
+  // section's own band+content shows, everything else (including Search
+  // and the Display panel) is hidden, and the Back band/Enter-key below
+  // take over. A section is shown in "full" (today's existing chips +
+  // colbar + rows, Barnaby's own Dialog/Attachment etc. all intact) when
+  // Details mode, when already searching, or when it's the one thing
+  // currently drilled into.
+  const isDrilling = mainDisplayMode === 'counts' && countsDrill !== null
+  const sentShowingSummary = mainDisplayMode === 'counts' && countsDrill === null && !isSearching
+  const receivedShowingSummary = mainDisplayMode === 'counts' && countsDrill === null && !isSearching
+  const todoShowingSummary = mainDisplayMode === 'counts' && countsDrill === null && !isSearching
+  const hkShowingSummary = mainDisplayMode === 'counts' && countsDrill === null
+
+  const backBandInfo = (() => {
+    if (!isDrilling || countsDrill === null) return null
+    if (countsDrill === 'hk') {
+      const label = hkTab === 'tasks' ? 'Tasks' : hkTab === 'videos' ? 'Help' : hkTab === 'statistics' ? 'Admin' : 'Pre-Release Tester'
+      return { title: 'Housekeeping', chipClass: 'chip sel', label, count: hkItemsFor(hkTab).length }
+    }
+    const section = countsDrill
+    const title = section === 'sent' ? 'Sent' : section === 'received' ? 'Received' : 'ToDos'
+    const filter = section === 'sent' ? sentFilter : section === 'received' ? receivedFilter : todoFilter
+    const counts = section === 'sent' ? sentCounts : section === 'received' ? receivedCounts : todoCounts
+    const count = filter === 'all' ? counts.all : filter === 'open' ? counts.open : filter === 'overdue' ? counts.overdue : filter === 'done' ? counts.done : 0
+    const label = filter === 'all' ? 'All' : filter === 'open' ? 'Open' : filter === 'overdue' ? 'Overdue' : filter === 'done' ? 'Done' : ''
+    const chipClass = filter === 'overdue' ? 'chip over sel' : filter === 'done' ? 'chip done sel' : 'chip sel'
+    return { title, chipClass, label, count }
+  })()
+
   return (
     <div className="frame-none">
       <div className="app no-print">
@@ -2482,7 +2728,36 @@ export default function MainScreen() {
           ref={scrollRef}
           onScroll={(e) => window.sessionStorage.setItem(MAIN_SCROLL_KEY, String(e.currentTarget.scrollTop))}
         >
-          {/* ---------------------------------------------------------- Requests */}
+          {/* ------------------------------------------------- Back band (Counts mode)
+              Shown only while drilled into one chip's/tab's list (Level 2).
+              Title is the parent section; the chip to its right names the
+              specific thing picked, with its own count, reusing the exact
+              same selected-chip look used everywhere else on this screen —
+              wrapped in its own .chips so .chips .chip.sel's existing CSS
+              applies without a new rule. Close (or Enter — see the
+              keydown effect above) returns to Level 1; it doesn't touch
+              sentFilter/receivedFilter/todoFilter/hkTab themselves, same as
+              Details mode already remembering whichever chip was last
+              picked. */}
+          {backBandInfo && (
+            <div className="band">
+              <span className="glabel">{backBandInfo.title}</span>
+              <div className="chips">
+                <span className={backBandInfo.chipClass}>
+                  {backBandInfo.label}
+                  <span className="ccount ccount-filled">{backBandInfo.count}</span>
+                </span>
+              </div>
+              <button className="btn-quiet" type="button" onClick={() => setCountsDrill(null)}>Close</button>
+            </div>
+          )}
+
+          {/* ---------------------------------------------------------- Requests
+              Hidden entirely while drilled into ToDos or Housekeeping
+              (Counts mode, Level 2) — "the whole story on one non-scrolled
+              page" means every other section disappears, not just loses
+              its own list. */}
+          {(!isDrilling || countsDrill === 'sent' || countsDrill === 'received') && (
           <div className="band">
             <BarnabyIcon
               state="neutral"
@@ -2497,8 +2772,15 @@ export default function MainScreen() {
             <span className="glabel">Requests</span>
             <Link className="btn" href="/requests/new">Create&nbsp;Request</Link>
           </div>
+          )}
 
-          {/* Sent — live */}
+          {/* Sent — live. Counts mode (Level 1, nothing drilled yet) shows a
+              simplified chip-counts-only subhead and skips the subbody
+              (colbar+rows) below entirely — sentShowingSummary. Otherwise
+              (Details mode, already searching, or drilled into Sent) this
+              is today's existing subcard, unchanged except for the count
+              badge each ordinary chip now also carries. */}
+          {(!isDrilling || countsDrill === 'sent') && (
           <div className="subcard">
             <div className="subhead">
               <div className="subhead-top">
@@ -2515,12 +2797,35 @@ export default function MainScreen() {
                     Clear&nbsp;Search&nbsp;×
                   </button>
                 </div>
+              ) : sentShowingSummary ? (
+                <div className="chips">
+                  <button className="chip" type="button" onClick={() => enterCountsDrill('sent', 'all', sentCounts.all)}>
+                    All<span className={`ccount${sentCounts.all > 0 ? ' ccount-filled' : ''}`}>{sentCounts.all}</span>
+                  </button>
+                  <button className="chip" type="button" onClick={() => enterCountsDrill('sent', 'open', sentCounts.open)}>
+                    Open<span className={`ccount${sentCounts.open > 0 ? ' ccount-filled' : ''}`}>{sentCounts.open}</span>
+                  </button>
+                  <button className="chip over" type="button" onClick={() => enterCountsDrill('sent', 'overdue', sentCounts.overdue)}>
+                    Overdue<span className={`ccount${sentCounts.overdue > 0 ? ' ccount-filled' : ''}`}>{sentCounts.overdue}</span>
+                  </button>
+                  <button className="chip done" type="button" onClick={() => enterCountsDrill('sent', 'done', sentCounts.done)}>
+                    Done<span className={`ccount${sentCounts.done > 0 ? ' ccount-filled' : ''}`}>{sentCounts.done}</span>
+                  </button>
+                </div>
               ) : (
                 <div className="chips">
-                  <button className={`chip${sentFilter === 'all' ? ' sel' : ''}`} type="button" onClick={() => selectSentFilter('all')}>All</button>
-                  <button className={`chip${sentFilter === 'open' ? ' sel' : ''}`} type="button" onClick={() => selectSentFilter('open')}>Open</button>
-                  <button className={`chip over${sentFilter === 'overdue' ? ' sel' : ''}`} type="button" onClick={() => selectSentFilter('overdue')}>Overdue</button>
-                  <button className={`chip done${sentFilter === 'done' ? ' sel' : ''}`} type="button" onClick={() => selectSentFilter('done')}>Done</button>
+                  <button className={`chip${sentFilter === 'all' ? ' sel' : ''}`} type="button" onClick={() => selectSentFilter('all')}>
+                    All<span className={`ccount${sentCounts.all > 0 ? ' ccount-filled' : ''}`}>{sentCounts.all}</span>
+                  </button>
+                  <button className={`chip${sentFilter === 'open' ? ' sel' : ''}`} type="button" onClick={() => selectSentFilter('open')}>
+                    Open<span className={`ccount${sentCounts.open > 0 ? ' ccount-filled' : ''}`}>{sentCounts.open}</span>
+                  </button>
+                  <button className={`chip over${sentFilter === 'overdue' ? ' sel' : ''}`} type="button" onClick={() => selectSentFilter('overdue')}>
+                    Overdue<span className={`ccount${sentCounts.overdue > 0 ? ' ccount-filled' : ''}`}>{sentCounts.overdue}</span>
+                  </button>
+                  <button className={`chip done${sentFilter === 'done' ? ' sel' : ''}`} type="button" onClick={() => selectSentFilter('done')}>
+                    Done<span className={`ccount${sentCounts.done > 0 ? ' ccount-filled' : ''}`}>{sentCounts.done}</span>
+                  </button>
                   <button
                     className={`chip${sentFilter === 'repeating' ? ' sel' : ''}`}
                     type="button"
@@ -2532,6 +2837,7 @@ export default function MainScreen() {
                 </div>
               )}
             </div>
+            {!sentShowingSummary && (
             <div className="subbody">
               <div className="colbar sr">
                 <span className="namecell">
@@ -2636,14 +2942,19 @@ export default function MainScreen() {
                 })}
               </div>
             </div>
+            )}
           </div>
+          )}
 
           {/* Received — live (migration 012, 2026-08-11). Matched on the
               signed-in user's own session email against the sending Contact's
               email, server-side, inside get_received_requests() — there's no
               column linking a requests row to its recipient's own account,
               only to the sender's Contact record for them, so this can't be
-              a plain owner-scoped RLS select the way Sent/ToDos are. */}
+              a plain owner-scoped RLS select the way Sent/ToDos are. Same
+              Counts-mode summary/full split as Sent above — see
+              receivedShowingSummary. */}
+          {(!isDrilling || countsDrill === 'received') && (
           <div className="subcard">
             <div className="subhead">
               <div className="subhead-top">
@@ -2660,15 +2971,39 @@ export default function MainScreen() {
                     Clear&nbsp;Search&nbsp;×
                   </button>
                 </div>
+              ) : receivedShowingSummary ? (
+                <div className="chips">
+                  <button className="chip" type="button" onClick={() => enterCountsDrill('received', 'all', receivedCounts.all)}>
+                    All<span className={`ccount${receivedCounts.all > 0 ? ' ccount-filled' : ''}`}>{receivedCounts.all}</span>
+                  </button>
+                  <button className="chip" type="button" onClick={() => enterCountsDrill('received', 'open', receivedCounts.open)}>
+                    Open<span className={`ccount${receivedCounts.open > 0 ? ' ccount-filled' : ''}`}>{receivedCounts.open}</span>
+                  </button>
+                  <button className="chip over" type="button" onClick={() => enterCountsDrill('received', 'overdue', receivedCounts.overdue)}>
+                    Overdue<span className={`ccount${receivedCounts.overdue > 0 ? ' ccount-filled' : ''}`}>{receivedCounts.overdue}</span>
+                  </button>
+                  <button className="chip done" type="button" onClick={() => enterCountsDrill('received', 'done', receivedCounts.done)}>
+                    Done<span className={`ccount${receivedCounts.done > 0 ? ' ccount-filled' : ''}`}>{receivedCounts.done}</span>
+                  </button>
+                </div>
               ) : (
                 <div className="chips">
-                  <button className={`chip${receivedFilter === 'all' ? ' sel' : ''}`} type="button" onClick={() => selectReceivedFilter('all')}>All</button>
-                  <button className={`chip${receivedFilter === 'open' ? ' sel' : ''}`} type="button" onClick={() => selectReceivedFilter('open')}>Open</button>
-                  <button className={`chip over${receivedFilter === 'overdue' ? ' sel' : ''}`} type="button" onClick={() => selectReceivedFilter('overdue')}>Overdue</button>
-                  <button className={`chip done${receivedFilter === 'done' ? ' sel' : ''}`} type="button" onClick={() => selectReceivedFilter('done')}>Done</button>
+                  <button className={`chip${receivedFilter === 'all' ? ' sel' : ''}`} type="button" onClick={() => selectReceivedFilter('all')}>
+                    All<span className={`ccount${receivedCounts.all > 0 ? ' ccount-filled' : ''}`}>{receivedCounts.all}</span>
+                  </button>
+                  <button className={`chip${receivedFilter === 'open' ? ' sel' : ''}`} type="button" onClick={() => selectReceivedFilter('open')}>
+                    Open<span className={`ccount${receivedCounts.open > 0 ? ' ccount-filled' : ''}`}>{receivedCounts.open}</span>
+                  </button>
+                  <button className={`chip over${receivedFilter === 'overdue' ? ' sel' : ''}`} type="button" onClick={() => selectReceivedFilter('overdue')}>
+                    Overdue<span className={`ccount${receivedCounts.overdue > 0 ? ' ccount-filled' : ''}`}>{receivedCounts.overdue}</span>
+                  </button>
+                  <button className={`chip done${receivedFilter === 'done' ? ' sel' : ''}`} type="button" onClick={() => selectReceivedFilter('done')}>
+                    Done<span className={`ccount${receivedCounts.done > 0 ? ' ccount-filled' : ''}`}>{receivedCounts.done}</span>
+                  </button>
                 </div>
               )}
             </div>
+            {!receivedShowingSummary && (
             <div className="subbody">
               <div className="colbar sr">
                 <span className="namecell">
@@ -2755,9 +3090,15 @@ export default function MainScreen() {
                 })}
               </div>
             </div>
+            )}
           </div>
+          )}
 
-          {/* ---------------------------------------------------------- ToDos */}
+          {/* ---------------------------------------------------------- ToDos
+              Hidden entirely while drilled into Requests or Housekeeping
+              (Counts mode, Level 2). */}
+          {(!isDrilling || countsDrill === 'todo') && (
+          <>
           <div className="band">
             <BarnabyIcon
               state="neutral"
@@ -2782,14 +3123,39 @@ export default function MainScreen() {
                     Clear&nbsp;Search&nbsp;×
                   </button>
                 </div>
+              ) : todoShowingSummary ? (
+                <div className="chips">
+                  <button className="chip" type="button" onClick={() => enterCountsDrill('todo', 'all', todoCounts.all)}>
+                    All<span className={`ccount${todoCounts.all > 0 ? ' ccount-filled' : ''}`}>{todoCounts.all}</span>
+                  </button>
+                  <button className="chip" type="button" onClick={() => enterCountsDrill('todo', 'open', todoCounts.open)}>
+                    Open<span className={`ccount${todoCounts.open > 0 ? ' ccount-filled' : ''}`}>{todoCounts.open}</span>
+                  </button>
+                  {todoDatesEnabled && (
+                    <button className="chip over" type="button" onClick={() => enterCountsDrill('todo', 'overdue', todoCounts.overdue)}>
+                      Overdue<span className={`ccount${todoCounts.overdue > 0 ? ' ccount-filled' : ''}`}>{todoCounts.overdue}</span>
+                    </button>
+                  )}
+                  <button className="chip done" type="button" onClick={() => enterCountsDrill('todo', 'done', todoCounts.done)}>
+                    Done<span className={`ccount${todoCounts.done > 0 ? ' ccount-filled' : ''}`}>{todoCounts.done}</span>
+                  </button>
+                </div>
               ) : (
                 <div className="chips">
-                  <button className={`chip${todoFilter === 'all' ? ' sel' : ''}`} type="button" onClick={() => selectTodoFilter('all')}>All</button>
-                  <button className={`chip${todoFilter === 'open' ? ' sel' : ''}`} type="button" onClick={() => selectTodoFilter('open')}>Open</button>
+                  <button className={`chip${todoFilter === 'all' ? ' sel' : ''}`} type="button" onClick={() => selectTodoFilter('all')}>
+                    All<span className={`ccount${todoCounts.all > 0 ? ' ccount-filled' : ''}`}>{todoCounts.all}</span>
+                  </button>
+                  <button className={`chip${todoFilter === 'open' ? ' sel' : ''}`} type="button" onClick={() => selectTodoFilter('open')}>
+                    Open<span className={`ccount${todoCounts.open > 0 ? ' ccount-filled' : ''}`}>{todoCounts.open}</span>
+                  </button>
                   {todoDatesEnabled && (
-                    <button className={`chip over${todoFilter === 'overdue' ? ' sel' : ''}`} type="button" onClick={() => selectTodoFilter('overdue')}>Overdue</button>
+                    <button className={`chip over${todoFilter === 'overdue' ? ' sel' : ''}`} type="button" onClick={() => selectTodoFilter('overdue')}>
+                      Overdue<span className={`ccount${todoCounts.overdue > 0 ? ' ccount-filled' : ''}`}>{todoCounts.overdue}</span>
+                    </button>
                   )}
-                  <button className={`chip done${todoFilter === 'done' ? ' sel' : ''}`} type="button" onClick={() => selectTodoFilter('done')}>Done</button>
+                  <button className={`chip done${todoFilter === 'done' ? ' sel' : ''}`} type="button" onClick={() => selectTodoFilter('done')}>
+                    Done<span className={`ccount${todoCounts.done > 0 ? ' ccount-filled' : ''}`}>{todoCounts.done}</span>
+                  </button>
                   {todoDatesEnabled && (
                     <button
                       className={`chip${todoFilter === 'repeating' ? ' sel' : ''}`}
@@ -2807,6 +3173,7 @@ export default function MainScreen() {
                 <button className="iconbtn" type="button" aria-label="Calendar View: ToDos" onClick={() => router.push(`/calendar?section=todo&status=${todoFilter}`)}><CalendarIcon /></button>
               </span>
             </div>
+            {!todoShowingSummary && (
             <div className="subbody">
               <div className={`colbar dcols${todoDatesEnabled ? ' wide' : ''}${todoCategoriesEnabled ? ' catcol' : ''}`}>
                 <span className="namecell">
@@ -2900,7 +3267,10 @@ export default function MainScreen() {
                 })}
               </div>
             </div>
+            )}
           </div>
+          </>
+          )}
 
           {/* ---------------------------------------------------------- Housekeeping
               Hidden while isSearching (2026-08-19, owner: "I don't think we
@@ -2919,6 +3289,9 @@ export default function MainScreen() {
               current button location does not look good"), so this band is
               back to one row; the hk-band/hk-band-row classes stay in case
               a future addition needs the same stacking idea again. */}
+          {/* Hidden entirely while drilled into Requests/ToDos (Counts
+              mode, Level 2). */}
+          {(!isDrilling || countsDrill === 'hk') && (
           <div className="band hk-band">
             <div className="hk-band-row">
               <BarnabyIcon
@@ -2937,10 +3310,37 @@ export default function MainScreen() {
               </button>
             </div>
           </div>
+          )}
 
+          {(!isDrilling || countsDrill === 'hk') && (
           <div className="subcard">
             <div className="subhead hk-head">
               <div className="subhead-top">
+                {/* Counts mode (Level 1, nothing drilled yet) — same
+                    chip-counts-only treatment as Requests/ToDos above, per
+                    Jim: "Housekeeping could also show counts and unselected
+                    chips." A tab's own "count" is just how many rows render
+                    under it (hkTasksItems.length etc., built above) — four
+                    different lists, not a filtered subset of one shared
+                    list the way All/Open/Overdue/Done is. */}
+                {hkShowingSummary ? (
+                  <div className="chips" role="tablist" aria-label="Housekeeping section">
+                    <button className="chip" type="button" onClick={() => enterHkDrill('tasks', hkTasksItems.length)}>
+                      Tasks<span className={`ccount${hkTasksItems.length > 0 ? ' ccount-filled' : ''}`}>{hkTasksItems.length}</span>
+                    </button>
+                    <button className="chip" type="button" onClick={() => enterHkDrill('videos', hkHelpItems.length)}>
+                      Help<span className={`ccount${hkHelpItems.length > 0 ? ' ccount-filled' : ''}`}>{hkHelpItems.length}</span>
+                    </button>
+                    {isAdmin && (
+                      <button className="chip" type="button" onClick={() => enterHkDrill('statistics', hkAdminItems.length)}>
+                        Admin<span className={`ccount${hkAdminItems.length > 0 ? ' ccount-filled' : ''}`}>{hkAdminItems.length}</span>
+                      </button>
+                    )}
+                    <button className="chip" type="button" onClick={() => enterHkDrill('tester', hkTesterItems.length)}>
+                      Pre-Release Tester<span className={`ccount${hkTesterItems.length > 0 ? ' ccount-filled' : ''}`}>{hkTesterItems.length}</span>
+                    </button>
+                  </div>
+                ) : (
                 <div className="chips" role="tablist" aria-label="Housekeeping section">
                   <button
                     className={`chip${hkTab === 'tasks' ? ' sel' : ''}`}
@@ -2949,7 +3349,7 @@ export default function MainScreen() {
                     aria-selected={hkTab === 'tasks'}
                     onClick={() => setHkTab('tasks')}
                   >
-                    Tasks
+                    Tasks<span className={`ccount${hkTasksItems.length > 0 ? ' ccount-filled' : ''}`}>{hkTasksItems.length}</span>
                   </button>
                   <button
                     className={`chip${hkTab === 'videos' ? ' sel' : ''}`}
@@ -2967,7 +3367,7 @@ export default function MainScreen() {
                         an already-stored 'videos' preference, for no
                         visible benefit, since only the label was asked to
                         change. */}
-                    Help
+                    Help<span className={`ccount${hkHelpItems.length > 0 ? ' ccount-filled' : ''}`}>{hkHelpItems.length}</span>
                   </button>
                   {isAdmin && (
                     <button
@@ -2977,7 +3377,7 @@ export default function MainScreen() {
                       aria-selected={hkTab === 'statistics'}
                       onClick={() => setHkTab('statistics')}
                     >
-                      Admin
+                      Admin<span className={`ccount${hkAdminItems.length > 0 ? ' ccount-filled' : ''}`}>{hkAdminItems.length}</span>
                     </button>
                   )}
                   {/* Private Tester chip (2026-11-11) — replaces the
@@ -2995,471 +3395,19 @@ export default function MainScreen() {
                     aria-selected={hkTab === 'tester'}
                     onClick={() => setHkTab('tester')}
                   >
-                    Pre-Release Tester
+                    Pre-Release Tester<span className={`ccount${hkTesterItems.length > 0 ? ' ccount-filled' : ''}`}>{hkTesterItems.length}</span>
                   </button>
                 </div>
+                )}
               </div>
             </div>
-            {hkTab === 'tasks' ? (
-              <div className="subbody">
-                <div className="hkrows">
-                  <div
-                    className="hkrow"
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => router.push('/about')}
-                    onKeyDown={(e) => { if (e.key === 'Enter') router.push('/about') }}
-                  >
-                    <span className="hktext">
-                      <span className="hktitle">About</span>
-                      <span className="hknote"> — Would You Please application information</span>
-                    </span>
-                  </div>
-                  <div
-                    className="hkrow"
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => router.push('/account')}
-                    onKeyDown={(e) => { if (e.key === 'Enter') router.push('/account') }}
-                  >
-                    <span className="hktext">
-                      <span className="hktitle">Account Options</span>
-                      <span className="hknote"> — personalize Would You Please</span>
-                    </span>
-                  </div>
-                  <div
-                    className="hkrow"
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => router.push('/archive')}
-                    onKeyDown={(e) => { if (e.key === 'Enter') router.push('/archive') }}
-                  >
-                    <span className="hktext">
-                      <span className="hktitle">Archive</span>
-                      <span className="hknote"> — view, edit, or delete archived items</span>
-                    </span>
-                  </div>
-                  <div
-                    className="hkrow"
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => router.push('/contacts')}
-                    onKeyDown={(e) => { if (e.key === 'Enter') router.push('/contacts') }}
-                  >
-                    <span className="hktext">
-                      <span className="hktitle">Contacts</span>
-                      <span className="hknote"> — add, view, edit, or delete</span>
-                    </span>
-                  </div>
-                  {/* Private Categories (2026-09-28) — closes a real gap:
-                      Add Category (Create Request/Create ToDo) could only
-                      ever add one, never rename or remove it. Gated on
-                      either Category toggle being on (migration 073 split
-                      the old single private_category_enabled into
-                      request_category_enabled/todo_category_enabled) since
-                      the underlying list is shared by both — a category can
-                      only be created while at least one is on, so hiding
-                      this management screen while both are off is
-                      consistent, not a loss. */}
-                  {(sentCategoriesEnabled || todoCategoriesEnabled) && (
-                    <div
-                      className="hkrow"
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => router.push('/categories')}
-                      onKeyDown={(e) => { if (e.key === 'Enter') router.push('/categories') }}
-                    >
-                      <span className="hktext">
-                        <span className="hktitle">Private Categories</span>
-                        <span className="hknote"> — add, rename, or delete</span>
-                      </span>
-                    </div>
-                  )}
-                  {/* Profile (2026-12-01) — name and time zone, editable
-                      after account setup for the first time. Also linked
-                      from Account Options. */}
-                  <div
-                    className="hkrow"
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => router.push('/account/profile')}
-                    onKeyDown={(e) => { if (e.key === 'Enter') router.push('/account/profile') }}
-                  >
-                    <span className="hktext">
-                      <span className="hktitle">Profile</span>
-                      <span className="hknote"> — your name and time zone</span>
-                    </span>
-                  </div>
-                  {/* Storage Management (2026-09-03) — converts
-                      design/screens/WYP_storage_maintenance_palette1.html to
-                      live. Also reachable from Account Options' own
-                      Subscriber section ("Manage Storage" button); this row
-                      is the same shortcut precedent Archive/Install already
-                      set for a screen that's also reachable another way. */}
-                  <div
-                    className="hkrow"
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => router.push('/account/storage')}
-                    onKeyDown={(e) => { if (e.key === 'Enter') router.push('/account/storage') }}
-                  >
-                    <span className="hktext">
-                      <span className="hktitle">Storage Management</span>
-                      <span className="hknote"> — view, download, or remove attachments</span>
-                    </span>
-                  </div>
-                  {/* Owner-reported, 2026-08-18: accepted the browser's own
-                      one-shot install offer during a magic-link sign-in and
-                      couldn't find the resulting icon afterward — see
-                      PWAProvider.tsx's own header comment for the full
-                      diagnosis (Android's "Install" adds to the app drawer,
-                      not directly to the home screen, and the browser's own
-                      prompt only ever appears once, opportunistically).
-                      This row is the deliberate, findable, repeatable
-                      alternative — only rendered when canInstall is true, so
-                      it's never a dead control on a browser that doesn't
-                      support installation or a device that already has it
-                      installed. Title reads "Add to Home Screen" or "Add to
-                      Desktop" (installLabel, sensed via isMobileDevice() —
-                      "Homepage" on a phone/tablet, "Desktop" on a laptop/
-                      desktop) — Jim's own 2026-09-03 follow-up correction:
-                      his first-round suggestion ("Homepage/Desktop Icon
-                      Installation") wasn't the platform-standard phrasing;
-                      the "icon" detail now lives in the .hknote text
-                      instead. Applies to this Chromium row and the
-                      Apple-guidance row just below it alike. */}
-                  {canInstall && (
-                    <div
-                      className="hkrow"
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => { promptInstall() }}
-                      onKeyDown={(e) => { if (e.key === 'Enter') promptInstall() }}
-                    >
-                      <span className="hktext">
-                        <span className="hktitle">
-                          {installLabel === 'Homepage' ? 'Add to Home Screen' : 'Add to Desktop'}
-                        </span>
-                        <span className="hknote">
-                          {' '}— add a Would You Please icon to your{' '}
-                          {installLabel === 'Homepage' ? 'home screen' : 'desktop'}
-                        </span>
-                      </span>
-                    </div>
-                  )}
-                  {/* Apple/Safari (iOS, iPadOS, macOS) never fires
-                      `beforeinstallprompt` at all, so `canInstall` above is
-                      always false there — this is the fallback, per Jim's
-                      2026-09-03 request ("extend that process to incorporate
-                      an explanation for Apple/Safari users when appropriate,
-                      can you sense for platform type?"). `installGuidance`
-                      is computed once after mount (see the effect above) and
-                      stays 'none' — hiding this row entirely — on any
-                      platform that has real `beforeinstallprompt` support
-                      instead, and on any platform (including these) where
-                      `isStandaloneDisplay()` shows the app is already
-                      installed, so a returning visitor is never offered a
-                      second icon. */}
-                  {!canInstall && installGuidance !== 'none' && (
-                    <div
-                      className="hkrow"
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => { setInstallHelpOpen(true) }}
-                      onKeyDown={(e) => { if (e.key === 'Enter') setInstallHelpOpen(true) }}
-                    >
-                      <span className="hktext">
-                        <span className="hktitle">
-                          {installLabel === 'Homepage' ? 'Add to Home Screen' : 'Add to Desktop'}
-                        </span>
-                        <span className="hknote">
-                          {' '}— add a Would You Please icon to your{' '}
-                          {installLabel === 'Homepage' ? 'home screen' : 'desktop'}
-                        </span>
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </div>
-            ) : hkTab === 'videos' ? (
-              <div className="subbody">
-                <div className="hkrows">
-                  {/* Help topics (2026-09-03) — replaces the three inert
-                      placeholder rows with real navigation to
-                      app/help/*, plus a new fourth "ToDo Features" row
-                      (Jim: "The three topics work, and add a ToDo
-                      features item."). Same onClick/onKeyDown pattern
-                      the Tasks tab's own rows already use. */}
-                  <div
-                    className="hkrow"
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => router.push('/help/getting-started')}
-                    onKeyDown={(e) => { if (e.key === 'Enter') router.push('/help/getting-started') }}
-                  >
-                    <span className="hktext">
-                      <span className="hktitle">Getting Started</span>
-                      <span className="hknote"> — a quick tour and efficiency tips</span>
-                    </span>
-                  </div>
-                  <div
-                    className="hkrow"
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => router.push('/help/creating-a-request')}
-                    onKeyDown={(e) => { if (e.key === 'Enter') router.push('/help/creating-a-request') }}
-                  >
-                    <span className="hktext">
-                      <span className="hktitle">Creating a Request</span>
-                      <span className="hknote"> — Reminders, Repeat, and Attachments</span>
-                    </span>
-                  </div>
-                  <div
-                    className="hkrow"
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => router.push('/help/responding-to-a-request')}
-                    onKeyDown={(e) => { if (e.key === 'Enter') router.push('/help/responding-to-a-request') }}
-                  >
-                    <span className="hktext">
-                      <span className="hktitle">Responding to a Request</span>
-                      <span className="hknote"> — quick Done, Dialog, no account needed</span>
-                    </span>
-                  </div>
-                  <div
-                    className="hkrow"
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => router.push('/help/todo-features')}
-                    onKeyDown={(e) => { if (e.key === 'Enter') router.push('/help/todo-features') }}
-                  >
-                    <span className="hktext">
-                      <span className="hktitle">ToDo Features</span>
-                      <span className="hknote"> — Status, Reminders, Repeat, and Attachments</span>
-                    </span>
-                  </div>
-                  {/* Features Usage Checklist and Feedback (2026-11-28) — the
-                      normal-user versions of the Pre-Release Tester chip's
-                      own Checklist and Feedback. */}
-                  <div
-                    className="hkrow"
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => router.push('/help/features-checklist')}
-                    onKeyDown={(e) => { if (e.key === 'Enter') router.push('/help/features-checklist') }}
-                  >
-                    <span className="hktext">
-                      <span className="hktitle">Features Usage Checklist</span>
-                      <span className="hknote"> — see which features you haven&apos;t tried yet</span>
-                    </span>
-                  </div>
-                  <div
-                    className="hkrow"
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => openFeedbackDialog('user')}
-                    onKeyDown={(e) => { if (e.key === 'Enter') openFeedbackDialog('user') }}
-                  >
-                    <span className="hktext">
-                      <span className="hktitle">Feedback</span>
-                      <span className="hknote"> — send us comments and suggestions by email</span>
-                    </span>
-                  </div>
-                </div>
-              </div>
-            ) : hkTab === 'tester' ? (
-              // Private Tester tab (2026-11-11) — replaces the old
-              // testerMenuOpen modal with two plain rows, same shape as
-              // Tasks/Help's own rows. Test Stripe Payments is gone
-              // outright (not moved here) — the Account Status merge made
-              // that screen unnecessary, see SubscriptionPanels.tsx's own
-              // header comment.
-              <div className="subbody">
-                <div className="hkrows">
-                  <div
-                    className="hkrow"
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => openFeedbackDialog('tester')}
-                    onKeyDown={(e) => { if (e.key === 'Enter') openFeedbackDialog('tester') }}
-                  >
-                    <span className="hktext">
-                      <span className="hktitle">Feedback</span>
-                      <span className="hknote"> — send comments or report an issue by email</span>
-                    </span>
-                  </div>
-                  <div
-                    className="hkrow"
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => router.push('/testers/checklist')}
-                    onKeyDown={(e) => { if (e.key === 'Enter') router.push('/testers/checklist') }}
-                  >
-                    <span className="hktext">
-                      <span className="hktitle">Checklist</span>
-                      <span className="hknote"> — track your own testing progress</span>
-                    </span>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              // Admin tab (2026-09-07, relabeled from "Statistics" and
-              // gained Add Private Tester 2026-11-06) — admin-only
-              // utilization screens plus the new tester-provisioning
-              // screen. Chip visibility above is already gated on isAdmin;
-              // this body only ever renders once that chip has been
-              // clicked, so no separate isAdmin check is needed here. See
-              // docs/WYP_Admin_Statistics_Plan.md for the five stats
-              // screens.
-              <div className="subbody">
-                <div className="hkrows">
-                  {/* Stripe Audit (2026-11-12, migration 093) — Jim: "create
-                      an audit of purchase/cancel/reduction transactions...
-                      expose it as a view under the Admin chip as
-                      'Account/Stripe Audit'." */}
-                  <div
-                    className="hkrow"
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => router.push('/admin/stripe-audit')}
-                    onKeyDown={(e) => { if (e.key === 'Enter') router.push('/admin/stripe-audit') }}
-                  >
-                    <span className="hktext">
-                      <span className="hktitle">Stripe Audit</span>
-                      <span className="hknote"> — purchase, cancel, and capacity-change transactions</span>
-                    </span>
-                  </div>
-                  <div
-                    className="hkrow"
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => router.push('/admin/stats/accounts')}
-                    onKeyDown={(e) => { if (e.key === 'Enter') router.push('/admin/stats/accounts') }}
-                  >
-                    <span className="hktext">
-                      <span className="hktitle">Accounts</span>
-                      <span className="hknote"> — new free and subscribed accounts by period</span>
-                    </span>
-                  </div>
-                  <div
-                    className="hkrow"
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => router.push('/admin/stats/contacts')}
-                    onKeyDown={(e) => { if (e.key === 'Enter') router.push('/admin/stats/contacts') }}
-                  >
-                    <span className="hktext">
-                      <span className="hktitle">Contacts</span>
-                      <span className="hknote"> — added, deleted, and current totals</span>
-                    </span>
-                  </div>
-                  <div
-                    className="hkrow"
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => router.push('/admin/stats/requests')}
-                    onKeyDown={(e) => { if (e.key === 'Enter') router.push('/admin/stats/requests') }}
-                  >
-                    <span className="hktext">
-                      <span className="hktitle">Requests</span>
-                      <span className="hknote"> — created, changed, done, archived, deleted</span>
-                    </span>
-                  </div>
-                  <div
-                    className="hkrow"
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => router.push('/admin/stats/todos')}
-                    onKeyDown={(e) => { if (e.key === 'Enter') router.push('/admin/stats/todos') }}
-                  >
-                    <span className="hktext">
-                      <span className="hktitle">ToDos</span>
-                      <span className="hknote"> — created, changed, done, archived, deleted</span>
-                    </span>
-                  </div>
-                  <div
-                    className="hkrow"
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => router.push('/admin/stats/summary')}
-                    onKeyDown={(e) => { if (e.key === 'Enter') router.push('/admin/stats/summary') }}
-                  >
-                    <span className="hktext">
-                      <span className="hktitle">Sum and Averages</span>
-                      <span className="hknote"> — grand totals and per-account roster</span>
-                    </span>
-                  </div>
-                  {/* Ad Activity (2026-11-15, migration 097) — Jim: "please
-                      build the tracking," closing the gap flagged when the
-                      real sample ad + /ad-landing destination page shipped
-                      the same day. */}
-                  <div
-                    className="hkrow"
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => router.push('/admin/ad-activity')}
-                    onKeyDown={(e) => { if (e.key === 'Enter') router.push('/admin/ad-activity') }}
-                  >
-                    <span className="hktext">
-                      <span className="hktitle">Ad Activity</span>
-                      <span className="hknote"> — impressions and clicks on the sample ad, by period</span>
-                    </span>
-                  </div>
-                  {/* Feature Usage (2026-11-23, migration 103) — Jim: "I am
-                      interested in automatically keeping track of app usage
-                      within Checklist... reported back for product
-                      development." Dialog entries are the first tracked
-                      feature; see AdminFeatureUsageForm.tsx's own header
-                      comment. */}
-                  <div
-                    className="hkrow"
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => router.push('/admin/feature-usage')}
-                    onKeyDown={(e) => { if (e.key === 'Enter') router.push('/admin/feature-usage') }}
-                  >
-                    <span className="hktext">
-                      <span className="hktitle">Feature Usage</span>
-                      <span className="hknote"> — real usage of tracked features (Dialog entries), by period</span>
-                    </span>
-                  </div>
-                  {/* Private Testing Close (2026-11-16, migration 098) —
-                      schedule (or cancel) the free trial's end date, with the
-                      committed 30-day email notice to everyone currently on
-                      it. See AdminTrialCloseForm.tsx's own header comment. */}
-                  <div
-                    className="hkrow"
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => router.push('/admin/trial-close')}
-                    onKeyDown={(e) => { if (e.key === 'Enter') router.push('/admin/trial-close') }}
-                  >
-                    <span className="hktext">
-                      <span className="hktitle">Pre-Release Testing Close</span>
-                      <span className="hknote"> — schedule the free trial&rsquo;s end date (30-day notice)</span>
-                    </span>
-                  </div>
-                  {/* Barnaby Content (2026-12-22, migration 115) — Jim's
-                      own table + admin editor for amending any Barnaby
-                      speech bubble over time, without a code change each
-                      time. See AdminBarnabyMessagesForm.tsx's own header
-                      comment. */}
-                  <div
-                    className="hkrow"
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => router.push('/admin/barnaby-messages')}
-                    onKeyDown={(e) => { if (e.key === 'Enter') router.push('/admin/barnaby-messages') }}
-                  >
-                    <span className="hktext">
-                      <span className="hktitle">Barnaby Content</span>
-                      <span className="hknote"> — amend what Barnaby says per screen, state, and Subscriber status</span>
-                    </span>
-                  </div>
-                </div>
-              </div>
+            {!hkShowingSummary && (
+            <div className="subbody">
+              {renderHkRows(hkItemsFor(hkTab))}
+            </div>
             )}
           </div>
+          )}
             </>
           )}
 
@@ -3490,7 +3438,12 @@ export default function MainScreen() {
               own removal comment above) — was always decorative, and
               dropping it also gives the scope select and field(s) more of
               the line's width now that this band isn't squeezed into a
-              fixed-height footer strip either. */}
+              fixed-height footer strip either. Hidden entirely while
+              drilled into any one list (Counts mode, Level 2) — see
+              isDrilling — so the drilled-in list really is the whole
+              visible page; Close/Enter return here. */}
+          {!isDrilling && (
+          <>
           <div className="band">
             <BarnabyIcon
               state="neutral"
@@ -3635,6 +3588,29 @@ export default function MainScreen() {
               <span className="iconbtn" role="button" tabIndex={0} aria-label="Search"><SearchIcon /></span>
             </span>
           </div>
+          </>
+          )}
+
+          {/* "Main Screen Display" panel (2026-12-24, migration 117) — the
+              real Counts/Details switch, re-rendering the whole screen in
+              place. Hidden while drilled in, same as Search just above —
+              switching presentation mid-drill-in isn't a sensible action,
+              and Close already gets you back here in one tap. */}
+          {!isDrilling && (
+          <div className="subcard">
+            <div className="subhead">
+              <div className="subname-sm">Main Screen Display</div>
+              <div className="chips">
+                <button className={`chip${mainDisplayMode === 'counts' ? ' sel' : ''}`} type="button" onClick={() => handleSetMainDisplayMode('counts')}>
+                  Counts
+                </button>
+                <button className={`chip${mainDisplayMode === 'details' ? ' sel' : ''}`} type="button" onClick={() => handleSetMainDisplayMode('details')}>
+                  Details
+                </button>
+              </div>
+            </div>
+          </div>
+          )}
 
           <div className="scroll-pad" />
         </div>
@@ -4252,6 +4228,27 @@ export default function MainScreen() {
           an unverified default. Reuses the app's own .scrim/.modal (§6.12)
           pattern verbatim, same as ContactDetailForm.tsx's Delete Contact
           dialog. */}
+      {/* "No details available for this choice." (2026-12-24, Main Screen
+          Counts presentation) — a zero-count chip has nothing to drill
+          into; this says so plainly instead of opening an empty list,
+          reusing the app's own .scrim/.modal (§6.12) pattern verbatim. */}
+      {emptyChoiceDialogOpen && (
+        <>
+          <div className="scrim" onClick={() => setEmptyChoiceDialogOpen(false)} />
+          <div className="modal" role="dialog" aria-modal="true" aria-labelledby="empty-choice-title">
+            <div className="modalhead">
+              <p className="modal-title" id="empty-choice-title">Nothing to Show</p>
+            </div>
+            <p className="subnote" style={{ marginTop: 10 }}>No details available for this choice.</p>
+            <div className="modalacts" style={{ marginTop: 12 }}>
+              <button className="btn" type="button" onClick={() => setEmptyChoiceDialogOpen(false)}>
+                Close
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+
       {installHelpOpen && (
         <>
           <div className="scrim" onClick={() => setInstallHelpOpen(false)} />

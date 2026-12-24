@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Would You Please — Main Screen, "Counts" presentation (Palette 1 exploration)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+<!--
+  EXPLORATION, NOT APPROVED — not wired into design/README.md's status table
+  beyond a note, not converted to React. Started 2026-12-24 (first draft),
+  revised the same day after Jim's own review of that draft. See the first
+  draft's own git history for the earlier, simpler version if needed.
+
+  Jim's own description of what he wants (his messages, lightly paraphrased):
+    - Chips show counts; NONE selected by default (today's chips always have
+      one pre-selected, usually All).
+    - Selecting a chip shows "the whole story" on one non-scrolled page.
+    - Barnaby should sit on the left of each band's title, matching the live
+      app's own established placement.
+    - Housekeeping could also show counts and unselected chips, same as
+      Requests/ToDos.
+    - Add a short blue panel below Search, titled "Main Screen Display,"
+      with "Counts" and "Details" chips to switch the whole screen's
+      presentation in place.
+
+  Design decisions made here, not explicitly spelled out — flagged rather
+  than assumed uncontroversial:
+
+  1. ONE SCREEN, TWO RENDER MODES — rather than two separate mockup files,
+     this is one page with a `mode` ('counts' | 'details') that re-renders
+     each section's own subcard in place. "Details" is today's familiar
+     Main Screen (one chip pre-selected per section, column headers, full
+     rows always visible, Housekeeping's Tasks tab shown by default).
+     "Counts" is the new drill-in behavior described below. The new
+     "Main Screen Display" panel (Strip-blue, reusing .subhead/.subname-sm)
+     sits persistently below Search in both modes, so switching is always
+     one tap away.
+
+  2. TWO LEVELS WITHIN "Counts," NOT AN ACCORDION — Jim's own wording ("the
+     last Detail list," singular) reads as one global drill-in, not several
+     sections independently expanding at once (which would reopen the same
+     scrolling problem this exists to solve). Level 1 shows every section
+     (Requests Sent/Received, ToDos, Housekeeping) as only its chip row with
+     counts — no column header, no list, nothing pre-selected. Picking any
+     chip hides every other section (keeping only the picked section's own
+     band, for context — title + Barnaby) and shows just that one filtered
+     list — band shows the section as its title, the picked chip (with its
+     count) to the right, and a plain "Close" to return. Search and the
+     Display panel are hidden for the duration, so the one list really is
+     the whole visible page. A zero-count chip has nothing to show, so it
+     opens a short "No details available for this choice." dialog instead
+     of drilling into an empty list.
+
+  3. HOUSEKEEPING'S "COUNT" = ITEM COUNT, NOT A STATUS COUNT — Housekeeping's
+     four chips (Tasks/Help/Admin/Private Tester) each lead to a genuinely
+     different list, not a filtered subset of one shared list the way
+     Requests/ToDos' All/Open/Overdue/Done chips do. So each chip's count is
+     just "how many rows live under this tab," and picking one shows that
+     tab's full row list — no further status filtering needed or offered.
+
+  4. COUNTS MATCH THE APP'S OWN REAL FILTER SEMANTICS — Open's count
+     includes Overdue items too, same as the live Open chip already does;
+     Overdue's own count stays narrowed to just Overdue. Computed live from
+     a small demo dataset below, not hand-typed, so the numbers can't drift
+     from what the detail view then shows.
+
+  5. "Sent"/"Received" LABELS, COUNTS MODE ONLY — today's live colbar's own
+     "To"/"From" heading is what tells the two Requests subcards apart; with
+     no colbar shown at Level 1, a small label was added to each one's chip
+     row. Details mode keeps today's real behavior exactly (no such label;
+     the colbar heading alone carries it).
+
+  6. SIMPLIFIED, ILLUSTRATIVE ROWS/COUNTS — Requests/ToDos row shapes mirror
+     this screen's own established conventions (Sent/Received: To or From +
+     Created/Due/Done + Description; ToDos: Priority + Description) without
+     every column-sort/Category-toggle nuance the live screen has grown
+     since. Housekeeping's four tabs' own item lists/counts are plausible,
+     illustrative examples, not read from the live Admin/Help/Tasks menus —
+     not the point of this exploration.
+
+  7. BARNABY, SIMPLIFIED — ported from BarnabyIcon.tsx/globals.css (SVG
+     geometry, bubble positioning/edge-flip logic, tap-outside-to-close) for
+     the Neutral state only, using the real app's own current default text
+     for each of the four Main Screen bands (Requests/ToDos/Housekeeping/
+     Search — see MainScreen.tsx). Left out: the "Name the Pigeon"
+     substitution and the admin-editable content override (migrations 115/
+     116) — this is a static, no-backend file, so both would need faking
+     without adding anything to the layout question actually being asked.
+
+  8. NOT BUILT HERE — a Preview-to-Main-Screen button (this file already IS
+     the Main Screen, so nothing to preview into), and Jim's two originally
+     proposed sub-options (Details: optionally also show counts; Counts:
+     optionally remember/show the last Detail list) — the mode toggle itself
+     is now live in this mockup, but those two refinements on top of it
+     weren't asked for again this round.
+-->
+
+<style>
+html,body{margin:0;height:100%;background:#fff;}
+.frame-none{max-width:480px;margin:0 auto;height:100vh;height:100dvh;box-shadow:0 0 0 1px var(--rule);}
+@media(min-width:520px){html,body{background:#eef1f5;}.frame-none{box-shadow:0 6px 30px rgba(20,30,50,.14);}}
+
+:root{
+  --brand-blue:#2A5FC8;--blue-pressed:#1E4AA0;--btn-top:#3A70DC;
+  --alert-red:#D32F2F;--sort:#FFE34D;--focus-tint:#EDF2FD;--icon-grey:#6B7280;
+  --ink:#1F2933;--ink-soft:#5A6675;--row-tint:#F6F7F9;--rule:#E2E6EC;--pad:14px;
+  --strip:#E5ECF7;--band:#E7E7E7;--input-border:#7E8A9A;
+  --locked:#EDEFF2;--locked-ink:#8A93A0;--locked-border:#DDE1E7;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+.app{display:flex;flex-direction:column;height:100%;background:#fff;color:var(--ink);
+  font-family:Inter,system-ui,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  font-feature-settings:"tnum" 1;-webkit-font-smoothing:antialiased;}
+.scroll{flex:1 1 auto;overflow-y:auto;overflow-x:hidden;position:relative;}
+.scroll-pad{height:10px;}
+
+.hdr{display:flex;align-items:center;gap:11px;padding:13px var(--pad) 12px;}
+.logo{flex:0 0 auto;display:flex;}
+.logo svg{width:30px;height:28px;display:block;}
+.brand{display:flex;flex-direction:column;line-height:1.05;}
+.word{font-size:23px;font-weight:800;color:var(--brand-blue);letter-spacing:-.01em;}
+.tag{font-size:13.5px;font-weight:600;color:var(--ink-soft);margin-top:1px;}
+
+.band{display:flex;align-items:center;gap:10px;background:var(--band);padding:8px var(--pad);
+  margin:11px 0 0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);}
+.glabel{font-size:23px;font-weight:800;color:var(--ink);letter-spacing:-.01em;}
+.hdr + .band{margin-top:0;border-top:none;}
+
+/* Housekeeping's own band stacks Barnaby+title+Log Out on one row — same
+   .hk-band/.hk-band-row shape as the live app (app/globals.css). */
+.hk-band{flex-direction:column;align-items:stretch;gap:8px;}
+.hk-band-row{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+
+.btn{flex:0 0 auto;font:inherit;font-size:12.5px;font-weight:700;line-height:1.1;color:#fff;
+  text-align:center;cursor:pointer;background:var(--brand-blue);
+  border:none;border-radius:11px;padding:9px 14px;white-space:nowrap;margin-left:auto;}
+.btn:active{background:var(--blue-pressed);}
+
+.btn-quiet{margin-left:auto;flex:0 0 auto;font:inherit;font-size:12px;font-weight:700;
+  line-height:1.1;color:var(--ink-soft);background:#fff;border:1px solid var(--rule);
+  border-radius:11px;padding:8px 13px;white-space:nowrap;cursor:pointer;}
+.btn-quiet:hover{color:var(--ink);border-color:var(--input-border);}
+.btn-quiet:active{background:var(--row-tint);}
+
+/* lined rounded sub-section cards */
+.subcard{margin:10px var(--pad) 0;border:1px solid var(--rule);border-radius:12px;overflow:hidden;background:#fff;}
+.subhead{background:var(--strip);padding:6px 10px 8px 12px;border-bottom:1px solid var(--rule);}
+.subbody{padding:9px 12px 10px;}
+
+/* NEW (this exploration) — small label distinguishing Sent/Received, and
+   the title on the new "Main Screen Display" panel. */
+.subname-sm{font-size:12.5px;font-weight:800;color:var(--brand-blue);letter-spacing:-.01em;margin-bottom:5px;}
+
+/* filter chips (replace radios): selected chip shows an outlined white box */
+.chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:5px;}
+.chip{display:inline-flex;align-items:center;justify-content:center;min-height:30px;
+  padding:5px 12px;border-radius:9px;font-size:12px;font-weight:600;line-height:1.05;
+  color:var(--ink);background:rgba(255,255,255,.5);border:1px solid rgba(31,41,51,.10);cursor:pointer;}
+.chip:hover{background:rgba(255,255,255,.8);}
+.chip.over{color:var(--alert-red);}
+.chip.done{color:var(--ink-soft);}
+.chip.sel{background:#fff;border:1.5px solid var(--brand-blue);color:var(--brand-blue);font-weight:700;
+  box-shadow:0 1px 2px rgba(42,95,200,.18);}
+.chip.over.sel{border-color:var(--alert-red);color:var(--alert-red);box-shadow:0 1px 2px rgba(211,47,47,.18);}
+.chip.done.sel{border-color:var(--ink-soft);color:var(--ink-soft);box-shadow:0 1px 2px rgba(90,102,117,.18);}
+
+/* NEW (this exploration) — the count badge riding inside each chip.
+   PROPOSED, no § number assigned — this screen isn't approved yet.
+   A zero count is always this same plain, muted pill regardless of chip
+   type — deliberately uncolored, so a zero-count chip reads as "nothing
+   here" rather than competing visually with a real, clickable one. */
+.ccount{display:inline-block;margin-left:6px;min-width:17px;padding:1px 6px;border-radius:999px;
+  background:var(--row-tint);color:var(--ink-soft);font-weight:800;font-size:11px;text-align:center;}
+/* Jim, 2026-12-24: "I like the white text on blue in the list-display
+   heading [the Back band's own chip badge, below] ... show all non-zero
+   values with that same treatment and not show a blue circle for 0 value
+   chips — that would better draw attention to clickable chips and align
+   with the list screen." .ccount-filled is applied only when a Counts-
+   screen chip's own count is greater than zero (reqChipsCountsHtml/
+   hkChipsCountsHtml below) — color-matched to the chip's own type, same
+   solid-background/white-text look the Back band's .sel badge already
+   uses, just without also giving the chip itself the full .sel (selected)
+   look, which would misrepresent a Counts-screen chip as already chosen. */
+.ccount-filled{background:var(--brand-blue);color:#fff;}
+.chip.over .ccount-filled{background:var(--alert-red);}
+.chip.done .ccount-filled{background:var(--ink-soft);}
+/* .ccount-filled is the ONE rule governing badge color everywhere it
+   appears — Counts-screen chips, Details-mode chips (selected or not),
+   and the Back band's own chip — all driven purely by whether that
+   chip's own count is above zero, never by whether the chip itself is
+   .sel. (An earlier draft hardcoded .chip.sel .ccount to always be blue,
+   which would have overridden the zero-stays-plain rule the moment a
+   zero-count chip happened to be the selected one — removed.) */
+
+/* column header bar */
+.colbar{background:var(--brand-blue);color:#fff;border-radius:7px;font-size:11px;font-weight:700;
+  padding:5px 6px;display:grid;align-items:center;column-gap:6px;}
+.colbar.sr{grid-template-columns:1fr 58px 58px 58px;column-gap:10px;}
+.colbar.td{grid-template-columns:auto 1fr;column-gap:10px;}
+.colbar .c-dt,.colbar .c-due,.colbar .c-dn{text-align:center;white-space:nowrap;}
+
+/* rows */
+.rows{margin-top:3px;}
+.row{padding:7px 6px 8px;border-bottom:1px solid var(--rule);border-radius:5px;}
+.row:last-child{border-bottom:none;}
+.row:nth-child(even){background:var(--row-tint);}
+.r1{display:grid;grid-template-columns:1fr 58px 58px 58px;column-gap:10px;align-items:baseline;}
+.nm{font-size:12px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.dt{font-size:11px;font-weight:500;color:var(--ink-soft);text-align:center;white-space:nowrap;}
+.due{font-size:11px;font-weight:700;color:var(--ink);text-align:center;white-space:nowrap;}
+.dn{font-size:11px;font-weight:500;color:var(--ink-soft);text-align:center;white-space:nowrap;}
+.r2{display:flex;align-items:flex-start;margin-top:2px;}
+.desc{flex:1 1 auto;min-width:0;font-size:12.5px;font-weight:700;color:var(--ink);line-height:1.28;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.row.overdue .nm,.row.overdue .dt,.row.overdue .due,.row.overdue .dn,.row.overdue .desc{color:var(--alert-red);}
+.row.done .nm,.row.done .dt,.row.done .due,.row.done .dn,.row.done .desc{color:var(--ink-soft);font-weight:500;}
+
+/* todo rows: one flowing line — Priority (blue) —, description */
+.row.td{padding-top:8px;padding-bottom:9px;}
+.t1{display:flex;align-items:flex-start;}
+.tdc{flex:1 1 auto;min-width:0;font-size:12.5px;line-height:1.3;color:var(--ink);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.pri{font-weight:700;color:var(--brand-blue);}
+
+.hkrows{margin-top:3px;}
+.hkrow{padding:9px 12px;border-bottom:1px solid var(--rule);cursor:pointer;}
+.hkrow:last-child{border-bottom:none;}
+.hkrow:nth-child(even){background:var(--row-tint);}
+.hkrow:hover{background:var(--focus-tint);}
+.hktext{font-size:12.5px;line-height:1.35;display:-webkit-box;
+  -webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.hktitle{font-weight:700;color:var(--brand-blue);}
+.hknote{font-weight:400;color:var(--ink);}
+
+.searchbar{flex:0 0 auto;display:flex;align-items:center;gap:8px;background:var(--band);
+  border-top:1px solid var(--rule);padding:8px var(--pad);}
+.scope{flex:0 0 auto;font:inherit;font-size:12px;font-weight:700;color:var(--ink);background:#fff;
+  border:1px solid var(--input-border);border-radius:8px;padding:9px 10px;cursor:pointer;white-space:nowrap;}
+.field{flex:1 1 auto;min-width:0;font:inherit;font-size:13px;color:var(--ink-soft);background:#fff;
+  border:1px solid var(--input-border);border-radius:8px;padding:9px 10px;}
+.field::placeholder{color:var(--ink-soft);opacity:.85;}
+
+/* ============================================================================
+   BARNABY — ported from app/globals.css / BarnabyIcon.tsx, Neutral state
+   only (see this file's own header comment, point 7).
+   ========================================================================= */
+.barnaby{display:inline-flex;align-items:center;position:relative;
+  --barnaby-body:#64748B;--barnaby-shade:#475569;--barnaby-limb:#F97316;
+  --barnaby-beak:#F59E0B;--barnaby-beak-lower:#D97706;--barnaby-beak-shadow:#92400E;
+  --barnaby-accent:#0D9488;}
+.barnaby-btn{background:none;border:none;padding:0;cursor:pointer;display:inline-flex;
+  -webkit-tap-highlight-color:transparent;transition:transform 150ms ease;}
+.barnaby-btn-open{transform:scale(1.05);}
+.barnaby-bubble{position:absolute;background:#fff;border:1px solid var(--rule);border-radius:12px;
+  width:max-content;max-width:220px;box-shadow:0 4px 14px rgba(20,30,50,.14);z-index:100;text-align:left;}
+.barnaby-bubble-content{padding:10px 14px;}
+.barnaby-bubble-right{left:calc(100% + 10px);}
+.barnaby-bubble-right.valign-center{top:45%;transform:translateY(-50%);animation:barnabyPopCenter 150ms cubic-bezier(.16,1,.3,1);}
+.barnaby-bubble-right.valign-top{top:-4px;animation:barnabyPopEdge 150ms cubic-bezier(.16,1,.3,1);}
+.barnaby-bubble-right.valign-bottom{bottom:-4px;animation:barnabyPopEdge 150ms cubic-bezier(.16,1,.3,1);}
+@keyframes barnabyPopCenter{0%{opacity:0;transform:translateY(-50%) scale(.94);}100%{opacity:1;transform:translateY(-50%) scale(1);}}
+@keyframes barnabyPopEdge{0%{opacity:0;transform:scale(.94);}100%{opacity:1;transform:scale(1);}}
+.barnaby-bubble-pointer{position:absolute;width:12px;height:12px;background:#fff;transform:rotate(45deg);
+  left:-7px;border-left:1px solid var(--rule);border-bottom:1px solid var(--rule);}
+.barnaby-bubble-pointer.valign-center{top:32%;}
+.barnaby-bubble-pointer.valign-top{top:14px;}
+.barnaby-bubble-pointer.valign-bottom{top:auto;bottom:14px;}
+.barnaby-bubble-header{font-size:11px;font-weight:700;letter-spacing:.02em;color:var(--barnaby-accent);margin-bottom:4px;}
+.barnaby-bubble-line1{font-size:13px;font-weight:600;color:var(--ink);line-height:1.35;}
+.barnaby-bubble-line2{font-size:12px;color:var(--ink-soft);line-height:1.35;margin-top:2px;}
+@keyframes barnabyUpperBeakChatter{0%{transform:rotate(0deg);}25%{transform:rotate(-11deg);}50%{transform:rotate(-2deg);}75%{transform:rotate(-10deg);}100%{transform:rotate(-7deg);}}
+@keyframes barnabyLowerBeakChatter{0%{transform:rotate(0deg);}25%{transform:rotate(12deg);}50%{transform:rotate(2deg);}75%{transform:rotate(11deg);}100%{transform:rotate(8deg);}}
+.barnaby-beak-upper-speaking{transform-origin:69px 29px;animation:barnabyUpperBeakChatter 380ms ease-out forwards;}
+.barnaby-beak-lower-speaking{transform-origin:69px 30px;animation:barnabyLowerBeakChatter 380ms ease-out forwards;}
+</style></head>
+
+<body><div class="frame-none"><div class="app">
+  <div class="scroll" id="scrollArea">
+    <header class="hdr">
+      <span class="logo">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="16 8 212 200">
+          <g>
+            <path d="M 52,22 H 156 A 24 24 0 0 1 180,46 V 138 A 24 24 0 0 1 156,162 H 86 L 44,198 L 52,162 A 24 24 0 0 1 28,138 V 46 A 24 24 0 0 1 52,22 Z"
+              fill="#FFFFFF" stroke="#2A5FC8" stroke-width="11" stroke-linejoin="round" />
+            <rect x="52" y="46" width="104" height="11" rx="5.5" fill="#A7BCE8" />
+            <rect x="52" y="70" width="104" height="11" rx="5.5" fill="#A7BCE8" />
+            <rect x="52" y="94" width="76" height="11" rx="5.5" fill="#A7BCE8" />
+            <rect x="52" y="118" width="58" height="11" rx="5.5" fill="#A7BCE8" />
+            <polyline points="104,122 140,158 210,52" fill="none" stroke="#FFFFFF" stroke-width="40" stroke-linecap="round" stroke-linejoin="round" />
+            <polyline points="104,122 140,158 210,52" fill="none" stroke="#1A3A75" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+        </svg>
+      </span>
+      <span class="brand"><span class="word">Would You Please</span><span class="tag">Tracking Requests and ToDos</span></span>
+    </header>
+
+    <!-- ===== Back band — shown only while drilled into one chip's list (Counts mode).
+         Title is the parent section (Sent/Received/ToDos/Housekeeping); the chip to its
+         right names the specific thing picked, with its own count, reusing the same
+         selected-chip look used everywhere else in the app. ===== -->
+    <div class="band" id="band-back" style="display:none;">
+      <span class="glabel" id="backTitle"></span>
+      <span class="chip sel" id="backChip"></span>
+      <button class="btn-quiet" type="button" onclick="backToCounts()">Close</button>
+    </div>
+
+    <!-- ===== Requests ===== -->
+    <div class="band" id="band-request">
+      <span class="barnaby-slot" data-line1="Create and send Requests. See your received Requests."
+        data-line2="Choose what to see; e.g. All, Open, Overdue. Tap a row to open it."></span>
+      <span class="glabel">Requests</span>
+      <button class="btn" type="button">Create&nbsp;Request</button>
+    </div>
+    <div class="subcard" id="card-sent"></div>
+    <div class="subcard" id="card-received"></div>
+
+    <!-- ===== ToDos ===== -->
+    <div class="band" id="band-todo">
+      <span class="barnaby-slot" data-line1="Organize and itemize your own activities."
+        data-line2="Use Dialog comments to track progress."></span>
+      <span class="glabel">ToDos</span>
+      <button class="btn" type="button">Create&nbsp;ToDo</button>
+    </div>
+    <div class="subcard" id="card-todo"></div>
+
+    <!-- ===== Housekeeping ===== -->
+    <div class="band hk-band" id="band-hk">
+      <div class="hk-band-row">
+        <span class="barnaby-slot" data-line1="Manage your preferences and settings."
+          data-line2="Use Profile to control how you receive Requests and Reminders."></span>
+        <span class="glabel">Housekeeping</span>
+        <button class="btn-quiet" type="button">Log Out</button>
+      </div>
+    </div>
+    <div class="subcard" id="card-hk"></div>
+
+    <!-- ===== Search ===== -->
+    <div class="band" id="band-search">
+      <span class="barnaby-slot" data-line1="Just look for keywords or date ranges."
+        data-line2="Or, find anything current or in history with Advanced Search."></span>
+      <span class="glabel">Search</span>
+    </div>
+    <div class="searchbar" id="bar-search">
+      <select class="scope"><option>All</option><option>Date Range</option></select>
+      <input class="field" placeholder="Search Requests and ToDos…">
+    </div>
+
+    <!-- ===== NEW — Main Screen Display panel (always visible, both modes) ===== -->
+    <div class="subcard" id="card-display-style">
+      <div class="subhead">
+        <div class="subname-sm">Main Screen Display</div>
+        <div class="chips" id="display-mode-chips"></div>
+      </div>
+    </div>
+
+    <div class="scroll-pad"></div>
+  </div>
+</div></div>
+
+<script>
+// ---------------------------------------------------------------------------
+// Demo data — just enough to make counts real and the drill-in/classic rows
+// believable. Not a stand-in for live data; see header comment point 6.
+// ---------------------------------------------------------------------------
+const DATA = {
+  sent: [
+    { to: 'Atley, Roman', created: '07-28-26', due: '08-15-26', done: '08-16-26', desc: '', status: 'done' },
+    { to: 'Smith, Jack', created: '06-21-26', due: '07-02-26', done: '', desc: 'Prepare the June cash flow report for Ally Chemical.', status: 'open' },
+    { to: 'Smith, Jill', created: '05-15-26', due: '06-15-26', done: '', desc: 'Sign and return the updated service agreement.', status: 'overdue' },
+    { to: 'Barrington, Beatrice', created: '04-22-26', due: '07-10-26', done: '', desc: 'Send Lease Termination letter unless all back rent is paid.', status: 'open' },
+  ],
+  received: [
+    { to: 'Jackson, Mary', created: '08-01-26', due: '08-07-26', done: '', desc: 'Review and approve the revised floor plan.', status: 'open' },
+    { to: 'Mattley, George', created: '06-11-26', due: '07-15-26', done: '07-15-26', desc: '', status: 'done' },
+    { to: 'Smith, Art', created: '06-11-26', due: '08-10-26', done: '', desc: 'Confirm the delivery window for next week.', status: 'open' },
+  ],
+  todo: [
+    { pri: 'Priority 1', desc: 'Call the printer about the Archive report layout.', status: 'open' },
+    { pri: 'Priority 2', desc: 'Renew the annual domain registration.', status: 'overdue' },
+    { pri: 'Priority 1', desc: 'Draft the next Subscriber features email.', status: 'open' },
+    { pri: 'Priority 3', desc: 'File last quarter’s receipts.', status: 'done' },
+    { pri: 'Priority 2', desc: 'Schedule the dentist appointment.', status: 'open' },
+  ],
+};
+
+const HK_LABEL = { tasks: 'Tasks', help: 'Help', admin: 'Admin', tester: 'Private Tester' };
+const HK_DATA = {
+  tasks: [
+    { title: 'Contacts', note: 'view and edit' },
+    { title: 'Account Options', note: 'settings and subscription' },
+    { title: 'Profile', note: 'your name and time zone' },
+    { title: 'Private Categories', note: 'rename or retire a Category' },
+    { title: 'Storage Management', note: 'see and manage your Attachments' },
+    { title: 'Archive', note: 'hide completed items from the Main Screen' },
+  ],
+  help: [
+    { title: 'Getting Started' },
+    { title: 'Creating a Request' },
+    { title: 'Responding to a Request' },
+    { title: 'ToDo Features' },
+  ],
+  admin: [
+    { title: 'Statistics' },
+    { title: 'Feature Usage' },
+    { title: 'Ad Activity' },
+    { title: 'Stripe Audit' },
+    { title: 'Barnaby Content' },
+    { title: 'Pre-Release Testing Close' },
+  ],
+  tester: [
+    { title: 'Feedback' },
+    { title: 'Checklist' },
+  ],
+};
+
+const SECTION_LABEL = { sent: 'Sent', received: 'Received', todo: 'ToDos' };
+const STATUS_LABEL = { all: 'All', open: 'Open', overdue: 'Overdue', done: 'Done' };
+
+let mode = 'counts'; // 'counts' | 'details'
+let sentChipD = 'all', receivedChipD = 'all', todoChipD = 'all', hkTabD = 'tasks';
+
+function counts(items) {
+  return {
+    all: items.length,
+    open: items.filter((i) => i.status === 'open' || i.status === 'overdue').length,
+    overdue: items.filter((i) => i.status === 'overdue').length,
+    done: items.filter((i) => i.status === 'done').length,
+  };
+}
+function matches(item, status) {
+  if (status === 'all') return true;
+  if (status === 'open') return item.status === 'open' || item.status === 'overdue';
+  return item.status === status;
+}
+function rowStatusClass(i) {
+  return i.status === 'overdue' ? ' overdue' : i.status === 'done' ? ' done' : '';
+}
+function colbarHtml(section) {
+  if (section === 'todo') return '<div class="colbar td"><span class="c-pri">Priority</span><span></span></div>';
+  const heading = section === 'sent' ? 'To' : 'From';
+  return '<div class="colbar sr"><span class="c-nm">' + heading + '</span><span class="c-dt">Created</span><span class="c-due">Due</span><span class="c-dn">Done</span></div>';
+}
+function rowsHtml(section, status) {
+  const items = DATA[section].filter((i) => matches(i, status));
+  if (section === 'todo') {
+    return '<div class="rows">' + items.map((i) =>
+      '<div class="row td' + rowStatusClass(i) + '"><div class="t1"><span class="tdc"><span class="pri">' + i.pri + '</span> — ' + i.desc + '</span></div></div>'
+    ).join('') + '</div>';
+  }
+  return '<div class="rows">' + items.map((i) =>
+    '<div class="row' + rowStatusClass(i) + '">' +
+      '<div class="r1"><span class="nm">' + i.to + '</span><span class="dt">' + i.created + '</span><span class="due">' + i.due + '</span><span class="dn">' + i.done + '</span></div>' +
+      (i.desc ? '<div class="r2"><span class="desc">' + i.desc + '</span></div>' : '') +
+    '</div>'
+  ).join('') + '</div>';
+}
+function hkRowsHtml(tab) {
+  return '<div class="hkrows">' + HK_DATA[tab].map((it) =>
+    '<div class="hkrow"><span class="hktext"><span class="hktitle">' + it.title + '</span>' +
+      (it.note ? '<span class="hknote"> — ' + it.note + '</span>' : '') + '</span></div>'
+  ).join('') + '</div>';
+}
+
+// ---------------------------------------------------------------------------
+// Counts-mode chip rows (counts shown, nothing pre-selected)
+// ---------------------------------------------------------------------------
+function reqChipsCountsHtml(section) {
+  const c = counts(DATA[section]);
+  return ['all', 'open', 'overdue', 'done'].map((status) => {
+    const cls = status === 'overdue' ? 'chip over' : status === 'done' ? 'chip done' : 'chip';
+    const n = c[status];
+    return '<button class="' + cls + '" type="button" onclick="enterDrill(\'' + section + '\',\'' + status + '\')">' +
+      STATUS_LABEL[status] + '<span class="ccount' + (n > 0 ? ' ccount-filled' : '') + '">' + n + '</span></button>';
+  }).join('');
+}
+function hkChipsCountsHtml() {
+  return ['tasks', 'help', 'admin', 'tester'].map((tab) => {
+    const n = HK_DATA[tab].length;
+    return '<button class="chip" type="button" onclick="enterHkDrill(\'' + tab + '\')">' + HK_LABEL[tab] +
+      '<span class="ccount' + (n > 0 ? ' ccount-filled' : '') + '">' + n + '</span></button>';
+  }).join('');
+}
+
+// ---------------------------------------------------------------------------
+// Details-mode chip rows (today's real behavior — one selected, no counts)
+// ---------------------------------------------------------------------------
+function reqChipsClassicHtml(section) {
+  const current = section === 'sent' ? sentChipD : section === 'received' ? receivedChipD : todoChipD;
+  const c = counts(DATA[section]);
+  return ['all', 'open', 'overdue', 'done'].map((status) => {
+    let cls = status === 'overdue' ? 'chip over' : status === 'done' ? 'chip done' : 'chip';
+    if (status === current) cls += ' sel';
+    const n = c[status];
+    return '<button class="' + cls + '" type="button" onclick="setClassicChip(\'' + section + '\',\'' + status + '\')">' + STATUS_LABEL[status] +
+      '<span class="ccount' + (n > 0 ? ' ccount-filled' : '') + '">' + n + '</span></button>';
+  }).join('');
+}
+function hkChipsClassicHtml() {
+  return ['tasks', 'help', 'admin', 'tester'].map((tab) => {
+    const n = HK_DATA[tab].length;
+    return '<button class="chip' + (hkTabD === tab ? ' sel' : '') + '" type="button" onclick="setHkTabD(\'' + tab + '\')">' + HK_LABEL[tab] +
+      '<span class="ccount' + (n > 0 ? ' ccount-filled' : '') + '">' + n + '</span></button>';
+  }).join('');
+}
+function setClassicChip(section, status) {
+  if (section === 'sent') sentChipD = status; else if (section === 'received') receivedChipD = status; else todoChipD = status;
+  if (section === 'sent') renderSentCard(); else if (section === 'received') renderReceivedCard(); else renderTodoCard();
+}
+function setHkTabD(tab) { hkTabD = tab; renderHkCard(); }
+
+// ---------------------------------------------------------------------------
+// Per-section render (switches on `mode`)
+// ---------------------------------------------------------------------------
+function renderSentCard() {
+  const host = document.getElementById('card-sent');
+  host.innerHTML = mode === 'counts'
+    ? '<div class="subhead"><div class="subname-sm">Sent</div><div class="chips">' + reqChipsCountsHtml('sent') + '</div></div>'
+    : '<div class="subhead"><div class="chips">' + reqChipsClassicHtml('sent') + '</div></div><div class="subbody">' + colbarHtml('sent') + rowsHtml('sent', sentChipD) + '</div>';
+}
+function renderReceivedCard() {
+  const host = document.getElementById('card-received');
+  host.innerHTML = mode === 'counts'
+    ? '<div class="subhead"><div class="subname-sm">Received</div><div class="chips">' + reqChipsCountsHtml('received') + '</div></div>'
+    : '<div class="subhead"><div class="chips">' + reqChipsClassicHtml('received') + '</div></div><div class="subbody">' + colbarHtml('received') + rowsHtml('received', receivedChipD) + '</div>';
+}
+function renderTodoCard() {
+  const host = document.getElementById('card-todo');
+  host.innerHTML = mode === 'counts'
+    ? '<div class="subhead"><div class="chips">' + reqChipsCountsHtml('todo') + '</div></div>'
+    : '<div class="subhead"><div class="chips">' + reqChipsClassicHtml('todo') + '</div></div><div class="subbody">' + colbarHtml('todo') + rowsHtml('todo', todoChipD) + '</div>';
+}
+function renderHkCard() {
+  const host = document.getElementById('card-hk');
+  host.innerHTML = mode === 'counts'
+    ? '<div class="subhead"><div class="chips">' + hkChipsCountsHtml() + '</div></div>'
+    : '<div class="subhead"><div class="chips">' + hkChipsClassicHtml() + '</div></div><div class="subbody">' + hkRowsHtml(hkTabD) + '</div>';
+}
+function renderModePanel() {
+  document.getElementById('display-mode-chips').innerHTML =
+    '<button class="chip' + (mode === 'counts' ? ' sel' : '') + '" type="button" onclick="setMode(\'counts\')">Counts</button>' +
+    '<button class="chip' + (mode === 'details' ? ' sel' : '') + '" type="button" onclick="setMode(\'details\')">Details</button>';
+}
+
+function show(ids) { ids.forEach((id) => { document.getElementById(id).style.display = ''; }); }
+function hide(ids) { ids.forEach((id) => { document.getElementById(id).style.display = 'none'; }); }
+
+function applyMode() {
+  show(['band-request', 'card-sent', 'card-received', 'band-todo', 'card-todo', 'band-hk', 'card-hk', 'band-search', 'bar-search', 'card-display-style']);
+  document.getElementById('band-back').style.display = 'none';
+  renderSentCard(); renderReceivedCard(); renderTodoCard(); renderHkCard(); renderModePanel();
+}
+function setMode(newMode) { mode = newMode; applyMode(); }
+function backToCounts() { applyMode(); }
+
+// Enter/Return, while viewing a drilled-in list, does the same thing as
+// clicking Close — only while the Back band is actually showing, so Enter
+// elsewhere (e.g. the Search field, back on the main screen) is unaffected.
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return;
+  if (document.getElementById('band-back').style.display === 'none') return;
+  e.preventDefault();
+  backToCounts();
+});
+
+// ---------------------------------------------------------------------------
+// Level-2 drill-in (Counts mode only) — hide everything but the one band +
+// subcard being drilled into, plus the Back band.
+// ---------------------------------------------------------------------------
+// A zero-count chip has nothing to drill into — rather than open an empty
+// list (confusing: did it work? is the data missing?), say so plainly and
+// stay put. Jim's own wording, used almost verbatim.
+function showEmptyChoiceDialog() {
+  alert('No details available for this choice.');
+}
+
+function setBackChip(status, label, count) {
+  const cls = status === 'overdue' ? 'chip over sel' : status === 'done' ? 'chip done sel' : 'chip sel';
+  const chip = document.getElementById('backChip');
+  chip.className = cls;
+  chip.innerHTML = label + '<span class="ccount' + (count > 0 ? ' ccount-filled' : '') + '">' + count + '</span>';
+}
+
+function enterDrill(section, status) {
+  const count = counts(DATA[section])[status];
+  if (count === 0) { showEmptyChoiceDialog(); return; }
+  document.getElementById('scrollArea').scrollTop = 0;
+  if (section === 'todo') {
+    hide(['band-request', 'card-sent', 'card-received', 'band-hk', 'card-hk', 'band-search', 'bar-search', 'card-display-style']);
+    show(['band-todo', 'card-todo']);
+    document.getElementById('card-todo').innerHTML = '<div class="subbody">' + colbarHtml('todo') + rowsHtml('todo', status) + '</div>';
+  } else {
+    hide(['band-todo', 'card-todo', 'band-hk', 'card-hk', 'band-search', 'bar-search', 'card-display-style']);
+    show(['band-request']);
+    document.getElementById('card-sent').style.display = section === 'sent' ? '' : 'none';
+    document.getElementById('card-received').style.display = section === 'received' ? '' : 'none';
+    const hostId = section === 'sent' ? 'card-sent' : 'card-received';
+    document.getElementById(hostId).innerHTML = '<div class="subbody">' + colbarHtml(section) + rowsHtml(section, status) + '</div>';
+  }
+  document.getElementById('backTitle').textContent = SECTION_LABEL[section];
+  setBackChip(status, STATUS_LABEL[status], count);
+  document.getElementById('band-back').style.display = '';
+}
+function enterHkDrill(tab) {
+  const count = HK_DATA[tab].length;
+  if (count === 0) { showEmptyChoiceDialog(); return; }
+  document.getElementById('scrollArea').scrollTop = 0;
+  hide(['band-request', 'card-sent', 'card-received', 'band-todo', 'card-todo', 'band-search', 'bar-search', 'card-display-style']);
+  show(['band-hk', 'card-hk']);
+  document.getElementById('card-hk').innerHTML = '<div class="subbody">' + hkRowsHtml(tab) + '</div>';
+  document.getElementById('backTitle').textContent = 'Housekeeping';
+  setBackChip('plain', HK_LABEL[tab], count);
+  document.getElementById('band-back').style.display = '';
+}
+
+// ---------------------------------------------------------------------------
+// Barnaby — Neutral state only. See header comment point 7.
+// ---------------------------------------------------------------------------
+const EDGE_MARGIN = 8;
+const ESTIMATED_BUBBLE_HEIGHT = 110;
+const BEAK_Y_FRACTION = 29.5 / 115;
+let barnabySeq = 0;
+
+const BARNABY_NEUTRAL_SVG =
+  '<path d="M42 86 L42 103 M34 103 L47 103" stroke="var(--barnaby-limb)" stroke-width="3.5" stroke-linecap="round" />' +
+  '<path d="M64 86 L64 103 M56 103 L69 103" stroke="var(--barnaby-limb)" stroke-width="3.5" stroke-linecap="round" />' +
+  '<path d="M22 69 L6 59 L11 75 L5 83 L25 83 Z" fill="var(--barnaby-shade)" />' +
+  '<path d="M36 28 C36 10 70 10 70 32 C70 44 82 50 82 67 C82 84 67 91 49 91 C31 91 20 79 20 64 C20 48 36 41 36 28 Z" fill="var(--barnaby-body)" />' +
+  '<path d="M34 38 Q53 45 71 37 L73 46 Q53 54 32 46 Z" fill="var(--barnaby-accent)" />' +
+  '<path d="M31 53 C42 51 53 57 52 70 C51 79 38 81 28 73 C25 66 26 55 31 53 Z" fill="var(--barnaby-shade)" />' +
+  '<polygon points="60,47 47,40 47,54" fill="#FFFFFF" />' +
+  '<polygon points="60,47 73,40 73,54" fill="#FFFFFF" />' +
+  '<circle cx="60" cy="47" r="4.5" fill="var(--barnaby-accent)" />' +
+  '<circle cx="58" cy="25" r="5" fill="#FFFFFF" />' +
+  '<circle cx="60" cy="25" r="2.5" fill="var(--ink)" />' +
+  '<polygon class="beak-closed" points="69,25 84,29.5 69,34" fill="var(--barnaby-beak)" />' +
+  '<g class="beak-open" style="display:none;">' +
+    '<polygon points="69,26.5 79,29.5 69,32.5" fill="var(--barnaby-beak-shadow)" />' +
+    '<polygon class="barnaby-beak-upper-speaking" points="69,25 84,29.5 69,29.5" fill="var(--barnaby-beak)" />' +
+    '<polygon class="barnaby-beak-lower-speaking" points="69,29.5 84,29.5 69,34" fill="var(--barnaby-beak-lower)" />' +
+  '</g>';
+
+function barnabyMarkup(id, line1, line2) {
+  return (
+    '<span class="barnaby" id="' + id + '">' +
+      '<button type="button" class="barnaby-btn" onclick="toggleBarnaby(\'' + id + '\')" aria-label="Barnaby, Available">' +
+        '<svg width="44" height="44" viewBox="0 0 105 115" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' + BARNABY_NEUTRAL_SVG + '</svg>' +
+      '</button>' +
+      '<div class="barnaby-bubble barnaby-bubble-right valign-center" style="display:none;">' +
+        '<div class="barnaby-bubble-pointer valign-center"></div>' +
+        '<div class="barnaby-bubble-content">' +
+          '<div class="barnaby-bubble-header">Barnaby &bull; Available</div>' +
+          '<div class="barnaby-bubble-line1">' + line1 + '</div>' +
+          '<div class="barnaby-bubble-line2">' + line2 + '</div>' +
+        '</div>' +
+      '</div>' +
+    '</span>'
+  );
+}
+function findClipBounds(iconEl) {
+  let node = iconEl.parentElement;
+  while (node) {
+    const overflowY = window.getComputedStyle(node).overflowY;
+    if (overflowY === 'auto' || overflowY === 'scroll' || overflowY === 'hidden') {
+      const r = node.getBoundingClientRect();
+      return { top: r.top, bottom: r.bottom };
+    }
+    node = node.parentElement;
+  }
+  return { top: 0, bottom: window.innerHeight };
+}
+function computeBubblePosition(iconEl) {
+  const r = iconEl.getBoundingClientRect();
+  const clip = findClipBounds(iconEl);
+  const centerY = r.top + r.height / 2;
+  let valign = 'center';
+  if (centerY - ESTIMATED_BUBBLE_HEIGHT / 2 < clip.top + EDGE_MARGIN) valign = 'top';
+  else if (centerY + ESTIMATED_BUBBLE_HEIGHT / 2 > clip.bottom - EDGE_MARGIN) valign = 'bottom';
+  let pointerOffset = null;
+  if (valign === 'top') pointerOffset = r.height * BEAK_Y_FRACTION + 4;
+  else if (valign === 'bottom') pointerOffset = r.height * (1 - BEAK_Y_FRACTION) - 4;
+  return { valign, pointerOffset };
+}
+function toggleBarnaby(id) {
+  const root = document.getElementById(id);
+  const bubble = root.querySelector('.barnaby-bubble');
+  const isOpen = bubble.style.display !== 'none';
+  document.querySelectorAll('.barnaby').forEach((b) => {
+    if (b !== root) {
+      b.querySelector('.barnaby-bubble').style.display = 'none';
+      b.querySelector('.beak-open').style.display = 'none';
+      b.querySelector('.beak-closed').style.display = '';
+    }
+  });
+  const beakClosed = root.querySelector('.beak-closed');
+  const beakOpen = root.querySelector('.beak-open');
+  if (isOpen) {
+    bubble.style.display = 'none';
+    beakOpen.style.display = 'none';
+    beakClosed.style.display = '';
+    return;
+  }
+  const pos = computeBubblePosition(root.querySelector('.barnaby-btn'));
+  bubble.className = 'barnaby-bubble barnaby-bubble-right valign-' + pos.valign;
+  const pointer = root.querySelector('.barnaby-bubble-pointer');
+  pointer.className = 'barnaby-bubble-pointer valign-' + pos.valign;
+  pointer.style.top = pos.valign === 'top' && pos.pointerOffset != null ? pos.pointerOffset + 'px' : (pos.valign === 'bottom' ? 'auto' : '');
+  pointer.style.bottom = pos.valign === 'bottom' && pos.pointerOffset != null ? pos.pointerOffset + 'px' : '';
+  bubble.style.display = '';
+  beakClosed.style.display = 'none';
+  beakOpen.style.display = '';
+}
+document.addEventListener('pointerdown', (e) => {
+  document.querySelectorAll('.barnaby').forEach((root) => {
+    if (!root.contains(e.target)) {
+      const bubble = root.querySelector('.barnaby-bubble');
+      if (bubble.style.display !== 'none') {
+        bubble.style.display = 'none';
+        root.querySelector('.beak-open').style.display = 'none';
+        root.querySelector('.beak-closed').style.display = '';
+      }
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Init
+// ---------------------------------------------------------------------------
+document.querySelectorAll('.barnaby-slot').forEach((slot) => {
+  const id = 'barnaby-' + (++barnabySeq);
+  slot.outerHTML = barnabyMarkup(id, slot.getAttribute('data-line1'), slot.getAttribute('data-line2'));
+});
+applyMode();
+</script>
+</body></html>

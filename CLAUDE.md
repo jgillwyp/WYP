@@ -11787,3 +11787,205 @@ link is built only after the stack is proven on Add Contact.
   Support; renamed "File Attachments" to "File Attachments Storage" to
   match the canonical label. Both files' own header comments updated to
   record it.
+- **Correction to the entry above: the Barnaby content seed was never
+  actually run — found when Jim checked the live table and saw it empty
+  except for one row he'd added by hand through the Admin screen
+  (2026-12-22).** That entry's own wording ("Barnaby content table seeded
+  with Jim's own draft matrix") was misleading past tense — the seed SQL
+  was only ever drafted and appended to `docs/Week7+ - SQL history.txt`;
+  this session has no direct database connection, so every migration and
+  this seed both needed Jim to run them himself, same as always. The
+  chat reply at the time did say "ready for you to run," but the written
+  record didn't match it — flagged and corrected here rather than edited
+  in place, per this file's own append-only convention. The INSERT
+  statement itself is unchanged and still exactly where that entry
+  describes; Jim can run it any time.
+- **Barnaby content seed confirmed run — 17 rows total (2026-12-24).** Jim ran
+  the 14-row seed plus his own earlier manual row plus "a couple more he
+  added." Closes out the correction entry immediately above.
+- **Admin Barnaby Content: preview icon moved to the left margin (2026-12-24,
+  `AdminBarnabyMessagesForm.tsx`).** Real bug, Jim-reported: the live
+  `BarnabyIcon` preview inside the Edit/Add dialog used `placement="right"`
+  (the speech bubble opens to the right of the icon) but the wrapper div
+  centered the icon (`justifyContent: 'center'`) — with the dialog's own
+  `.modal` width capped at `min(88%, 380px)`, a centered icon left the
+  bubble's right half clipped past the dialog's edge. Changed the wrapper to
+  `justifyContent: 'flex-start'` so the icon sits at the left margin and the
+  bubble has the dialog's full remaining width to open into. `npx tsc
+  --noEmit` clean.
+- **"Counts" Main Screen presentation — mocked up only, not built
+  (2026-12-24, `design/screens/WYP_main_screen_counts_palette1.html`).**
+  Jim, after showing WYP to his 25-year-old great-niece: her preference was
+  to see only counts per chip (none pre-selected) and, on picking one, "the
+  whole story" on one non-scrolled page — rather than every section's full
+  list scrolling past each other, as today. Proposed a new Account Options
+  "Style: Counts / Details" setting (Details: optionally also show counts;
+  Counts: optionally remember/show the last Detail list) plus a
+  Preview-to-Main-Screen button, and asked specifically to mock up an
+  example Main Screen for the Counts presentation — "the column headers may
+  not even be necessary for that view." Built as a new, standalone
+  exploration file (not touching the canonical `WYP_main_screen_palette1.html`
+  or any live code) with a real, working two-level drill-in: Level 1 shows
+  Requests Sent/Received and ToDos as just their chip row with a live count
+  badge per chip (Open's count includes Overdue, matching the live app's
+  own existing rule) — no colbar, no rows, nothing pre-selected; Housekeeping/
+  Search are unaffected. Clicking any chip replaces the body with that one
+  filtered list (today's familiar colbar + rows) and hides Housekeeping/
+  Search for the duration, with a "← Back to Counts" control — the
+  interpretation of "the last Detail list" (singular) as one global
+  drill-in, not several sections expanding independently at once, which
+  would reopen the same scrolling problem. "Sent"/"Received" labels were
+  added to each subcard's chip row, since today's live colbar's own "To"/
+  "From" heading — the only thing distinguishing the two — isn't shown once
+  the colbar is dropped. Flagged explicitly, both in the file's own header
+  comment and in `design/README.md`'s new table row: this mocks up only
+  the resulting Main Screen, not the Account Options "Style" control itself,
+  its two sub-options, or the Preview button — none of that was built.
+  Barnaby is left out of this exploration to stay focused on the layout
+  question actually being asked about. No migration, no live code touched.
+- **"Counts" Main Screen exploration revised, same day (2026-12-24)** — Jim
+  reviewed the first draft and gave four more instructions, all built into
+  the same file: (1) Barnaby belongs on the left of each band's title,
+  matching the live app's own placement — added to all four Main Screen
+  bands (Requests/ToDos/Housekeeping/Search), ported from BarnabyIcon.tsx/
+  globals.css for the Neutral state only, using MainScreen.tsx's real
+  current default text for each. (2) Housekeeping could also show counts
+  and unselected chips, same as Requests/ToDos — its own "count" is each
+  tab's item-list length (Tasks/Help/Admin/Private Tester are four
+  different lists, not a filtered subset of one shared list). (3) Add a
+  short Strip-blue panel below Search, "Main Screen Display," with
+  "Counts"/"Details" chips — this is the real mode switch now: the file
+  went from two separate static scenes to one page that re-renders each
+  section's subcard in place depending on `mode`, with "Details" being
+  today's familiar always-selected/always-visible behavior. (4) Also
+  addressed from two more follow-up messages: "Back to Counts" renamed to
+  a plain "Close," and the drilled-in band now shows the section as its
+  title with the picked chip (and its count) to the right, reusing the
+  app's own selected-chip look, instead of one combined "Sent — Open"
+  string; a zero-count chip now opens a short "No details available for
+  this choice." dialog instead of drilling into an empty list. Jim's own
+  "I assume a carriage return from a list comes back to the main screen"
+  was answered directly, not built — Close already returns to the full
+  Counts summary (now literally "the main screen," since both modes live
+  on one page); no keyboard Enter binding exists or was asked for beyond
+  that confirmation. Still not built: a Preview-to-Main-Screen button
+  (moot now — this file already is the Main Screen) and the two sub-
+  options from the original proposal (Details optionally showing counts;
+  Counts remembering the last Detail list). No migration, no live code
+  touched.
+- **Same day, same file: Enter key now returns from a drilled-in list
+  (2026-12-24).** Jim's own "I assume a carriage return from a list comes
+  back to the main screen" was a literal ask, not just a confirmation
+  question — clarified directly, then built: a `keydown` listener fires
+  the same `backToCounts()` Close already uses, gated on the Back band
+  actually being visible, so Enter elsewhere (e.g. a focused Search field
+  back on the main summary) is unaffected.
+- **Same day, same file: non-zero count chips get the drilled-list heading's
+  own "white text on blue" badge treatment; zero stays plain (2026-12-24).**
+  Jim: "I like the white text on blue in the list-display heading. The
+  counts screen could show all non-zero values with that same treatment and
+  not show a blue circle for 0 value chips — that would better draw
+  attention to clickable chips and align with the list screen." New
+  `.ccount-filled` class, applied only when a Counts-screen chip's own
+  count is greater than zero (`reqChipsCountsHtml`/`hkChipsCountsHtml`) —
+  solid, color-matched background (blue for All/Open/Housekeeping, red for
+  Overdue, ink-soft grey for Done) with white text, the same look the Back
+  band's own `.sel` badge already used, but applied to the badge alone, not
+  the whole chip (a Counts-screen chip never actually carries `.sel` — it
+  isn't "selected," just non-empty). A zero count always renders the same
+  plain, muted grey pill regardless of chip type — the old light-tinted
+  red/grey-for-zero variants were removed, so zero reads uniformly as
+  "nothing here" rather than still hinting at a color. No migration, no
+  live code touched.
+- **Same day, same file: Details mode's own chips now show counts too, same
+  treatment as Counts mode (2026-12-24).** Jim: "The Details presentation
+  should also show the same counts-on-chips display-treatment. With that
+  change, we are ready to move it to production." `reqChipsClassicHtml`/
+  `hkChipsClassicHtml` (Details mode's chip generators, previously plain
+  labels with no count at all) now append the same `.ccount`/
+  `.ccount-filled` badge every other chip uses. Caught and fixed a real
+  inconsistency surfaced by this change: the selected chip's own badge had
+  been hardcoded blue/red/grey via `.chip.sel .ccount` regardless of value
+  — harmless while only the Back band (always non-zero in practice) used
+  it, but wrong the moment a selected Details-mode chip could itself be
+  zero. Removed those three hardcoded rules; `.ccount-filled` — applied
+  only when that chip's own count is above zero — is now the one rule
+  governing badge color everywhere it appears (Counts screen, Details
+  mode, and the Back band alike), independent of whether the chip is
+  `.sel`. **Not yet converted to React/approved as the real Main Screen —
+  "ready to move to production" is pending a decision this reply flags
+  directly, not assumed.**
+- **Main Screen "Counts" vs "Details" presentation — converted to live React
+  — migration 117, DRAFTED, NOT YET CONFIRMED RUN (2026-12-24).** Jim:
+  "The Details presentation should also show the same counts-on-chips
+  display-treatment. With that change, we are ready to move it to
+  production," then "convert to live react code." Two decisions confirmed
+  first via `AskUserQuestion`: the choice is saved to the account (a new
+  `profiles.main_screen_display` column, not sessionStorage like the
+  existing filter-chip/sort preferences this screen already persists via
+  `main_chip_prefs`), and a not-yet-chosen account defaults to "details" —
+  today's Main Screen, completely unchanged for every existing account
+  until it opts in.
+
+  Converted from `design/screens/WYP_main_screen_counts_palette1.html`
+  (that file's own exploration/revision history is recorded on its own
+  table row in `design/README.md`; the full architecture is written up on
+  the canonical Main Screen row there too — this entry is a summary).
+  Built to reuse, not duplicate: every existing filter-chip handler
+  (`selectSentFilter`/etc., `setHkTab`) is called unchanged when a Counts-
+  mode chip is clicked, and the "full" rendering for a drilled-into
+  section is today's exact existing chips+colbar+rows JSX, just gated to
+  render only when relevant (`mainDisplayMode === 'details' ||
+  countsDrill === <this section>`) — no second row-rendering
+  implementation anywhere. Housekeeping's old four-branch hand-written
+  ternary (Tasks/Help/Admin/Private Tester) was restructured into one
+  `HkListItem[]` array per tab, built once and consumed by both the
+  row `.map()` and the new chip count, so a tab's "how many items" can
+  never drift from what it actually shows — every existing conditional
+  (Private Categories, the Install row) now gates an array entry instead
+  of a rendered `<div>`.
+
+  New `.ccount`/`.ccount-filled` CSS (`app/globals.css`) — solid, color-
+  matched, white-text badge when a chip's own count is above zero; a
+  zero count always renders the same plain, muted grey pill regardless of
+  chip type. Added to EVERY ordinary filter chip in both modes (Jim's own
+  direct follow-up once he saw it on the Counts screen: "The Details
+  presentation should also show the same counts-on-chips display-
+  treatment"), plus the drilled-in Back band's own chip (wrapped in its
+  own `.chips` div so the existing `.chips .chip.sel` CSS — scoped to that
+  ancestor, this screen's own documented local convention — actually
+  applies there). New `.subname-sm` for the "Main Screen Display" panel's
+  own title.
+
+  `countsDrill` (`'sent' | 'received' | 'todo' | 'hk' | null`) is the one
+  shared piece of state for "which single list is currently drilled
+  into" — Jim's own "the last Detail list," singular, is why this isn't
+  four independent per-section flags. While drilled (`isDrilling`), every
+  other band/subcard, Search, and the new "Main Screen Display" panel are
+  hidden entirely (each wrapped in `{(!isDrilling || countsDrill ===
+  '<section>') && (...)}` — two sibling elements under one such
+  conditional needs a Fragment, a real mistake caught by `npx tsc
+  --noEmit` on the first pass for ToDos' band+subcard and Search's
+  band+searchbar, both fixed by wrapping in `<>...</>`). A new Back band
+  (right after the header) shows the section as its title with the picked
+  chip + count to the right, and a plain **Close** (Jim: "should just be a
+  Close," not "← Back to Counts") that doesn't touch
+  `sentFilter`/`receivedFilter`/`todoFilter`/`hkTab` themselves — same as
+  Details mode already remembering whichever chip was last picked. Enter/
+  Return does the same thing as Close while drilled in (a `keydown`
+  effect gated on `isDrilling`) — a real, literal ask ("the enter key
+  while viewing the list should return to the main screen"), not just a
+  confirmation question, clarified directly before building. A zero-count
+  chip opens a small `.scrim`/`.modal` "Nothing to Show" dialog ("No
+  details available for this choice.") instead of drilling into an empty
+  list, reusing the app's own existing dialog pattern verbatim.
+
+  `npx tsc --noEmit`/`npm run lint` both clean. **Migration 117 not yet
+  confirmed run** — until Jim runs it, `main_screen_display` reads as its
+  own column default ('details') for every account, so nothing changes
+  for anyone in the meantime. See `docs/Week7+ - SQL history.txt`'s own
+  migration 117 header comment for the full write-up and verify block.
+- **Migration 117 confirmed run by Jim, 2026-12-24.** The Main Screen
+  "Counts" vs "Details" presentation (immediately above) is now fully
+  live, including persistence — `profiles.main_screen_display` is a real
+  column, not just reading its own default.

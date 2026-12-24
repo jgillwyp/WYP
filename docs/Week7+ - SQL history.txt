@@ -4013,3 +4013,47 @@ values
 --    from public.barnaby_messages order by screen, coalesce(section,''), state, id;
 --     -- expect 14 rows
 -- ============================================================================
+
+-- ============================================================================
+-- Migration 117 (2026-12-24) -- Main Screen "Counts" vs "Details"
+-- presentation, a real account-level preference.
+--
+-- Built from design/screens/WYP_main_screen_counts_palette1.html (an
+-- exploration Jim reviewed and refined over several rounds before saying
+-- "we are ready to move it to production"). "Details" is today's familiar
+-- Main Screen, unchanged for every existing account until they opt in;
+-- "Counts" shows every section (Requests Sent/Received, ToDos,
+-- Housekeeping) as only a chip row with a live count badge, nothing
+-- pre-selected, drilling into one filtered list at a time. Confirmed via
+-- two direct questions before building: the choice is saved to the
+-- account (not sessionStorage, unlike the existing filter-chip/sort
+-- preferences this same screen already persists via main_chip_prefs), and
+-- a brand-new or not-yet-chosen account defaults to "details."
+--
+-- A plain client UPDATE, same shape as every other simple profiles field
+-- (barnaby_name, display_name, etc.) -- this one has no Free/Subscriber
+-- gating, unlike barnaby_name (migration 116) or receipt_confirmation_
+-- requested (migration 074), since the feature itself isn't tier-gated.
+-- Kept as its own dedicated column rather than folded into
+-- main_chip_prefs's own jsonb blob (migration 016) -- Jim's own explicit
+-- choice between the two, and main_chip_prefs is a within-session-
+-- resettable UX convenience (sentFilter/receivedFilter/todoFilter/hkTab),
+-- while this is a real, durable presentation setting.
+-- ============================================================================
+
+alter table public.profiles
+  add column if not exists main_screen_display text not null default 'details'
+    check (main_screen_display in ('details', 'counts'));
+
+grant update (main_screen_display) on public.profiles to authenticated;
+
+-- Verify:
+--   select column_name, column_default from information_schema.columns
+--    where table_name = 'profiles' and column_name = 'main_screen_display';
+--     -- expect 1 row, default 'details'
+--   select grantee, privilege_type from information_schema.column_privileges
+--    where table_name = 'profiles' and column_name = 'main_screen_display';
+--     -- expect authenticated/UPDATE
+--   On Main Screen, scroll to the new "Main Screen Display" panel below
+--   Search, click "Counts", reload the page -- it should still show
+--   Counts (confirms the write + the loadPrefs() read-back both work).

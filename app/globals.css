@@ -3198,6 +3198,54 @@ body {
   box-shadow: 0 1px 2px rgba(90, 102, 117, .18);
 }
 
+/* Main Screen "Counts" presentation (migration 117, 2026-12-24) — built from
+   design/screens/WYP_main_screen_counts_palette1.html. .ccount is the count
+   badge riding inside a chip, used both for the Counts-mode summary row
+   (nothing selected) and, per Jim's own follow-up, for every ordinary
+   filter chip in Details mode too. .ccount-filled — applied only when that
+   chip's own count is above zero — is the one rule governing badge color
+   everywhere it appears (Counts-screen chips, Details-mode chips selected
+   or not, and the drilled-in Back band's own chip), color-matched to the
+   chip's own type; a zero count always stays this plain, muted pill
+   regardless of chip type, so it reads as "nothing here" rather than
+   competing visually with a real, clickable chip. */
+.ccount {
+  display: inline-block;
+  margin-left: 6px;
+  min-width: 17px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--row-tint);
+  color: var(--ink-soft);
+  font-weight: 800;
+  font-size: 11px;
+  text-align: center;
+}
+
+.ccount-filled {
+  background: var(--brand-blue);
+  color: #fff;
+}
+
+.chip.over .ccount-filled {
+  background: var(--alert-red);
+}
+
+.chip.done .ccount-filled {
+  background: var(--ink-soft);
+}
+
+/* "Main Screen Display" panel title (the new Counts/Details switch, below
+   Search) — same look as .subname, just smaller to fit the panel's own
+   shorter, single-purpose header. */
+.subname-sm {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--brand-blue);
+  letter-spacing: -.01em;
+  margin-bottom: 5px;
+}
+
 /* Inactive chip (2026-09-18) — the new "Repeating" chip on Sent/ToDos,
    owner: "display the chip as active when there are Repeating items for a
    user - otherwise show it as inactive (as the 'Done' chip is shown)."

@@ -338,7 +338,7 @@ export default function AdminBarnabyMessagesForm() {
               {editing.id === null ? 'Add Barnaby Message' : 'Edit Barnaby Message'}
             </p>
 
-            <div style={{ display: 'flex', justifyContent: 'center', margin: '4px 0 20px' }}>
+            <div style={{ display: 'flex', justifyContent: 'flex-start', margin: '4px 0 20px' }}>
               <BarnabyIcon
                 state={editing.state as BarnabyState}
                 role={editing.role === 'received' ? 'received' : 'sent'}
