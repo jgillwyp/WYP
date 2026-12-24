@@ -87,6 +87,7 @@ import {
   loadBarnabyMessages,
   loadBarnabyName,
   resolveBarnabyOverride,
+  type BarnabyMessageRow,
   type BarnabyOverride,
 } from '@/lib/barnabyContent'
 
@@ -273,6 +274,11 @@ export default function BarnabyIcon({
 }: Props) {
   const [isOpen, setIsOpen] = useState(false)
   const [dbOverride, setDbOverride] = useState<BarnabyOverride | null>(null)
+  // Raw active rows for this session (migration 115), kept so openBubble()
+  // below can re-roll a fresh random pick on every open — see that
+  // function's own comment for why the pick can't just be made once here,
+  // at mount, and left alone.
+  const [messageRows, setMessageRows] = useState<BarnabyMessageRow[] | null>(null)
   // "Name the pigeon" (migration 116) — the signed-in viewer's own chosen
   // name, substituted for every literal "Barnaby" below. A personal
   // preference, not per-screen, so it's fetched the same way regardless of
@@ -309,12 +315,24 @@ export default function BarnabyIcon({
   // Decides valign/maxHeight/pointerOffset from the icon's own geometry
   // before the bubble ever opens, then opens it — a single state commit,
   // so the bubble's first-ever paint already reflects its final position.
+  //
+  // Also re-rolls the DB content pick (migration 115) here, every time the
+  // bubble opens — Jim's own "rotate through various suggestions... select
+  // which to present randomly" (2026-12-24, real-device report) means a
+  // fresh pick on each open, not one fixed pick made once at mount and
+  // left alone for the rest of the screen's session.
   function openBubble() {
     if (containerRef.current) {
       const position = computeBubblePosition(containerRef.current)
       setValign(position.valign)
       setMaxHeight(position.maxHeight)
       setPointerOffset(position.pointerOffset)
+    }
+    if (screen && messageRows) {
+      const dbItemType = hasItem ? (itemType === 'ToDo' ? 'todo' : 'request') : null
+      const dbRole = hasItem ? role : null
+      const dbTodoDatesEnabled = hasItem ? todoDatesEnabled : null
+      setDbOverride(resolveBarnabyOverride(messageRows, screen, section, state, dbItemType, tier, dbRole, dbTodoDatesEnabled))
     }
     setIsOpen(true)
   }
@@ -342,9 +360,11 @@ export default function BarnabyIcon({
     }
   }, [])
 
-  // Resolve a DB override (migration 115) once per mount — screen-less
+  // Fetch the active rows (migration 115) once per mount — screen-less
   // callers (there shouldn't be any; a future one that forgets the prop
-  // just behaves exactly as before) skip the fetch entirely.
+  // just behaves exactly as before) skip the fetch entirely. Also makes an
+  // initial pick here (for the aria-label, before the bubble is ever
+  // opened) — openBubble() above re-rolls a fresh one on every open.
   useEffect(() => {
     if (!screen) return
     let cancelled = false
@@ -353,6 +373,7 @@ export default function BarnabyIcon({
     const dbTodoDatesEnabled = hasItem ? todoDatesEnabled : null
     loadBarnabyMessages().then((rows) => {
       if (cancelled) return
+      setMessageRows(rows)
       setDbOverride(resolveBarnabyOverride(rows, screen, section, state, dbItemType, tier, dbRole, dbTodoDatesEnabled))
     })
     return () => {

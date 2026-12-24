@@ -953,6 +953,19 @@ const MAIN_SEARCH_TEXT_KEY = 'wyp.mainSearchText'
 const MAIN_SEARCH_SCOPE_KEY = 'wyp.mainSearchScope'
 const MAIN_SEARCH_ROUNDTRIP_KEY = 'wyp.mainSearchRoundTrip'
 
+// Fast-path cache for profiles.main_screen_display (2026-12-24, real-phone
+// report) — the real value still only ever lives on the account, same as
+// before, but with no client-side cache at all, mainDisplayMode's own
+// useState always started at its hardcoded 'details' default and only
+// flipped to a saved 'counts' choice once loadPrefs()'s own round trip
+// resolved, flashing Details on every single load in the meantime. Same
+// fast-path-then-applied-on-top shape main_chip_prefs already established
+// below — read once as the lazy initial state, kept in sync on every
+// change, so a returning visit in the same tab shows the right mode
+// immediately; only a session's genuinely first-ever load (no cached value
+// yet) still waits on the real fetch.
+const MAIN_DISPLAY_MODE_KEY = 'wyp.mainDisplayMode'
+
 // Read-only check of the round-trip marker the three row-click handlers set
 // — used by the search useState lazy initializers below to decide whether
 // to restore stored search state or start blank. Checked synchronously
@@ -1737,7 +1750,11 @@ export default function MainScreen() {
   // than one section drilled into at once); null means Level 1, the
   // chip-counts-only summary. Neither persists across a remount — a fresh
   // visit always starts at Level 1 in whichever mode is saved.
-  const [mainDisplayMode, setMainDisplayModeState] = useState<'details' | 'counts'>('details')
+  const [mainDisplayMode, setMainDisplayModeState] = useState<'details' | 'counts'>(() =>
+    typeof window !== 'undefined' && window.sessionStorage.getItem(MAIN_DISPLAY_MODE_KEY) === 'counts'
+      ? 'counts'
+      : 'details'
+  )
   const [countsDrill, setCountsDrill] = useState<null | 'sent' | 'received' | 'todo' | 'hk'>(null)
   // "No details available for this choice." — a zero-count chip has
   // nothing to drill into; opening an empty list would read as broken,
@@ -1806,7 +1823,11 @@ export default function MainScreen() {
       setRequestTimeEnabled(data?.request_time_enabled ?? true)
       setTier(data?.tier === 'subscriber' ? 'subscriber' : 'free')
       setIsAdmin(data?.is_admin === true)
-      setMainDisplayModeState(data?.main_screen_display === 'counts' ? 'counts' : 'details')
+      {
+        const resolvedDisplayMode = data?.main_screen_display === 'counts' ? 'counts' : 'details'
+        setMainDisplayModeState(resolvedDisplayMode)
+        window.sessionStorage.setItem(MAIN_DISPLAY_MODE_KEY, resolvedDisplayMode)
+      }
       const datesEnabled = data?.todo_dates_enabled ?? false
       setTodoDatesEnabled(datesEnabled)
       // A stale sessionStorage/main_chip_prefs value of 'overdue' from
@@ -2475,12 +2496,14 @@ export default function MainScreen() {
   async function handleSetMainDisplayMode(next: 'details' | 'counts') {
     const previous = mainDisplayMode
     setMainDisplayModeState(next)
+    window.sessionStorage.setItem(MAIN_DISPLAY_MODE_KEY, next)
     setCountsDrill(null)
     if (!userId) return
     const { error } = await supabase.from('profiles').update({ main_screen_display: next }).eq('id', userId)
     if (error) {
       console.error('Failed to save Main Screen Display:', error.message)
       setMainDisplayModeState(previous)
+      window.sessionStorage.setItem(MAIN_DISPLAY_MODE_KEY, previous)
     }
   }
 
@@ -2664,11 +2687,21 @@ export default function MainScreen() {
   const todoShowingSummary = mainDisplayMode === 'counts' && countsDrill === null && !isSearching
   const hkShowingSummary = mainDisplayMode === 'counts' && countsDrill === null
 
+  // Housekeeping's own drilled-in band is a different shape from the other
+  // three (2026-12-24, owner's own real-phone report): showing "Housekeeping"
+  // as the title, then a separate "Tasks" chip badge, then a second,
+  // literally-duplicate "Housekeeping" band below it (just to reach Log
+  // Out) read as redundant — "it would read better to show on that level
+  // the elected chip name, e.g. 'Tasks' and the 'Logout' button." Fixed by
+  // using the selected tab's own name as the title directly (no separate
+  // chip badge needed, since the title already says it) and folding Log Out
+  // into this one band — the second, duplicate hk-band is hidden outright
+  // while drilled into Housekeeping (see its own wrapper condition below).
   const backBandInfo = (() => {
     if (!isDrilling || countsDrill === null) return null
     if (countsDrill === 'hk') {
       const label = hkTab === 'tasks' ? 'Tasks' : hkTab === 'videos' ? 'Help' : hkTab === 'statistics' ? 'Admin' : 'Pre-Release Tester'
-      return { title: 'Housekeeping', chipClass: 'chip sel', label, count: hkItemsFor(hkTab).length }
+      return { kind: 'hk' as const, title: label }
     }
     const section = countsDrill
     const title = section === 'sent' ? 'Sent' : section === 'received' ? 'Received' : 'ToDos'
@@ -2677,7 +2710,7 @@ export default function MainScreen() {
     const count = filter === 'all' ? counts.all : filter === 'open' ? counts.open : filter === 'overdue' ? counts.overdue : filter === 'done' ? counts.done : 0
     const label = filter === 'all' ? 'All' : filter === 'open' ? 'Open' : filter === 'overdue' ? 'Overdue' : filter === 'done' ? 'Done' : ''
     const chipClass = filter === 'overdue' ? 'chip over sel' : filter === 'done' ? 'chip done sel' : 'chip sel'
-    return { title, chipClass, label, count }
+    return { kind: 'section' as const, title, chipClass, label, count }
   })()
 
   return (
@@ -2701,7 +2734,25 @@ export default function MainScreen() {
               sentFilter/receivedFilter/todoFilter/hkTab themselves, same as
               Details mode already remembering whichever chip was last
               picked. */}
-          {backBandInfo && (
+          {/* Stacked two-row .hk-band shape (the same one the real
+              Housekeeping band below reuses) rather than one crowded row —
+              "Pre-Release Tester" + Log Out + Close in one row is exactly
+              the "Housekeeping" + Log Out + a third button overflow the
+              2026-10-21 history already flagged on a phone. */}
+          {backBandInfo && backBandInfo.kind === 'hk' && (
+            <div className="band hk-band">
+              <div className="hk-band-row">
+                <span className="glabel">{backBandInfo.title}</span>
+                <button className="btn-quiet" type="button" onClick={() => setCountsDrill(null)}>Close</button>
+              </div>
+              <div className="hk-band-row hk-band-row-end">
+                <button className="btn-quiet" type="button" onClick={handleLogOut} disabled={signingOut}>
+                  {signingOut ? 'Logging out…' : 'Log Out'}
+                </button>
+              </div>
+            </div>
+          )}
+          {backBandInfo && backBandInfo.kind === 'section' && (
             <div className="band">
               <span className="glabel">{backBandInfo.title}</span>
               <div className="chips">
@@ -3260,9 +3311,13 @@ export default function MainScreen() {
               current button location does not look good"), so this band is
               back to one row; the hk-band/hk-band-row classes stay in case
               a future addition needs the same stacking idea again. */}
-          {/* Hidden entirely while drilled into Requests/ToDos (Counts
-              mode, Level 2). */}
-          {(!isDrilling || countsDrill === 'hk') && (
+          {/* Hidden entirely while drilled into anything (Counts mode,
+              Level 2), Housekeeping included — its own drilled-in Back band
+              above already shows the selected tab's name plus Log Out, so
+              this would otherwise be a literal duplicate of both ("Housekeeping"
+              title, Log Out button) right below it. See backBandInfo's own
+              comment, 2026-12-24. */}
+          {!isDrilling && (
           <div className="band hk-band">
             <div className="hk-band-row">
               <BarnabyIcon

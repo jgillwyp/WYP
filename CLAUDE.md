@@ -12022,3 +12022,60 @@ link is built only after the stack is proven on Add Contact.
   print/view yet); shown as before once a chip is selected (drilled-in
   Counts, or Details mode, which is never in the summary state). `npx tsc
   --noEmit`/`npm run lint` both clean.
+- **Three fixes from the first real-phone verification of the Counts/
+  Details presentation (2026-12-24, `MainScreen.tsx`,
+  `app/src/lib/barnabyContent.ts`, `BarnabyIcon.tsx`).** Jim: "verify it on
+  a real phone - the main is updated." Three issues reported.
+  (1) **Housekeeping's drilled-in band was a duplicate** — Back band said
+  "Housekeeping" + a "Tasks" chip badge + Close, then the real
+  `.hk-band`/`.subhead-top` below it said "Housekeeping" again with Log
+  Out — read as the same thing shown twice. "It would read better to show
+  on that level the elected chip name, e.g. 'Tasks' and the 'Logout'
+  button." `backBandInfo`'s own hk branch now returns `{kind: 'hk', title:
+  label}` (the selected tab's own name, no separate chip badge — the title
+  already says it) instead of `{title: 'Housekeeping', chipClass, label,
+  count}`; the Back band itself gained a `kind` discriminator so Housekeeping
+  renders its own shape — a stacked two-row `.hk-band`/`.hk-band-row` (title
+  + Close on row one, Log Out right-aligned on row two via
+  `.hk-band-row-end`) rather than cramming title + 2 buttons onto one row,
+  the exact overflow shape this file's own 2026-10-21 history already
+  flagged on a phone (worse here, since "Pre-Release Tester" is a much
+  longer title than "Housekeeping"). The real `.band.hk-band` underneath
+  (title "Housekeeping" + Log Out) is now hidden outright while drilled
+  into Housekeeping too (its own wrapper condition widened from
+  `!isDrilling || countsDrill === 'hk'` to plain `!isDrilling`) — fully
+  replaced by the Back band above it, not shown alongside it. (2) **A real
+  flash of the Details presentation before Counts on every load** — the
+  "whole story, one non-scrolled page" presentation would otherwise render
+  as a flash of the familiar scrolling Details screen first. Root cause:
+  `mainDisplayMode`'s own `useState` had no client-side cache at all —
+  always started hardcoded `'details'` and only flipped to a saved
+  `'counts'` choice once `loadPrefs()`'s own account round trip resolved,
+  flashing Details on every single load in the meantime (not just a
+  first-ever one). Fixed the same way `main_chip_prefs` already solved the
+  identical problem for the filter chips (2026-08-13): a new sessionStorage
+  fast-path cache, `wyp.mainDisplayMode` — read once as the lazy initial
+  state, written on every real change (`loadPrefs()`'s own resolution,
+  and `handleSetMainDisplayMode`'s optimistic write and its revert-on-
+  failure) — so a returning visit in the same tab shows the right mode
+  immediately; only a session's genuinely first-ever load still briefly
+  shows Details until the real fetch resolves, same accepted tradeoff
+  `main_chip_prefs` already made. (3) **Barnaby's speech bubble content
+  override never varied** — Jim set two active rows for the same Screen/
+  Section/State/Type match ("Main Screen — todo — Neutral," circled on his
+  own screenshot) and only ever saw one of them, never both in rotation.
+  Root cause: `resolveBarnabyOverride()`'s own random pick (`matches[Math
+  .floor(Math.random() * matches.length)]`) was only ever made ONCE, in a
+  `useEffect` keyed on the icon's own screen/section/state/etc., which for
+  a Main-Screen-section Barnaby never changes after mount — so the "random"
+  pick was made exactly once per page load and then held fixed for the
+  rest of that mount's lifetime, never re-rolled on a later open of the
+  same bubble. Fixed by splitting the concern in two: the mount effect now
+  only fetches and caches the raw active rows (`messageRows` state, plus
+  an initial pick for the very first render's own `aria-label`); the actual
+  **pick** is now re-rolled inside `openBubble()` itself, every single time
+  the bubble is opened (hover-in on desktop, tap on mobile) — "rotate
+  through various suggestions... select which to present randomly" means a
+  fresh roll on each open, not once per page load. `npx tsc --noEmit`/`npm
+  run lint` both clean across all three files. No mockup for any of these
+  — this feature family has none beyond Jim's own pasted screenshots.
