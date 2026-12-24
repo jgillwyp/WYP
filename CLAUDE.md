@@ -12202,3 +12202,39 @@ link is built only after the stack is proven on Add Contact.
   same existing consumed-once mount effect that already clears the search
   one. `npx tsc --noEmit`/`npm run lint` both clean. No mockup — this
   feature has none beyond Jim's own report.
+- **Two Android real-phone fixes: Close button wraps instead of clipping
+  off-screen; the hardware back button now closes a Counts-mode drill
+  instead of exiting the app (2026-12-24), no migration.** Jim: "on the
+  Android - the Close button needs to wrap to the next line, when clicking
+  '<' while in a detailed list - it closed the app instead of returning to
+  the summary counts screen." (1) The three drilled-in section bands
+  (Requests/ToDos/Housekeeping, previous entry) each grew a `.bandcluster`
+  holding Create Request/Create ToDo/Log Out + the new Close button — but
+  `.band` itself never wraps, so title + 2 buttons past a narrow Android
+  width silently clipped Close off-screen (`html, body { overflow-x:
+  hidden }`, 2026-11-16) instead of visibly wrapping it. New
+  `.band.wrap-actions` modifier (scoped, not a change to `.band` itself,
+  which dozens of unrelated single-button screens also use) lets the row
+  wrap, with `.bandcluster` taking its own full-width, right-aligned second
+  line when it doesn't fit alongside the title — applied to all three of
+  those bands' own `className`. (2) Real bug: Main Screen's Counts-mode
+  "drill" into a single list is pure client-side React state
+  (`countsDrill`), never a pushed browser/WebView history entry — so
+  `PWAProvider.tsx`'s own Android hardware back-button listener
+  (2026-11-10) found nothing real to go back to while drilled in and fell
+  through to its own "nowhere left, exit the app" branch, instead of just
+  closing the drill the way the on-screen Close button already does
+  correctly. New `app/src/lib/nativeBack.ts` — a small, generic in-page
+  interception registry (`registerBackHandler`/`handleNativeBack`), not
+  specific to this one screen, in case a future overlay/drill elsewhere
+  wants the same "handle back myself before falling through to real
+  history/exit" behavior. `PWAProvider.tsx`'s `backButton` listener now
+  tries `handleNativeBack()` first; `MainScreen.tsx` registers a handler
+  (re-registered whenever `mainDisplayMode`/`countsDrill` change, so its
+  closure always sees the current value) that closes the drill and claims
+  the press whenever one is active, same gating as the existing Enter-key
+  effect. Pure JS/web fix — no native Swift/Kotlin touched, so no app
+  rebuild needed; ships the moment this deploys, same as any other code
+  change, since the installed app loads the live site remotely. `npx tsc
+  --noEmit`/`npm run lint` both clean. No mockup — this feature family has
+  none beyond Jim's own report.

@@ -15,6 +15,7 @@ import { scrollLookupFieldToTop } from '@/lib/lookupField'
 import { useSpeechDictation } from '@/lib/useSpeechDictation'
 import { useFeedbackImages } from '@/lib/useFeedbackImages'
 import { isDoneLate } from '@/lib/lateDone'
+import { registerBackHandler } from '@/lib/nativeBack'
 import { useShortLabelWhenTight } from '@/lib/useShortLabelWhenTight'
 import { markLocalChecklistUsage } from '@/lib/featureUsage'
 import {
@@ -1929,6 +1930,26 @@ export default function MainScreen() {
     return () => document.removeEventListener('keydown', handleKeyDown)
   }, [mainDisplayMode, countsDrill])
 
+  // Android's own hardware back button, same fix as Enter above but for the
+  // native app (2026-12-24, owner-reported real bug): drilling into a
+  // Counts-mode list is pure client-side state, never a pushed browser
+  // history entry, so pressing back while drilled in found nothing to go
+  // back to and closed the whole app instead of returning to Level 1 —
+  // registers with nativeBack.ts's own registry (consulted first by
+  // PWAProvider.tsx's backButton listener) only while actually drilled in,
+  // same gating as the Enter-key effect above; re-registers whenever
+  // mainDisplayMode/countsDrill change so the handler's own closure always
+  // sees the current value.
+  useEffect(() => {
+    return registerBackHandler(() => {
+      if (mainDisplayMode === 'counts' && countsDrill !== null) {
+        setCountsDrill(null)
+        return true
+      }
+      return false
+    })
+  }, [mainDisplayMode, countsDrill])
+
   useEffect(() => {
     writeStoredSort(SENT_SORT_KEY, sentSort)
   }, [sentSort])
@@ -2775,7 +2796,7 @@ export default function MainScreen() {
               page" means every other section disappears, not just loses
               its own list. */}
           {(!isDrilling || countsDrill === 'sent' || countsDrill === 'received') && (
-          <div className="band">
+          <div className="band wrap-actions">
             <BarnabyIcon
               state="neutral"
               line1="Create and send Requests. See your received Requests."
@@ -3131,7 +3152,7 @@ export default function MainScreen() {
               (Counts mode, Level 2). */}
           {(!isDrilling || countsDrill === 'todo') && (
           <>
-          <div className="band">
+          <div className="band wrap-actions">
             <BarnabyIcon
               state="neutral"
               line1="Organize and itemize your own activities."
@@ -3341,7 +3362,7 @@ export default function MainScreen() {
               format shown for Requests Received") — same single real band,
               just with Close added, not a second invented header above it. */}
           {(!isDrilling || countsDrill === 'hk') && (
-          <div className="band">
+          <div className="band wrap-actions">
             <BarnabyIcon
               state="neutral"
               line1="Manage your preferences and settings."

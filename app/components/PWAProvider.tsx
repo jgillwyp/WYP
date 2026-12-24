@@ -6,6 +6,7 @@ import { App as CapacitorApp } from '@capacitor/app'
 
 import { APP_VERSION } from '@/version'
 import { markLocalChecklistUsage } from '@/lib/featureUsage'
+import { handleNativeBack } from '@/lib/nativeBack'
 import { installPushListeners, syncPushRegistration } from '@/lib/pushNotifications'
 import { supabase } from '@/lib/supabaseClient'
 
@@ -252,10 +253,21 @@ export default function PWAProvider({ children }: { children: React.ReactNode })
   // button to wire regardless. Exits the app only when there's truly
   // nowhere left to go back to, matching the platform's own expected
   // behavior for a back press at an app's root screen.
+  //
+  // handleNativeBack() first (2026-12-24, owner-reported real bug): Main
+  // Screen's Counts-mode "drill" into a single list is pure client-side
+  // React state, never a pushed history entry, so pressing back while
+  // drilled in found nothing real to go back to and closed the whole app
+  // instead of returning to the Level 1 summary the on-screen Close button
+  // already does correctly. nativeBack.ts's own registry lets any mounted
+  // screen intercept the hardware back button for exactly this kind of
+  // in-page state first — only history.back()/exitApp() when nothing
+  // claimed it.
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return
 
     const listenerPromise = CapacitorApp.addListener('backButton', ({ canGoBack }) => {
+      if (handleNativeBack()) return
       if (canGoBack) {
         window.history.back()
       } else {

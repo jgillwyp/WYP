@@ -213,6 +213,26 @@ body {
   gap: 8px;
 }
 
+/* Counts mode's drilled-in section bands (Requests/ToDos/Housekeeping,
+   MainScreen.tsx, 2026-12-24) each grew an extra Close button alongside
+   their own Create Request/Create ToDo/Log Out button — owner-reported on
+   a real Android phone: .band itself never wraps, so title + 2 buttons
+   past a narrow width silently clipped Close off-screen (globals.css's own
+   body { overflow-x: hidden }, 2026-11-16) rather than visibly wrapping
+   it. Scoped to a new modifier rather than changing .band itself, which
+   dozens of unrelated single-button screens also use — lets this one row
+   wrap, with .bandcluster taking its own full-width second line (and
+   staying right-aligned there) when the title and buttons don't all fit
+   on one. */
+.band.wrap-actions {
+  flex-wrap: wrap;
+}
+
+.band.wrap-actions .bandcluster {
+  flex-basis: 100%;
+  justify-content: flex-end;
+}
+
 /* Housekeeping's own two-row band (MainScreen.tsx, 2026-10-21) — owner-
    reported: "Housekeeping" + Log Out + Private Tester Feedback all on one
    .band row overflowed a phone's width, pushing Log Out off-screen with no
