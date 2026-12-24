@@ -2862,11 +2862,11 @@ export default function MainScreen() {
                   <button className="chip" type="button" onClick={() => enterCountsDrill('sent', 'open', sentCounts.open)}>
                     Open<span className={`ccount${sentCounts.open > 0 ? ' ccount-filled' : ''}`}>{sentCounts.open}</span>
                   </button>
-                  <button className="chip over" type="button" onClick={() => enterCountsDrill('sent', 'overdue', sentCounts.overdue)}>
-                    Overdue<span className={`ccount${sentCounts.overdue > 0 ? ' ccount-filled' : ''}`}>{sentCounts.overdue}</span>
-                  </button>
                   <button className="chip done" type="button" onClick={() => enterCountsDrill('sent', 'done', sentCounts.done)}>
                     Done<span className={`ccount${sentCounts.done > 0 ? ' ccount-filled' : ''}`}>{sentCounts.done}</span>
+                  </button>
+                  <button className="chip over" type="button" onClick={() => enterCountsDrill('sent', 'overdue', sentCounts.overdue)}>
+                    Overdue<span className={`ccount${sentCounts.overdue > 0 ? ' ccount-filled' : ''}`}>{sentCounts.overdue}</span>
                   </button>
                   <button className="chip repeat" type="button" onClick={() => enterCountsDrill('sent', 'repeating', sentCounts.repeating)}>
                     Repeating<span className={`ccount${sentCounts.repeating > 0 ? ' ccount-filled' : ''}`}>{sentCounts.repeating}</span>
@@ -2880,11 +2880,11 @@ export default function MainScreen() {
                   <button className={`chip${sentFilter === 'open' ? ' sel' : ''}`} type="button" onClick={() => selectSentFilter('open')}>
                     Open<span className={`ccount${sentCounts.open > 0 ? ' ccount-filled' : ''}`}>{sentCounts.open}</span>
                   </button>
-                  <button className={`chip over${sentFilter === 'overdue' ? ' sel' : ''}`} type="button" onClick={() => selectSentFilter('overdue')}>
-                    Overdue<span className={`ccount${sentCounts.overdue > 0 ? ' ccount-filled' : ''}`}>{sentCounts.overdue}</span>
-                  </button>
                   <button className={`chip done${sentFilter === 'done' ? ' sel' : ''}`} type="button" onClick={() => selectSentFilter('done')}>
                     Done<span className={`ccount${sentCounts.done > 0 ? ' ccount-filled' : ''}`}>{sentCounts.done}</span>
+                  </button>
+                  <button className={`chip over${sentFilter === 'overdue' ? ' sel' : ''}`} type="button" onClick={() => selectSentFilter('overdue')}>
+                    Overdue<span className={`ccount${sentCounts.overdue > 0 ? ' ccount-filled' : ''}`}>{sentCounts.overdue}</span>
                   </button>
                   <button
                     className={`chip repeat${sentFilter === 'repeating' ? ' sel' : ''}`}
@@ -3043,11 +3043,11 @@ export default function MainScreen() {
                   <button className="chip" type="button" onClick={() => enterCountsDrill('received', 'open', receivedCounts.open)}>
                     Open<span className={`ccount${receivedCounts.open > 0 ? ' ccount-filled' : ''}`}>{receivedCounts.open}</span>
                   </button>
-                  <button className="chip over" type="button" onClick={() => enterCountsDrill('received', 'overdue', receivedCounts.overdue)}>
-                    Overdue<span className={`ccount${receivedCounts.overdue > 0 ? ' ccount-filled' : ''}`}>{receivedCounts.overdue}</span>
-                  </button>
                   <button className="chip done" type="button" onClick={() => enterCountsDrill('received', 'done', receivedCounts.done)}>
                     Done<span className={`ccount${receivedCounts.done > 0 ? ' ccount-filled' : ''}`}>{receivedCounts.done}</span>
+                  </button>
+                  <button className="chip over" type="button" onClick={() => enterCountsDrill('received', 'overdue', receivedCounts.overdue)}>
+                    Overdue<span className={`ccount${receivedCounts.overdue > 0 ? ' ccount-filled' : ''}`}>{receivedCounts.overdue}</span>
                   </button>
                 </div>
               ) : (
@@ -3058,11 +3058,11 @@ export default function MainScreen() {
                   <button className={`chip${receivedFilter === 'open' ? ' sel' : ''}`} type="button" onClick={() => selectReceivedFilter('open')}>
                     Open<span className={`ccount${receivedCounts.open > 0 ? ' ccount-filled' : ''}`}>{receivedCounts.open}</span>
                   </button>
-                  <button className={`chip over${receivedFilter === 'overdue' ? ' sel' : ''}`} type="button" onClick={() => selectReceivedFilter('overdue')}>
-                    Overdue<span className={`ccount${receivedCounts.overdue > 0 ? ' ccount-filled' : ''}`}>{receivedCounts.overdue}</span>
-                  </button>
                   <button className={`chip done${receivedFilter === 'done' ? ' sel' : ''}`} type="button" onClick={() => selectReceivedFilter('done')}>
                     Done<span className={`ccount${receivedCounts.done > 0 ? ' ccount-filled' : ''}`}>{receivedCounts.done}</span>
+                  </button>
+                  <button className={`chip over${receivedFilter === 'overdue' ? ' sel' : ''}`} type="button" onClick={() => selectReceivedFilter('overdue')}>
+                    Overdue<span className={`ccount${receivedCounts.overdue > 0 ? ' ccount-filled' : ''}`}>{receivedCounts.overdue}</span>
                   </button>
                 </div>
               )}
@@ -3185,6 +3185,19 @@ export default function MainScreen() {
 
           <div className="subcard">
             <div className="subhead todos-head">
+              {/* .subicons moved before .chips in source order (2026-12-24,
+                  owner-reported, real Android phone) — a float only shapes
+                  the in-flow content that follows it; with the icons
+                  appearing after .chips in the DOM, the chip row's own
+                  wrapped lines never actually avoided them at all. Visual
+                  position is unaffected (float: right still pins it to the
+                  strip's top-right corner regardless of source order). */}
+              {!todoShowingSummary && (
+              <span className="subicons">
+                <button className="iconbtn" type="button" aria-label="Print ToDos" onClick={() => startPrint('todos')}><PrintIcon /></button>
+                <button className="iconbtn" type="button" aria-label="Calendar View: ToDos" onClick={() => { markCountsDrillRoundTrip(); router.push(`/calendar?section=todo&status=${todoFilter}`) }}><CalendarIcon /></button>
+              </span>
+              )}
               {isSearching && searchScope !== 'advanced' ? (
                 <div className="chips searchresultsrow">
                   <span className="searchnotice">Search Results</span>
@@ -3200,14 +3213,14 @@ export default function MainScreen() {
                   <button className="chip" type="button" onClick={() => enterCountsDrill('todo', 'open', todoCounts.open)}>
                     Open<span className={`ccount${todoCounts.open > 0 ? ' ccount-filled' : ''}`}>{todoCounts.open}</span>
                   </button>
+                  <button className="chip done" type="button" onClick={() => enterCountsDrill('todo', 'done', todoCounts.done)}>
+                    Done<span className={`ccount${todoCounts.done > 0 ? ' ccount-filled' : ''}`}>{todoCounts.done}</span>
+                  </button>
                   {todoDatesEnabled && (
                     <button className="chip over" type="button" onClick={() => enterCountsDrill('todo', 'overdue', todoCounts.overdue)}>
                       Overdue<span className={`ccount${todoCounts.overdue > 0 ? ' ccount-filled' : ''}`}>{todoCounts.overdue}</span>
                     </button>
                   )}
-                  <button className="chip done" type="button" onClick={() => enterCountsDrill('todo', 'done', todoCounts.done)}>
-                    Done<span className={`ccount${todoCounts.done > 0 ? ' ccount-filled' : ''}`}>{todoCounts.done}</span>
-                  </button>
                   {todoDatesEnabled && (
                     <button className="chip repeat" type="button" onClick={() => enterCountsDrill('todo', 'repeating', todoCounts.repeating)}>
                       Repeating<span className={`ccount${todoCounts.repeating > 0 ? ' ccount-filled' : ''}`}>{todoCounts.repeating}</span>
@@ -3222,14 +3235,14 @@ export default function MainScreen() {
                   <button className={`chip${todoFilter === 'open' ? ' sel' : ''}`} type="button" onClick={() => selectTodoFilter('open')}>
                     Open<span className={`ccount${todoCounts.open > 0 ? ' ccount-filled' : ''}`}>{todoCounts.open}</span>
                   </button>
+                  <button className={`chip done${todoFilter === 'done' ? ' sel' : ''}`} type="button" onClick={() => selectTodoFilter('done')}>
+                    Done<span className={`ccount${todoCounts.done > 0 ? ' ccount-filled' : ''}`}>{todoCounts.done}</span>
+                  </button>
                   {todoDatesEnabled && (
                     <button className={`chip over${todoFilter === 'overdue' ? ' sel' : ''}`} type="button" onClick={() => selectTodoFilter('overdue')}>
                       Overdue<span className={`ccount${todoCounts.overdue > 0 ? ' ccount-filled' : ''}`}>{todoCounts.overdue}</span>
                     </button>
                   )}
-                  <button className={`chip done${todoFilter === 'done' ? ' sel' : ''}`} type="button" onClick={() => selectTodoFilter('done')}>
-                    Done<span className={`ccount${todoCounts.done > 0 ? ' ccount-filled' : ''}`}>{todoCounts.done}</span>
-                  </button>
                   {todoDatesEnabled && (
                     <button
                       className={`chip repeat${todoFilter === 'repeating' ? ' sel' : ''}`}
@@ -3241,12 +3254,6 @@ export default function MainScreen() {
                     </button>
                   )}
                 </div>
-              )}
-              {!todoShowingSummary && (
-              <span className="subicons">
-                <button className="iconbtn" type="button" aria-label="Print ToDos" onClick={() => startPrint('todos')}><PrintIcon /></button>
-                <button className="iconbtn" type="button" aria-label="Calendar View: ToDos" onClick={() => { markCountsDrillRoundTrip(); router.push(`/calendar?section=todo&status=${todoFilter}`) }}><CalendarIcon /></button>
-              </span>
               )}
             </div>
             {!todoShowingSummary && (

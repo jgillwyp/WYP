@@ -12283,3 +12283,61 @@ link is built only after the stack is proven on Add Contact.
   code is the same either way. `npx tsc --noEmit`/`npm run lint` both
   clean. No mockup — this feature family has none beyond Jim's own
   screenshot.
+- **Sent/Received/ToDos chip order changed from All/Open/Overdue/Done/
+  Repeating to All/Open/Done/Overdue/Repeating, everywhere these chips
+  appear — Done and Overdue swapped (2026-12-24), no migration.** Jim: "On
+  Android, it wraps int[o] a 3-line result because of the length of the
+  'Overdue' chip. If the order of the chips were modified... Android would
+  have a 2-line presentation for Sent... does that change cause any other
+  problems?" Answered directly: no — chip display order has no functional
+  dependents anywhere in the codebase (filtering/sorting/the sessionStorage
+  round-trip restore/print reports all key off the `sentFilter`/
+  `receivedFilter`/`todoFilter` *value*, never position); the only visible
+  side effect is tab/keyboard order shifting to match, which is the
+  correct behavior, not a regression. Applied uniformly — both the Counts-
+  summary chip row and the Details-mode chip row, for all three sections
+  (Received has no Repeating chip, otherwise identical) — rather than only
+  the one Sent-summary row that happened to be wrapping, so the order
+  reads consistently regardless of presentation mode or section. `npx tsc
+  --noEmit`/`npm run lint` both clean. No mockup — this feature family has
+  none beyond Jim's own report.
+- **ToDos' Details-mode Print/Calendar icons switched from a flex sibling
+  to a float, so they only narrow the chip row's first line instead of
+  every wrapped line (2026-12-24), no migration — a reasoned CSS fix, not
+  yet visually confirmed.** Jim: "the printer and calendar icons block the
+  available space for the chips vertically. If it was possible to do that
+  only for the 1st line - the ToDos heading would be 2-lines instead of
+  three lines." Root cause: `.subhead.todos-head` was `display: flex` with
+  `.chips` (itself `flex-wrap`, 2-3 internal lines) and `.subicons` as two
+  SIBLING flex items — a flex item claims its own column for the parent's
+  *entire* cross-axis height, so the icons' width was subtracted from the
+  available width on every one of `.chips`' own wrapped lines, not just
+  the first (visual) line they actually sit on — a flex container is one
+  rectangle for its whole height, not a shape that narrows only where a
+  sibling overlaps it. A CSS float does exactly what a flex item can't:
+  it narrows only the lines it vertically overlaps, and ordinary in-flow
+  content below its bottom edge reclaims the full line width automatically
+  — the standard "sidebar + wrapping body text" technique. Floats have no
+  effect on flex items, so `.chips` itself could no longer stay
+  `display: flex` here; dropped to plain `display: block` for this one
+  scoped selector (`.subhead.todos-head .chips`) — its own `<button>`
+  children are already `inline-block` by their native default, so they
+  wrap as ordinary text-flow content around the float with no further
+  change, and `.chip`'s own `gap` (meaningless outside flex/grid) became
+  a per-button `margin: 0 6px 6px 0` instead. `.subhead.todos-head` itself
+  gained `overflow: hidden` as a clearfix, so its own background still
+  extends to cover the floated icons' full height. **A float only shapes
+  in-flow content that comes *after* it in DOM order** — `.subicons` was
+  moved before the chips ternary in the JSX (its own `float: right` still
+  visually pins it to the top-right corner regardless of source order;
+  only the wrap-avoidance direction depends on order) — the old, now-
+  duplicate `.subicons` block after the ternary was removed. Scoped
+  entirely to `.subhead.todos-head`'s own selectors — `.subhead.hk-head`
+  (no icons at all) and `.subhead.acct-head` (a different screen, same
+  flex shape, never reported as a problem) are untouched. `npx tsc
+  --noEmit`/`npm run lint` both clean. **Flagged explicitly**: this is a
+  real, standard CSS technique reasoned through carefully (not guessed),
+  but this sandbox has no way to render or screenshot the actual layout —
+  ask Jim to confirm on his next real-device pass before treating this as
+  settled; easy to revert to the prior flex shape if it doesn't look
+  right. No mockup — this feature family has none beyond Jim's own report.

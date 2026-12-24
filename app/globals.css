@@ -3126,13 +3126,28 @@ body {
 
 /* ToDos and Housekeeping header strips: chips on the left, icons/actions on
    the right, one row — .chips' own top margin is zeroed so it doesn't add a
-   second line of space inside the already-padded strip. */
+   second line of space inside the already-padded strip.
+   ToDos' own Print/Calendar icons switched from a flex sibling to a float
+   (2026-12-24, owner-reported, real Android phone): as a flex item beside
+   .chips, .subicons claimed its own width for .chips' entire wrapped
+   height (every one of its 2-3 internal wrap lines), not just the first
+   line it visually sits on — narrowing every chip line by the icons'
+   width and inflating 3 lines where 2 would fit once later lines got
+   their full row back. A float only narrows the lines it vertically
+   overlaps; ordinary inline-level content below a float's own bottom edge
+   reclaims the full line width automatically — the standard CSS behavior
+   a flex item's own box can't reproduce (a flex container is one
+   rectangle for its whole height, not a shape that narrows only where a
+   sibling actually overlaps it). Floats have no effect on flex items, so
+   .chips itself can no longer be display:flex here — its own chip
+   buttons are plain inline-block by their own <button> default already,
+   so dropping to display:block (text-flow) is enough; .gap becomes
+   per-child margin instead, since gap doesn't apply outside flex/grid. */
 .subhead.todos-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   padding-top: 7px;
   padding-bottom: 7px;
+  overflow: hidden; /* clearfix — so this strip's own background still
+                        extends to cover the floated icons' full height */
 }
 
 .subhead.todos-head .chips,
@@ -3140,8 +3155,17 @@ body {
   margin-top: 0;
 }
 
+.subhead.todos-head .chips {
+  display: block;
+}
+
+.subhead.todos-head .chips .chip {
+  margin: 0 6px 6px 0;
+}
+
 .subhead.todos-head .subicons {
-  margin-left: auto;
+  float: right;
+  margin-left: 8px;
 }
 
 /* Account screen's four collapsible sections (General/Request/ToDo/
