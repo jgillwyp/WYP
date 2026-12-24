@@ -11989,3 +11989,26 @@ link is built only after the stack is proven on Add Contact.
   "Counts" vs "Details" presentation (immediately above) is now fully
   live, including persistence — `profiles.main_screen_display` is a real
   column, not just reading its own default.
+- **Main Screen Search: Date Range scope removed, "All" renamed "Text"
+  (2026-12-24).** Jim: "the Search 'Dates' chip and its related
+  presentation is not needed - the same search can be done in Advanced.
+  The 'All' chip name should change from 'All' to 'Text'." `searchScope`
+  narrowed from `'all' | 'daterange' | 'advanced'` to `'all' | 'advanced'`
+  (the internal `'all'` value is unchanged — only the chip's visible label
+  is now "Text" — so no sessionStorage/round-trip key needed renaming).
+  Removed outright: the "Dates" chip, the paired From/To Due Date fields
+  (`.daterange-fields`/`.drfield`, this screen's own top-level `fromDate`/
+  `toDate` state and their sessionStorage persistence), `matchesDateRange()`,
+  and every `searchScope === 'daterange'` branch in `filteredSent`/
+  `filteredReceived`/`filteredTodos`. `selectSearchScope(next)` (previously
+  toggling between two non-Advanced scopes) simplified to a no-argument
+  `selectTextScope()`, since Text is now the only non-Advanced scope to
+  return to. **Advanced Search Filters' own, separate Date Type section
+  (`advDraft.fromDate`/`toDate`, `matchesAdvancedDateRange`) is completely
+  unaffected** — same field names, different (unrelated) state, and
+  exactly the feature Jim pointed at as already covering this need.
+  `npx tsc --noEmit`/`npm run lint` both clean. Hand-synced into
+  `design/screens/WYP_main_screen_counts_palette1.html`'s own decorative
+  (non-functional) scope `<select>` too, for consistency — that file's own
+  search scope was never a real implementation of this feature either way.
+  No migration.

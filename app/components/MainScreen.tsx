@@ -81,6 +81,14 @@ import { unregisterThisDevice } from '@/lib/pushNotifications'
  *   and a "Clear Search ×" control appears next to the field(s) as one
  *   reliable, always-visible way out regardless of scope, alongside the text
  *   field's own inline × once it holds a value.
+ * - **Date Range scope removed, 2026-12-24** — superseding the paragraph
+ *   above: Jim, "the Search 'Dates' chip and its related presentation is
+ *   not needed - the same search can be done in Advanced." The scope
+ *   control is now just "Text" (renamed from "All," same plain search
+ *   field) or "Advanced" — fromDate/toDate, matchesDateRange(), and the
+ *   paired From/To Due Date fields are gone outright; Advanced Search's
+ *   own Date Type section (matchesAdvancedDateRange) already covers the
+ *   identical need.
  * - Chip state survives a trip to a Detail screen and back (2026-08-09 —
  *   "It would be appropriate to return to the same chip state on the main
  *   screen"). This screen fully remounts on router.back() (no Cache
@@ -408,23 +416,12 @@ function repeatingHeadIds<
   return new Set(Array.from(heads.values(), (r) => r.id))
 }
 
-// Date Range search scope (2026-08-19) — either side alone is a valid
-// search: From with no To means "on or after," To with no From means "on or
-// before," both means inclusive between. A row with no Due Date at all never
-// matches a Date Range search (nothing to compare) — same reasoning as
-// Archive's own "Before Done Date" filter treating a missing date as not a
-// match, just generalized to two sides instead of one.
-function matchesDateRange(dueDate: string | null, from: string, to: string): boolean {
-  if (!dueDate) return false
-  const d = dueDate.slice(0, 10)
-  if (from && d < from) return false
-  if (to && d > to) return false
-  return true
-}
-
-// Advanced Search Filters (2026-11-13, owner's own mockup) — a third scope
-// alongside All/Date Range, reached by its own "Advanced" chip rather than
-// an inline field set, since it needs more room than the search band gives.
+// Advanced Search Filters (2026-11-13, owner's own mockup) — a second scope
+// alongside Text, reached by its own "Advanced" chip rather than an inline
+// field set, since it needs more room than the search band gives. (Was a
+// third scope alongside a now-removed Date Range — see matchesAdvancedDateRange
+// below, which already covers that same need; Date Range's own separate
+// matchesDateRange() was removed 2026-12-24.)
 // Applied (not live-as-typed): a draft is edited inside the dialog and only
 // takes effect on Search, so a half-finished edit never narrows the lists
 // behind it. Date Range here matches ANY checked date type (Created/Due/
@@ -944,7 +941,9 @@ const REFOCUS_REFRESH_MIN_INTERVAL_MS = 5000
 // row-click handlers below already had nothing marking "this navigation
 // should come back to what I had" the way ArchiveForm.tsx's own
 // ARCHIVE_ROUNDTRIP_KEY already does for that screen's filters/selection —
-// same shape, applied here to searchText/searchScope/fromDate/toDate.
+// same shape, applied here to searchText/searchScope (fromDate/toDate were
+// part of this too, before the Date Range scope itself was removed
+// 2026-12-24).
 // Deliberately scoped to the one round trip, not a permanent persistence
 // like the sentFilter/receivedFilter/todoFilter chips above: a fresh visit
 // to Main Screen (not returning from a just-opened Detail row) still starts
@@ -952,8 +951,6 @@ const REFOCUS_REFRESH_MIN_INTERVAL_MS = 5000
 // search-in-progress shouldn't survive indefinitely across visits.
 const MAIN_SEARCH_TEXT_KEY = 'wyp.mainSearchText'
 const MAIN_SEARCH_SCOPE_KEY = 'wyp.mainSearchScope'
-const MAIN_SEARCH_FROM_KEY = 'wyp.mainSearchFrom'
-const MAIN_SEARCH_TO_KEY = 'wyp.mainSearchTo'
 const MAIN_SEARCH_ROUNDTRIP_KEY = 'wyp.mainSearchRoundTrip'
 
 // Read-only check of the round-trip marker the three row-click handlers set
@@ -1329,34 +1326,20 @@ export default function MainScreen() {
   // during a search, same as at rest — search was never blending them (see
   // filteredSent/filteredReceived below, each filtered independently).
   //
-  // searchScope only ever holds two values today; Date Range clears
-  // searchText on entry and All clears fromDate/toDate on entry, so only one
-  // field-set is ever "live" at a time — no stale hidden criteria silently
-  // narrowing a result set the person can no longer see.
+  // searchScope only ever holds two values now ('all', labeled "Text" on
+  // the chip, or 'advanced') — a third, 'daterange', was removed 2026-12-24
+  // (Jim: "the same search can be done in Advanced"); Advanced Search's own
+  // Date Type section (matchesAdvancedDateRange) already covers that need.
   // 'advanced' added 2026-11-13 — see AdvancedSearchFilter's own header
-  // comment above. Mutual exclusivity with All/Date Range is unchanged in
-  // spirit (only one scope's fields are ever "live"), just reached through
-  // its own dialog rather than instant field-clearing on the chip click —
-  // Advanced only actually takes effect once Search is pressed inside it.
-  const [searchScope, setSearchScope] = useState<'all' | 'daterange' | 'advanced'>(() =>
-    isMainSearchRoundTrip()
-      ? (readStoredString(MAIN_SEARCH_SCOPE_KEY) === 'daterange'
-          ? 'daterange'
-          : readStoredString(MAIN_SEARCH_SCOPE_KEY) === 'advanced'
-          ? 'advanced'
-          : 'all')
-      : 'all'
-  )
-  const [fromDate, setFromDate] = useState(() =>
-    isMainSearchRoundTrip() ? readStoredString(MAIN_SEARCH_FROM_KEY) : ''
-  )
-  const [toDate, setToDate] = useState(() =>
-    isMainSearchRoundTrip() ? readStoredString(MAIN_SEARCH_TO_KEY) : ''
+  // comment above; only actually takes effect once Search is pressed inside
+  // its own dialog, unlike the Text chip, which applies as typed.
+  const [searchScope, setSearchScope] = useState<'all' | 'advanced'>(() =>
+    isMainSearchRoundTrip() && readStoredString(MAIN_SEARCH_SCOPE_KEY) === 'advanced' ? 'advanced' : 'all'
   )
   // The *applied* Advanced Search — null means no advanced search is active.
-  // Round-trip-restored the same way as searchText/fromDate/toDate above,
-  // just as one serialized JSON blob instead of several separate keys,
-  // since it's a single structured value rather than a handful of scalars.
+  // Round-trip-restored the same way as searchText above, just as one
+  // serialized JSON blob instead of a single scalar, since it's a single
+  // structured value rather than a handful of scalars.
   const [advancedFilter, setAdvancedFilter] = useState<AdvancedSearchFilter | null>(() =>
     isMainSearchRoundTrip() ? readStoredAdvancedFilter() : null
   )
@@ -1401,12 +1384,6 @@ export default function MainScreen() {
   useEffect(() => {
     window.sessionStorage.setItem(MAIN_SEARCH_SCOPE_KEY, searchScope)
   }, [searchScope])
-  useEffect(() => {
-    window.sessionStorage.setItem(MAIN_SEARCH_FROM_KEY, fromDate)
-  }, [fromDate])
-  useEffect(() => {
-    window.sessionStorage.setItem(MAIN_SEARCH_TO_KEY, toDate)
-  }, [toDate])
   useEffect(() => {
     if (advancedFilter) {
       window.sessionStorage.setItem(MAIN_SEARCH_ADVANCED_KEY, JSON.stringify(advancedFilter))
@@ -1471,15 +1448,14 @@ export default function MainScreen() {
     router.push(path)
   }
 
-  function selectSearchScope(next: 'all' | 'daterange') {
-    setSearchScope(next)
+  // Leaves Advanced (abandoning whatever applied Advanced search there was)
+  // and returns to the plain Text field — the only other scope since Date
+  // Range was removed 2026-12-24, so there's no longer a second field-set
+  // to clear on arrival the way there was when this toggled between two
+  // non-Advanced scopes.
+  function selectTextScope() {
+    setSearchScope('all')
     setAdvancedFilter(null)
-    if (next === 'daterange') {
-      setSearchText('')
-    } else {
-      setFromDate('')
-      setToDate('')
-    }
   }
 
   // Deliberately derived, not a separate "in search mode" boolean — the
@@ -1490,17 +1466,10 @@ export default function MainScreen() {
   // inclusion) reverts on the very next render. Advanced's own equivalent is
   // whether a search has actually been applied (advancedFilter !== null) —
   // the dialog being open with an unsubmitted draft doesn't count.
-  const isSearching =
-    searchScope === 'all'
-      ? searchText.trim() !== ''
-      : searchScope === 'daterange'
-      ? fromDate !== '' || toDate !== ''
-      : advancedFilter !== null
+  const isSearching = searchScope === 'all' ? searchText.trim() !== '' : advancedFilter !== null
 
   function clearSearch() {
     setSearchText('')
-    setFromDate('')
-    setToDate('')
     setAdvancedFilter(null)
     setSearchScope('all')
     // Restore each section's own status chip to whatever it held right
@@ -1518,7 +1487,7 @@ export default function MainScreen() {
   // already applied (so reopening it to tweak an active search starts from
   // the real current state), or the owner's own documented defaults
   // otherwise. Clicking the chip itself never applies or clears anything by
-  // itself, unlike All/Date Range's selectSearchScope — only a successful
+  // itself, unlike the Text chip's own selectTextScope — only a successful
   // Search click inside the dialog does that (see handleAdvancedSearch).
   function openAdvancedSearch() {
     setAdvDraft(advancedFilter ?? ADVANCED_SEARCH_DEFAULT)
@@ -1631,8 +1600,6 @@ export default function MainScreen() {
     setAdvancedFilter(d)
     setSearchScope('advanced')
     setSearchText('')
-    setFromDate('')
-    setToDate('')
     setAdvDialogOpen(false)
   }
 
@@ -2147,10 +2114,10 @@ export default function MainScreen() {
   //
   // Search Mode redesign (2026-08-19) — while isSearching, the status chips
   // (Open/Overdue/Done) are bypassed entirely rather than still narrowing
-  // results (matchesStatusFilter only runs at rest now), and matching
-  // switches to either the text query or the Date Range, whichever scope is
-  // active — never both, since selectSearchScope keeps the other scope's
-  // fields cleared. At rest, behavior is unchanged from before this batch.
+  // results (matchesStatusFilter only runs at rest now). At rest, behavior
+  // is unchanged from before this batch. (The Date Range scope this
+  // paragraph originally also described was removed 2026-12-24 — matching
+  // is now just the plain text query, or Advanced's own applied filter.)
   // Main Screen "Counts" presentation — per-status counts across the full,
   // currently-visible (non-archived) set, independent of whichever status
   // happens to already be selected elsewhere (sentFilter/etc. might be
@@ -2236,13 +2203,12 @@ export default function MainScreen() {
         if (name) checks.push((r.contacts?.display_name ?? '').toLowerCase().includes(name))
         return combineAdvancedValueChecks(f.matchMode, checks)
       }
-      if (searchScope === 'daterange') return matchesDateRange(r.due_date, fromDate, toDate)
       return (
         r.description.toLowerCase().includes(query) ||
         (r.contacts?.display_name ?? '').toLowerCase().includes(query)
       )
     })
-  }, [sent, sentFilter, query, isSearching, searchScope, fromDate, toDate, repeatingSentIds, advancedFilter, advDialogText, sentCategoriesEnabled])
+  }, [sent, sentFilter, query, isSearching, searchScope, repeatingSentIds, advancedFilter, advDialogText, sentCategoriesEnabled])
 
   const filteredReceived = useMemo(() => {
     return received.filter((r) => {
@@ -2276,13 +2242,12 @@ export default function MainScreen() {
         if (name) checks.push((r.owner_name ?? '').toLowerCase().includes(name))
         return combineAdvancedValueChecks(f.matchMode, checks)
       }
-      if (searchScope === 'daterange') return matchesDateRange(r.due_date, fromDate, toDate)
       return (
         r.description.toLowerCase().includes(query) ||
         (r.owner_name ?? '').toLowerCase().includes(query)
       )
     })
-  }, [received, receivedFilter, query, isSearching, searchScope, fromDate, toDate, advancedFilter, advDialogText])
+  }, [received, receivedFilter, query, isSearching, searchScope, advancedFilter, advDialogText])
 
   // Hidden fields excluded from search (2026-08-22, owner) — a ToDo's
   // due_date/category_id can still hold a value from before the owner
@@ -2337,7 +2302,6 @@ export default function MainScreen() {
         if (f.contactName.trim() !== '') checks.push(false)
         return combineAdvancedValueChecks(f.matchMode, checks)
       }
-      if (searchScope === 'daterange') return todoDatesEnabled && matchesDateRange(t.due_date, fromDate, toDate)
       return (
         t.description.toLowerCase().includes(query) ||
         (todoCategoriesEnabled && (t.categories?.name ?? '').toLowerCase().includes(query))
@@ -2349,8 +2313,6 @@ export default function MainScreen() {
     query,
     isSearching,
     searchScope,
-    fromDate,
-    toDate,
     todoDatesEnabled,
     todoCategoriesEnabled,
     repeatingTodoIds,
@@ -3458,25 +3420,22 @@ export default function MainScreen() {
             <span className="glabel">Search</span>
             <span className="bandcluster">
               <div className="scopechips" role="group" aria-label="Search scope">
+                {/* "Text" (renamed from "All," same plain search field) and
+                    "Advanced" are the only two scopes now — a third, "Dates"
+                    (paired From/To Due Date fields), was removed 2026-12-24
+                    (Jim: "the same search can be done in Advanced"). */}
                 <button
                   className={`chip${searchScope === 'all' ? ' sel' : ''}`}
                   type="button"
-                  onClick={() => selectSearchScope('all')}
+                  onClick={selectTextScope}
                 >
-                  All
-                </button>
-                <button
-                  className={`chip${searchScope === 'daterange' ? ' sel' : ''}`}
-                  type="button"
-                  onClick={() => selectSearchScope('daterange')}
-                >
-                  Dates
+                  Text
                 </button>
                 {/* Advanced Search Filters (2026-11-13, owner's own mockup) —
-                    a third scope, reached through its own dialog rather than
-                    an inline field set: clicking the chip opens it (seeded
-                    from whatever's already applied), it never itself applies
-                    or clears a search the way the two chips above do. */}
+                    reached through its own dialog rather than an inline
+                    field set: clicking the chip opens it (seeded from
+                    whatever's already applied), it never itself applies or
+                    clears a search the way the Text chip above does. */}
                 <button
                   className={`chip${searchScope === 'advanced' ? ' sel' : ''}`}
                   type="button"
@@ -3495,7 +3454,7 @@ export default function MainScreen() {
                   Edit Advanced Filters
                 </button>
               </div>
-            ) : searchScope === 'all' ? (
+            ) : (
               <div className="fieldwrap">
                 <input
                   className="field"
@@ -3515,70 +3474,17 @@ export default function MainScreen() {
                   </button>
                 )}
               </div>
-            ) : (
-              <div className="daterange-fields">
-                <label className="drfield">
-                  <span className="drlabel">
-                    <span className="lglyph" aria-hidden="true">
-                      <svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
-                        <rect x="7" y="10" width="34" height="32" rx="4" fill="none" stroke="#5A6675" strokeWidth="3.5" />
-                        <line x1="7" y1="19" x2="41" y2="19" stroke="#5A6675" strokeWidth="3.5" />
-                        <line x1="16" y1="5" x2="16" y2="12" stroke="#5A6675" strokeWidth="3.5" strokeLinecap="round" />
-                        <line x1="32" y1="5" x2="32" y2="12" stroke="#5A6675" strokeWidth="3.5" strokeLinecap="round" />
-                        <circle cx="16" cy="27" r="2.2" fill="#5A6675" />
-                        <circle cx="24" cy="27" r="2.2" fill="#5A6675" />
-                        <circle cx="32" cy="27" r="2.2" fill="#5A6675" />
-                        <circle cx="16" cy="35" r="2.2" fill="#5A6675" />
-                        <circle cx="24" cy="35" r="2.2" fill="#5A6675" />
-                      </svg>
-                    </span>
-                    From
-                  </span>
-                  <input
-                    type="date"
-                    value={fromDate}
-                    onChange={(e) => setFromDate(e.target.value)}
-                    aria-label="Search Due Date from"
-                  />
-                </label>
-                <label className="drfield">
-                  <span className="drlabel">
-                    <span className="lglyph" aria-hidden="true">
-                      <svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
-                        <rect x="7" y="10" width="34" height="32" rx="4" fill="none" stroke="#5A6675" strokeWidth="3.5" />
-                        <line x1="7" y1="19" x2="41" y2="19" stroke="#5A6675" strokeWidth="3.5" />
-                        <line x1="16" y1="5" x2="16" y2="12" stroke="#5A6675" strokeWidth="3.5" strokeLinecap="round" />
-                        <line x1="32" y1="5" x2="32" y2="12" stroke="#5A6675" strokeWidth="3.5" strokeLinecap="round" />
-                        <circle cx="16" cy="27" r="2.2" fill="#5A6675" />
-                        <circle cx="24" cy="27" r="2.2" fill="#5A6675" />
-                        <circle cx="32" cy="27" r="2.2" fill="#5A6675" />
-                        <circle cx="16" cy="35" r="2.2" fill="#5A6675" />
-                        <circle cx="24" cy="35" r="2.2" fill="#5A6675" />
-                      </svg>
-                    </span>
-                    To
-                  </span>
-                  <input
-                    type="date"
-                    value={toDate}
-                    onChange={(e) => setToDate(e.target.value)}
-                    aria-label="Search Due Date to"
-                  />
-                </label>
-              </div>
             )}
 
             {/* Clear Search + the magnifying glass wrapped together as one
                 flex item (2026-11-15, owner-reported on a Dates search,
-                phone screenshot): previously two separate .searchbar
-                children, so a wrap could split them — Clear Search staying
-                on the FROM/TO line while only the icon dropped to its own
-                line below, squeezing the date fields (one showed "11/"
-                truncated) in the process. Grouped, the pair can only wrap
-                as a unit — when there isn't room for both beside the date
-                fields, they move down together, leaving .daterange-fields
-                the full line (and its own flex-grow:1) to itself, same fix
-                for the All/Advanced scopes' field+button pairing too. */}
+                phone screenshot — the Dates scope itself is gone now,
+                2026-12-24, but the same wrap risk applies to the Text/
+                Advanced field+button pairing, so the fix stays). Previously
+                two separate .searchbar children, so a wrap could split them
+                — Clear Search staying on one line while only the icon
+                dropped to its own line below. Grouped, the pair can only
+                wrap as a unit. */}
             <span className="searchbar-actions">
               {isSearching && (
                 <button className="clearsearch" type="button" onClick={clearSearch}>
