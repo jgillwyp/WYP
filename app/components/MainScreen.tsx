@@ -2796,7 +2796,7 @@ export default function MainScreen() {
               page" means every other section disappears, not just loses
               its own list. */}
           {(!isDrilling || countsDrill === 'sent' || countsDrill === 'received') && (
-          <div className="band wrap-actions">
+          <div className={`band${isDrilling ? ' wrap-actions' : ''}`}>
             <BarnabyIcon
               state="neutral"
               line1="Create and send Requests. See your received Requests."
@@ -2826,18 +2826,26 @@ export default function MainScreen() {
           {(!isDrilling || countsDrill === 'sent') && (
           <div className="subcard">
             <div className="subhead">
+              {/* Title row only when the summary chips below don't already
+                  carry it inline (2026-12-24, owner-reported on a real
+                  Android phone: "a line could be saved by having the chips
+                  start on the same line after Sent... since the Calendar
+                  and Printer icons are not shown [in the summary] -
+                  instead of on the next line") — Print/Calendar are hidden
+                  during the Counts summary either way (above), so there's
+                  nothing left to earn this row its own line; "Sent" moves
+                  inline as the chip row's own first item instead. Details
+                  mode/searching/drilled keep this row unchanged, icons and
+                  all. */}
+              {!sentShowingSummary && (
               <div className="subhead-top">
                 <span className="subname">Sent</span>
-                {/* Print/Calendar are list-level actions — hidden while this
-                    section is still showing its Counts summary (no chip
-                    selected yet), per owner's own instruction, 2026-12-24. */}
-                {!sentShowingSummary && (
                 <span className="subicons">
                   <button className="iconbtn" type="button" aria-label="Print Sent" onClick={() => startPrint('sent')}><PrintIcon /></button>
                   <button className="iconbtn" type="button" aria-label="Calendar View: Sent" onClick={() => { markCountsDrillRoundTrip(); router.push(`/calendar?section=sent&status=${sentFilter}`) }}><CalendarIcon /></button>
                 </span>
-                )}
               </div>
+              )}
               {isSearching && searchScope !== 'advanced' ? (
                 <div className="chips searchresultsrow">
                   <span className="searchnotice">Search Results</span>
@@ -2847,6 +2855,7 @@ export default function MainScreen() {
                 </div>
               ) : sentShowingSummary ? (
                 <div className="chips">
+                  <span className="subname">Sent</span>
                   <button className="chip" type="button" onClick={() => enterCountsDrill('sent', 'all', sentCounts.all)}>
                     All<span className={`ccount${sentCounts.all > 0 ? ' ccount-filled' : ''}`}>{sentCounts.all}</span>
                   </button>
@@ -3008,15 +3017,16 @@ export default function MainScreen() {
           {(!isDrilling || countsDrill === 'received') && (
           <div className="subcard">
             <div className="subhead">
+              {/* Same inline-title fix as Sent above, 2026-12-24. */}
+              {!receivedShowingSummary && (
               <div className="subhead-top">
                 <span className="subname">Received</span>
-                {!receivedShowingSummary && (
                 <span className="subicons">
                   <button className="iconbtn" type="button" aria-label="Print Received" onClick={() => startPrint('received')}><PrintIcon /></button>
                   <button className="iconbtn" type="button" aria-label="Calendar View: Received" onClick={() => { markCountsDrillRoundTrip(); router.push(`/calendar?section=received&status=${receivedFilter}`) }}><CalendarIcon /></button>
                 </span>
-                )}
               </div>
+              )}
               {isSearching && searchScope !== 'advanced' ? (
                 <div className="chips searchresultsrow">
                   <span className="searchnotice">Search Results</span>
@@ -3026,6 +3036,7 @@ export default function MainScreen() {
                 </div>
               ) : receivedShowingSummary ? (
                 <div className="chips">
+                  <span className="subname">Received</span>
                   <button className="chip" type="button" onClick={() => enterCountsDrill('received', 'all', receivedCounts.all)}>
                     All<span className={`ccount${receivedCounts.all > 0 ? ' ccount-filled' : ''}`}>{receivedCounts.all}</span>
                   </button>
@@ -3152,7 +3163,7 @@ export default function MainScreen() {
               (Counts mode, Level 2). */}
           {(!isDrilling || countsDrill === 'todo') && (
           <>
-          <div className="band wrap-actions">
+          <div className={`band${isDrilling ? ' wrap-actions' : ''}`}>
             <BarnabyIcon
               state="neutral"
               line1="Organize and itemize your own activities."
@@ -3362,7 +3373,7 @@ export default function MainScreen() {
               format shown for Requests Received") — same single real band,
               just with Close added, not a second invented header above it. */}
           {(!isDrilling || countsDrill === 'hk') && (
-          <div className="band wrap-actions">
+          <div className={`band${isDrilling ? ' wrap-actions' : ''}`}>
             <BarnabyIcon
               state="neutral"
               line1="Manage your preferences and settings."

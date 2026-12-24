@@ -12238,3 +12238,48 @@ link is built only after the stack is proven on Add Contact.
   change, since the installed app loads the live site remotely. `npx tsc
   --noEmit`/`npm run lint` both clean. No mockup — this feature family has
   none beyond Jim's own report.
+- **Two more fixes from the same Android verification: a real regression in
+  the previous entry's own wrap fix, plus Sent/Received's Counts-summary
+  title moved inline to save a line (2026-12-24), no migration.** Jim:
+  "The buttons for section titles shifted to a second line (see pasted-
+  in). In the summary presentation on the Android, a line could be saved
+  by having the chips start on the same line after Sent or Received (since
+  the Calendar and Printer icons are not shown) - instead of on the next
+  line. On the iPhone, for consistency the same could be done - but it
+  already is only two lines instead of three." (1) **Real regression**:
+  the previous entry's `.band.wrap-actions` modifier was applied
+  unconditionally to all three section bands (Requests/ToDos/
+  Housekeeping), including the ordinary Level-1-summary state, which has
+  only ONE button (Create Request/Create ToDo/Log Out) — no Close at all.
+  `flex-wrap: wrap` itself never causes wrapping unless content already
+  doesn't fit, so this surfaced a pre-existing, marginally-too-tight width
+  on this phone (Barnaby icon + title + button) that previously clipped
+  invisibly rather than visibly wrapping — but a visible wrap where there
+  used to be none at all reads as a real regression either way. Fixed by
+  applying `wrap-actions` conditionally — `` `band${isDrilling ? '
+  wrap-actions' : ''}` `` — so the class (and the wrap behavior it enables)
+  only activates exactly when Close is actually being rendered alongside
+  the other button, restoring the single-button case to its exact
+  pre-existing, unwrapped layout. (2) Sent's and Received's own Counts-
+  summary chip row (`sentShowingSummary`/`receivedShowingSummary`) always
+  showed the "Sent"/"Received" title on its own dedicated line (inside
+  `.subhead-top`) above the chip row — a separate block, even though
+  Print/Calendar (the only other thing `.subhead-top` ever held) are
+  already hidden during the summary, leaving that whole line with nothing
+  but the title on it. `.subhead-top` (title + icons) is now skipped
+  entirely in the summary case; the title instead renders as a plain
+  `<span className="subname">` placed as the *first item inside* the
+  summary `.chips` div itself, so it participates in the exact same
+  flex-wrap row as the All/Open/Overdue/Done/Repeating chips — mirroring
+  how ToDos' own summary row already had no separate title line at all
+  (ToDos' title lives on the outer "ToDos" band, not its subcard). Details
+  mode, searching, and drilled-in views are completely unchanged — still
+  the original separate title+icons row — this only touches the Level 1
+  summary state, the one case Jim's screenshot actually showed and the one
+  case where no icons are ever competing for that line's room. Scoped
+  identically on both platforms (no device-specific branching), matching
+  Jim's own "for consistency" wording — iPhone already rendered fewer
+  lines before this change, so the improvement there is smaller but the
+  code is the same either way. `npx tsc --noEmit`/`npm run lint` both
+  clean. No mockup — this feature family has none beyond Jim's own
+  screenshot.
