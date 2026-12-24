@@ -12012,3 +12012,13 @@ link is built only after the stack is proven on Add Contact.
   (non-functional) scope `<select>` too, for consistency — that file's own
   search scope was never a real implementation of this feature either way.
   No migration.
+- **Print/Calendar icons hidden in Main Screen's Counts summary view
+  (2026-12-24, `MainScreen.tsx`).** Jim: "The Print and Calendar icon/
+  buttons are not needed in the summary view of Main screen sections - no
+  chip is yet selected - these icons are only needed when a list is
+  shown." Each of Sent/Received/ToDos' own `.subicons` (Print + Calendar
+  View) is now wrapped in `{!<section>ShowingSummary && (...)}` — hidden
+  only at Counts mode's Level-1 summary (no chip selected, nothing to
+  print/view yet); shown as before once a chip is selected (drilled-in
+  Counts, or Details mode, which is never in the summary state). `npx tsc
+  --noEmit`/`npm run lint` both clean.

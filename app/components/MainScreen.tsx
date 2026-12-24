@@ -2747,10 +2747,15 @@ export default function MainScreen() {
             <div className="subhead">
               <div className="subhead-top">
                 <span className="subname">Sent</span>
+                {/* Print/Calendar are list-level actions — hidden while this
+                    section is still showing its Counts summary (no chip
+                    selected yet), per owner's own instruction, 2026-12-24. */}
+                {!sentShowingSummary && (
                 <span className="subicons">
                   <button className="iconbtn" type="button" aria-label="Print Sent" onClick={() => startPrint('sent')}><PrintIcon /></button>
                   <button className="iconbtn" type="button" aria-label="Calendar View: Sent" onClick={() => router.push(`/calendar?section=sent&status=${sentFilter}`)}><CalendarIcon /></button>
                 </span>
+                )}
               </div>
               {isSearching && searchScope !== 'advanced' ? (
                 <div className="chips searchresultsrow">
@@ -2921,10 +2926,12 @@ export default function MainScreen() {
             <div className="subhead">
               <div className="subhead-top">
                 <span className="subname">Received</span>
+                {!receivedShowingSummary && (
                 <span className="subicons">
                   <button className="iconbtn" type="button" aria-label="Print Received" onClick={() => startPrint('received')}><PrintIcon /></button>
                   <button className="iconbtn" type="button" aria-label="Calendar View: Received" onClick={() => router.push(`/calendar?section=received&status=${receivedFilter}`)}><CalendarIcon /></button>
                 </span>
+                )}
               </div>
               {isSearching && searchScope !== 'advanced' ? (
                 <div className="chips searchresultsrow">
@@ -3130,10 +3137,12 @@ export default function MainScreen() {
                   )}
                 </div>
               )}
+              {!todoShowingSummary && (
               <span className="subicons">
                 <button className="iconbtn" type="button" aria-label="Print ToDos" onClick={() => startPrint('todos')}><PrintIcon /></button>
                 <button className="iconbtn" type="button" aria-label="Calendar View: ToDos" onClick={() => router.push(`/calendar?section=todo&status=${todoFilter}`)}><CalendarIcon /></button>
               </span>
+              )}
             </div>
             {!todoShowingSummary && (
             <div className="subbody">
