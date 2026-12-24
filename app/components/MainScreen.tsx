@@ -2697,31 +2697,21 @@ export default function MainScreen() {
   const todoShowingSummary = mainDisplayMode === 'counts' && countsDrill === null && !isSearching
   const hkShowingSummary = mainDisplayMode === 'counts' && countsDrill === null
 
-  // Housekeeping's own drilled-in band is a different shape from the other
-  // three (2026-12-24, owner's own real-phone report): showing "Housekeeping"
-  // as the title, then a separate "Tasks" chip badge, then a second,
-  // literally-duplicate "Housekeeping" band below it (just to reach Log
-  // Out) read as redundant — "it would read better to show on that level
-  // the elected chip name, e.g. 'Tasks' and the 'Logout' button." Fixed by
-  // using the selected tab's own name as the title directly (no separate
-  // chip badge needed, since the title already says it) and folding Log Out
-  // into this one band — the second, duplicate hk-band is hidden outright
-  // while drilled into Housekeeping (see its own wrapper condition below).
-  const backBandInfo = (() => {
-    if (!isDrilling || countsDrill === null) return null
-    if (countsDrill === 'hk') {
-      const label = hkTab === 'tasks' ? 'Tasks' : hkTab === 'videos' ? 'Help' : hkTab === 'statistics' ? 'Admin' : 'Pre-Release Tester'
-      return { kind: 'hk' as const, title: label }
-    }
-    const section = countsDrill
-    const title = section === 'sent' ? 'Sent' : section === 'received' ? 'Received' : 'ToDos'
-    const filter = section === 'sent' ? sentFilter : section === 'received' ? receivedFilter : todoFilter
-    const counts = section === 'sent' ? sentCounts : section === 'received' ? receivedCounts : todoCounts
-    const count = filter === 'all' ? counts.all : filter === 'open' ? counts.open : filter === 'overdue' ? counts.overdue : filter === 'done' ? counts.done : filter === 'repeating' ? counts.repeating : 0
-    const label = filter === 'all' ? 'All' : filter === 'open' ? 'Open' : filter === 'overdue' ? 'Overdue' : filter === 'done' ? 'Done' : filter === 'repeating' ? 'Repeating' : ''
-    const chipClass = filter === 'overdue' ? 'chip over sel' : filter === 'done' ? 'chip done sel' : filter === 'repeating' ? 'chip repeat sel' : 'chip sel'
-    return { kind: 'section' as const, title, chipClass, label, count }
-  })()
+  // Drilled-in list headers, simplified (2026-12-24, owner's own real-phone
+  // report, second round): the generic "Back band" above — a second,
+  // invented title/chip-badge row stacked on top of each section's own
+  // already-visible band — read as a redundant double header once seen
+  // next to Received's own band (title "Requests," Create Request button).
+  // "All of the Count screen's detailed lists could have a shorter header
+  // with the format shown for Requests Received" — removed outright;
+  // instead, each real section band (Requests/ToDos/Housekeeping, all
+  // three already shown while drilled into their own children) grows a
+  // Close button of its own, right where its band already sits, and the
+  // subcard underneath keeps its ordinary interactive chip/tab row (not a
+  // frozen "selected" badge) exactly as Details mode already renders it —
+  // nothing new to build there. Supersedes the "elected chip name, e.g.
+  // 'Tasks'" Housekeeping-title wording from earlier the same day; this
+  // later, uniform instruction is the one actually followed below.
 
   return (
     <div className="frame-none">
@@ -2733,47 +2723,6 @@ export default function MainScreen() {
           ref={scrollRef}
           onScroll={(e) => window.sessionStorage.setItem(MAIN_SCROLL_KEY, String(e.currentTarget.scrollTop))}
         >
-          {/* ------------------------------------------------- Back band (Counts mode)
-              Shown only while drilled into one chip's/tab's list (Level 2).
-              Title is the parent section; the chip to its right names the
-              specific thing picked, with its own count, reusing the exact
-              same selected-chip look used everywhere else on this screen —
-              wrapped in its own .chips so .chips .chip.sel's existing CSS
-              applies without a new rule. Close (or Enter — see the
-              keydown effect above) returns to Level 1; it doesn't touch
-              sentFilter/receivedFilter/todoFilter/hkTab themselves, same as
-              Details mode already remembering whichever chip was last
-              picked. */}
-          {/* Stacked two-row .hk-band shape (the same one the real
-              Housekeeping band below reuses) rather than one crowded row —
-              "Pre-Release Tester" + Log Out + Close in one row is exactly
-              the "Housekeeping" + Log Out + a third button overflow the
-              2026-10-21 history already flagged on a phone. */}
-          {backBandInfo && backBandInfo.kind === 'hk' && (
-            <div className="band hk-band">
-              <div className="hk-band-row">
-                <span className="glabel">{backBandInfo.title}</span>
-                <button className="btn-quiet" type="button" onClick={() => setCountsDrill(null)}>Close</button>
-              </div>
-              <div className="hk-band-row hk-band-row-end">
-                <button className="btn-quiet" type="button" onClick={handleLogOut} disabled={signingOut}>
-                  {signingOut ? 'Logging out…' : 'Log Out'}
-                </button>
-              </div>
-            </div>
-          )}
-          {backBandInfo && backBandInfo.kind === 'section' && (
-            <div className="band">
-              <span className="glabel">{backBandInfo.title}</span>
-              <div className="chips">
-                <span className={backBandInfo.chipClass}>
-                  {backBandInfo.label}
-                  <span className="ccount ccount-filled">{backBandInfo.count}</span>
-                </span>
-              </div>
-              <button className="btn-quiet" type="button" onClick={() => setCountsDrill(null)}>Close</button>
-            </div>
-          )}
 
           {/* ---------------------------------------------------------- Requests
               Hidden entirely while drilled into ToDos or Housekeeping
@@ -2793,7 +2742,12 @@ export default function MainScreen() {
               placement="right"
             />
             <span className="glabel">Requests</span>
-            <Link className="btn" href="/requests/new">Create&nbsp;Request</Link>
+            <div className="bandcluster">
+              <Link className="btn" href="/requests/new">Create&nbsp;Request</Link>
+              {isDrilling && (countsDrill === 'sent' || countsDrill === 'received') && (
+                <button className="btn-quiet" type="button" onClick={() => setCountsDrill(null)}>Close</button>
+              )}
+            </div>
           </div>
           )}
 
@@ -3144,7 +3098,12 @@ export default function MainScreen() {
               placement="right"
             />
             <span className="glabel">ToDos</span>
-            <Link className="btn" href="/todos/new">Create&nbsp;ToDo</Link>
+            <div className="bandcluster">
+              <Link className="btn" href="/todos/new">Create&nbsp;ToDo</Link>
+              {isDrilling && countsDrill === 'todo' && (
+                <button className="btn-quiet" type="button" onClick={() => setCountsDrill(null)}>Close</button>
+              )}
+            </div>
           </div>
 
           <div className="subcard">
@@ -3326,32 +3285,36 @@ export default function MainScreen() {
               by giving the standalone "Private Tester" button its own
               second row. That button is gone now (2026-11-11, moved onto
               its own chip below, next to Tasks/Help/Admin — Jim: "the
-              current button location does not look good"), so this band is
-              back to one row; the hk-band/hk-band-row classes stay in case
-              a future addition needs the same stacking idea again. */}
-          {/* Hidden entirely while drilled into anything (Counts mode,
-              Level 2), Housekeeping included — its own drilled-in Back band
-              above already shows the selected tab's name plus Log Out, so
-              this would otherwise be a literal duplicate of both ("Housekeeping"
-              title, Log Out button) right below it. See backBandInfo's own
-              comment, 2026-12-24. */}
-          {!isDrilling && (
-          <div className="band hk-band">
-            <div className="hk-band-row">
-              <BarnabyIcon
-                state="neutral"
-                line1="Manage your preferences and settings."
-                line2="Use Profile to control how you receive Requests and Reminders."
-                screen="main"
-                section="housekeeping"
-                tier={tier}
-                size={56}
-                placement="right"
-              />
-              <span className="glabel">Housekeeping</span>
+              current button location does not look good"), so a single row
+              is safe again — Log Out + the new drilled-in Close (below)
+              are both short labels, the same combined width as "Create
+              Request" + "Close" on the Requests band, which Jim's own
+              screenshot already confirmed fits. hk-band/hk-band-row stay
+              defined in globals.css in case a future addition needs the
+              same stacking idea again, just unused here now. */}
+          {/* Shown while drilled into Housekeeping too (2026-12-24, "the
+              format shown for Requests Received") — same single real band,
+              just with Close added, not a second invented header above it. */}
+          {(!isDrilling || countsDrill === 'hk') && (
+          <div className="band">
+            <BarnabyIcon
+              state="neutral"
+              line1="Manage your preferences and settings."
+              line2="Use Profile to control how you receive Requests and Reminders."
+              screen="main"
+              section="housekeeping"
+              tier={tier}
+              size={56}
+              placement="right"
+            />
+            <span className="glabel">Housekeeping</span>
+            <div className="bandcluster">
               <button className="btn-quiet" type="button" onClick={handleLogOut} disabled={signingOut}>
                 {signingOut ? 'Logging out…' : 'Log Out'}
               </button>
+              {isDrilling && countsDrill === 'hk' && (
+                <button className="btn-quiet" type="button" onClick={() => setCountsDrill(null)}>Close</button>
+              )}
             </div>
           </div>
           )}

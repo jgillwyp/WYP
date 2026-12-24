@@ -12116,3 +12116,49 @@ link is built only after the stack is proven on Add Contact.
   (Sent/ToDos × Counts-summary/Details). `npx tsc --noEmit`/`npm run lint`
   both clean. No mockup — this feature family has none beyond Jim's own
   chat messages.
+- **Repeating chip's purple/count fixed — real bug, a scoped CSS custom
+  property referenced from outside its own scope; drilled-in list headers
+  simplified to one real band each, not a separate invented one
+  (2026-12-24, `MainScreen.tsx`, `app/globals.css`).** Jim, same-day
+  follow-up, real phone: "The Repeating count is not displaying - and the
+  text/outline for the button is not purple as the item held by Barnaby.
+  All of the Count screen's detailed lists could have a shorter header with
+  the format shown for Requests Received." (1) **Real bug**: the previous
+  batch's `.chip.repeat` CSS referenced `var(--barnaby-state-repeating)`,
+  but that custom property is deliberately scoped to `.barnaby` alone
+  (`BarnabyIcon.tsx`'s own header comment, 2026-12-19) — CSS custom
+  properties only cascade to descendants of the element that declares
+  them, and no Repeating chip sits inside a `.barnaby`-classed element, so
+  the reference resolved to nothing everywhere it was used: `color`/
+  `border-color` fell back to their ordinary values (no purple at all —
+  Jim's second report), and `.chip.repeat .ccount-filled`'s own
+  `background` fell back to transparent while its inherited `color: #fff`
+  stayed — a white digit on a white/transparent pill, invisible against
+  the page (Jim's first report, "the count is not displaying" — the number
+  was there, just unreadable). Fixed with `var()`'s own second argument, a
+  literal fallback matching Barnaby's own hex (`var(--barnaby-state-
+  repeating, #7C3AED)`), rather than promoting the value into a real
+  `:root` token — which would also obligate syncing all 17 Palette 1
+  mockups' own `:root` block for a mascot-only accent none of them draw.
+  (2) Removed the generic "Back band" (the invented title+chip-badge+Close
+  row stacked above each real section band) entirely — "a shorter header
+  with the format shown for Requests Received" means one real band, not
+  two: each of Requests/ToDos/Housekeeping's own already-visible band (each
+  already shown while drilled into its own children) now grows a Close
+  button of its own, grouped with its existing Create Request/Create ToDo/
+  Log Out button in a `.bandcluster`, while the subcard beneath keeps its
+  ordinary interactive chip/tab row (not a frozen "selected" badge) exactly
+  as Details mode already renders it — no new rendering needed there, only
+  the extra band removed. **Supersedes the earlier same-day Housekeeping
+  fix** (showing the selected tab's own name, e.g. "Tasks," as the drilled-
+  in title) — this later, more uniform instruction is the one actually
+  followed; Housekeeping's band is back to a single row (title +
+  Log Out + conditional Close), the `.hk-band`/`.hk-band-row` two-row
+  stacking no longer used anywhere in this file (left defined in
+  `globals.css`, unreferenced, same precedent this file already
+  established for an unreferenced class) — the known 2026-10-21 phone-
+  width overflow this stacking was built to avoid doesn't reapply here,
+  since Log Out + Close are both short labels, the same combined width as
+  Create Request + Close, which Jim's own screenshot already confirmed
+  fits comfortably. `npx tsc --noEmit`/`npm run lint` both clean. No
+  mockup — this feature family has none beyond Jim's own screenshots.

@@ -3205,15 +3205,28 @@ body {
    .over/.done, which only color the border once selected); .chips
    .chip:disabled still wins when there's nothing to repeat (same
    specificity, later in the cascade), so an inactive Repeating chip keeps
-   its existing muted grey look exactly as before. */
+   its existing muted grey look exactly as before.
+   Real bug, owner-reported on a real phone the same day: --barnaby-state-
+   repeating is deliberately scoped to .barnaby alone (BarnabyIcon.tsx's own
+   header comment), so var()-referencing it from here — nowhere near a
+   .barnaby-classed ancestor — resolved to nothing: color/border-color fell
+   back to their ordinary inherited/initial values (no purple at all), and
+   .chip.repeat .ccount-filled's own background fell back to transparent,
+   leaving the still-correctly-rendered white count digit invisible against
+   the page's own white background ("the count is not displaying"). Fixed
+   with var()'s own second argument — a literal fallback, the identical hex
+   #7C3AED Barnaby's own token already uses — rather than promoting the
+   value into a real :root token, which would also obligate syncing every
+   one of the 17 Palette 1 mockups' own :root block for a mascot-only
+   accent none of them draw. */
 .chips .chip.repeat {
-  color: var(--barnaby-state-repeating);
-  border-color: var(--barnaby-state-repeating);
+  color: var(--barnaby-state-repeating, #7C3AED);
+  border-color: var(--barnaby-state-repeating, #7C3AED);
 }
 
 .chips .chip.repeat.sel {
-  border-color: var(--barnaby-state-repeating);
-  color: var(--barnaby-state-repeating);
+  border-color: var(--barnaby-state-repeating, #7C3AED);
+  color: var(--barnaby-state-repeating, #7C3AED);
   box-shadow: 0 1px 2px rgba(124, 58, 237, .18);
 }
 
@@ -3255,7 +3268,7 @@ body {
 }
 
 .chip.repeat .ccount-filled {
-  background: var(--barnaby-state-repeating);
+  background: var(--barnaby-state-repeating, #7C3AED);
 }
 
 /* "Main Screen Display" panel title (the new Counts/Details switch, below
