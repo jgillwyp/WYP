@@ -3198,6 +3198,25 @@ body {
   box-shadow: 0 1px 2px rgba(90, 102, 117, .18);
 }
 
+/* Repeating chip (2026-12-24) — owner: "the color purple for Barnaby could
+   be used for the Repeating Chip text and outline." Reuses Barnaby's own
+   Repeating-state purple (--barnaby-state-repeating) rather than a new
+   token — text + border colored whenever the chip is active (unlike
+   .over/.done, which only color the border once selected); .chips
+   .chip:disabled still wins when there's nothing to repeat (same
+   specificity, later in the cascade), so an inactive Repeating chip keeps
+   its existing muted grey look exactly as before. */
+.chips .chip.repeat {
+  color: var(--barnaby-state-repeating);
+  border-color: var(--barnaby-state-repeating);
+}
+
+.chips .chip.repeat.sel {
+  border-color: var(--barnaby-state-repeating);
+  color: var(--barnaby-state-repeating);
+  box-shadow: 0 1px 2px rgba(124, 58, 237, .18);
+}
+
 /* Main Screen "Counts" presentation (migration 117, 2026-12-24) — built from
    design/screens/WYP_main_screen_counts_palette1.html. .ccount is the count
    badge riding inside a chip, used both for the Counts-mode summary row
@@ -3233,6 +3252,10 @@ body {
 
 .chip.done .ccount-filled {
   background: var(--ink-soft);
+}
+
+.chip.repeat .ccount-filled {
+  background: var(--barnaby-state-repeating);
 }
 
 /* "Main Screen Display" panel title (the new Counts/Details switch, below

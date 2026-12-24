@@ -12079,3 +12079,40 @@ link is built only after the stack is proven on Add Contact.
   fresh roll on each open, not once per page load. `npx tsc --noEmit`/`npm
   run lint` both clean across all three files. No mockup for any of these
   — this feature family has none beyond Jim's own pasted screenshots.
+- **Repeating chip added to Main Screen's Counts summary; its count shown
+  everywhere; colored with Barnaby's own purple (2026-12-24,
+  `MainScreen.tsx`, `app/globals.css`).** Jim: "the repeating chip does not
+  show up in the main summary page, the Repeating count is not shown in
+  the chip or the heading of its list page, the color purple for Barnaby
+  could be used for the Repeating Chip text and outline." Three real gaps,
+  all in the Counts/Details presentation built 2026-12-24 (migration 117)
+  — the Repeating chip (2026-09-18) predates that whole feature and was
+  never carried into it. (1) Sent's and ToDos' Counts-mode Level-1 summary
+  row (`sentShowingSummary`/`todoShowingSummary`) never had a Repeating
+  chip at all, only All/Open/Overdue/Done — added
+  `enterCountsDrill('sent'|'todo', 'repeating', ...)` chips to both,
+  widening `enterCountsDrill`'s own `status` parameter from `Exclude<
+  FilterValue, 'repeating'>` to plain `FilterValue` (received never offers
+  it, so nothing elsewhere could ever pass it there). (2) The Repeating
+  chip's own count — in both the Details-mode chip and the new Counts
+  chip, plus the drilled-in Back band's own "heading" — reused
+  `repeatingSentIds.size`/`repeatingTodoIds.size`, moved earlier in the
+  file (above `sentCounts`/`todoCounts`, which now each gain their own
+  `repeating` field) so both counts memos could read it; `receivedCounts`
+  gained a hardcoded `repeating: 0` purely so all three objects share one
+  shape for `backBandInfo`'s shared lookup (Received never actually offers
+  this filter). `backBandInfo`'s own count/label/chipClass ternaries each
+  gained a `filter === 'repeating'` branch, so drilling into Repeating now
+  shows its real count in the Back band exactly like every other filter.
+  (3) New `.chips .chip.repeat`/`.chip.repeat.sel`/`.chip.repeat
+  .ccount-filled` CSS reuses `--barnaby-state-repeating` (the same purple
+  `BarnabyIcon.tsx`'s own Repeating state already uses) for the chip's
+  text + border — always colored when the chip is active, same as
+  `.chip.over`/`.chip.done`'s always-colored text, extended to the border
+  too per Jim's own "text and outline"; `.chips .chip:disabled` (same
+  specificity, later in the cascade) still wins when there's nothing to
+  repeat, so an inactive Repeating chip keeps its existing muted grey look
+  unchanged. Applied to the `repeat` class at all four chip call sites
+  (Sent/ToDos × Counts-summary/Details). `npx tsc --noEmit`/`npm run lint`
+  both clean. No mockup — this feature family has none beyond Jim's own
+  chat messages.

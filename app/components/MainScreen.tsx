@@ -2149,6 +2149,13 @@ export default function MainScreen() {
   // by isSearching/search text — a search in progress already replaces
   // the whole chip row with its own "Search Results" notice, independent
   // of mainDisplayMode (see sentShowingSummary below).
+  // Moved above sentCounts/todoCounts (2026-12-24) so each can report its
+  // own repeating count too — see those useMemo blocks' own repeating field.
+  const repeatingSentIds = useMemo(() => repeatingHeadIds(sent), [sent])
+  const hasRepeatingSent = repeatingSentIds.size > 0
+  const repeatingTodoIds = useMemo(() => repeatingHeadIds(todos), [todos])
+  const hasRepeatingTodos = repeatingTodoIds.size > 0
+
   const sentCounts = useMemo(() => {
     const visible = sent.filter((r) => !r.archived_at)
     return {
@@ -2156,8 +2163,9 @@ export default function MainScreen() {
       open: visible.filter((r) => matchesStatusFilter(sentStatus(r), 'open')).length,
       overdue: visible.filter((r) => matchesStatusFilter(sentStatus(r), 'overdue')).length,
       done: visible.filter((r) => matchesStatusFilter(sentStatus(r), 'done')).length,
+      repeating: repeatingSentIds.size,
     }
-  }, [sent])
+  }, [sent, repeatingSentIds])
   const receivedCounts = useMemo(() => {
     const visible = received.filter((r) => !r.received_archived_at)
     return {
@@ -2165,6 +2173,11 @@ export default function MainScreen() {
       open: visible.filter((r) => matchesStatusFilter(receivedStatus(r), 'open')).length,
       overdue: visible.filter((r) => matchesStatusFilter(receivedStatus(r), 'overdue')).length,
       done: visible.filter((r) => matchesStatusFilter(receivedStatus(r), 'done')).length,
+      // Received never offers a Repeating chip/filter at all (see
+      // matchesStatusFilter's own comment) — kept here only so this
+      // object's shape matches sentCounts/todoCounts for backBandInfo's own
+      // shared counts lookup below.
+      repeating: 0,
     }
   }, [received])
   const todoCounts = useMemo(() => {
@@ -2174,11 +2187,9 @@ export default function MainScreen() {
       open: visible.filter((t) => matchesStatusFilter(todoStatus(t), 'open')).length,
       overdue: visible.filter((t) => matchesStatusFilter(todoStatus(t), 'overdue')).length,
       done: visible.filter((t) => matchesStatusFilter(todoStatus(t), 'done')).length,
+      repeating: repeatingTodoIds.size,
     }
-  }, [todos])
-
-  const repeatingSentIds = useMemo(() => repeatingHeadIds(sent), [sent])
-  const hasRepeatingSent = repeatingSentIds.size > 0
+  }, [todos, repeatingTodoIds])
 
   const filteredSent = useMemo(() => {
     return sent.filter((r) => {
@@ -2278,9 +2289,8 @@ export default function MainScreen() {
   // currently see would surface a ToDo the searcher has no way to make
   // sense of. Sent/Received never matched Category at all (neither screen
   // shows it, matching PRD §2.3's own recipient-visibility rule), so no
-  // change needed there.
-  const repeatingTodoIds = useMemo(() => repeatingHeadIds(todos), [todos])
-  const hasRepeatingTodos = repeatingTodoIds.size > 0
+  // change needed there. (repeatingTodoIds/hasRepeatingTodos moved above
+  // todoCounts, 2026-12-24 — see that useMemo's own comment.)
 
   const filteredTodos = useMemo(() => {
     return todos.filter((t) => {
@@ -2510,7 +2520,7 @@ export default function MainScreen() {
   // A zero-count chip has nothing to drill into — rather than open an
   // empty list (did it work? is the data missing?), say so plainly and
   // stay put (Jim's own wording, used almost verbatim).
-  function enterCountsDrill(section: 'sent' | 'received' | 'todo', status: Exclude<FilterValue, 'repeating'>, count: number) {
+  function enterCountsDrill(section: 'sent' | 'received' | 'todo', status: FilterValue, count: number) {
     if (count === 0) {
       setEmptyChoiceDialogOpen(true)
       return
@@ -2707,9 +2717,9 @@ export default function MainScreen() {
     const title = section === 'sent' ? 'Sent' : section === 'received' ? 'Received' : 'ToDos'
     const filter = section === 'sent' ? sentFilter : section === 'received' ? receivedFilter : todoFilter
     const counts = section === 'sent' ? sentCounts : section === 'received' ? receivedCounts : todoCounts
-    const count = filter === 'all' ? counts.all : filter === 'open' ? counts.open : filter === 'overdue' ? counts.overdue : filter === 'done' ? counts.done : 0
-    const label = filter === 'all' ? 'All' : filter === 'open' ? 'Open' : filter === 'overdue' ? 'Overdue' : filter === 'done' ? 'Done' : ''
-    const chipClass = filter === 'overdue' ? 'chip over sel' : filter === 'done' ? 'chip done sel' : 'chip sel'
+    const count = filter === 'all' ? counts.all : filter === 'open' ? counts.open : filter === 'overdue' ? counts.overdue : filter === 'done' ? counts.done : filter === 'repeating' ? counts.repeating : 0
+    const label = filter === 'all' ? 'All' : filter === 'open' ? 'Open' : filter === 'overdue' ? 'Overdue' : filter === 'done' ? 'Done' : filter === 'repeating' ? 'Repeating' : ''
+    const chipClass = filter === 'overdue' ? 'chip over sel' : filter === 'done' ? 'chip done sel' : filter === 'repeating' ? 'chip repeat sel' : 'chip sel'
     return { kind: 'section' as const, title, chipClass, label, count }
   })()
 
@@ -2829,6 +2839,9 @@ export default function MainScreen() {
                   <button className="chip done" type="button" onClick={() => enterCountsDrill('sent', 'done', sentCounts.done)}>
                     Done<span className={`ccount${sentCounts.done > 0 ? ' ccount-filled' : ''}`}>{sentCounts.done}</span>
                   </button>
+                  <button className="chip repeat" type="button" onClick={() => enterCountsDrill('sent', 'repeating', sentCounts.repeating)}>
+                    Repeating<span className={`ccount${sentCounts.repeating > 0 ? ' ccount-filled' : ''}`}>{sentCounts.repeating}</span>
+                  </button>
                 </div>
               ) : (
                 <div className="chips">
@@ -2845,12 +2858,12 @@ export default function MainScreen() {
                     Done<span className={`ccount${sentCounts.done > 0 ? ' ccount-filled' : ''}`}>{sentCounts.done}</span>
                   </button>
                   <button
-                    className={`chip${sentFilter === 'repeating' ? ' sel' : ''}`}
+                    className={`chip repeat${sentFilter === 'repeating' ? ' sel' : ''}`}
                     type="button"
                     disabled={!hasRepeatingSent}
                     onClick={() => selectSentFilter('repeating')}
                   >
-                    Repeating
+                    Repeating<span className={`ccount${sentCounts.repeating > 0 ? ' ccount-filled' : ''}`}>{sentCounts.repeating}</span>
                   </button>
                 </div>
               )}
@@ -3159,6 +3172,11 @@ export default function MainScreen() {
                   <button className="chip done" type="button" onClick={() => enterCountsDrill('todo', 'done', todoCounts.done)}>
                     Done<span className={`ccount${todoCounts.done > 0 ? ' ccount-filled' : ''}`}>{todoCounts.done}</span>
                   </button>
+                  {todoDatesEnabled && (
+                    <button className="chip repeat" type="button" onClick={() => enterCountsDrill('todo', 'repeating', todoCounts.repeating)}>
+                      Repeating<span className={`ccount${todoCounts.repeating > 0 ? ' ccount-filled' : ''}`}>{todoCounts.repeating}</span>
+                    </button>
+                  )}
                 </div>
               ) : (
                 <div className="chips">
@@ -3178,12 +3196,12 @@ export default function MainScreen() {
                   </button>
                   {todoDatesEnabled && (
                     <button
-                      className={`chip${todoFilter === 'repeating' ? ' sel' : ''}`}
+                      className={`chip repeat${todoFilter === 'repeating' ? ' sel' : ''}`}
                       type="button"
                       disabled={!hasRepeatingTodos}
                       onClick={() => selectTodoFilter('repeating')}
                     >
-                      Repeating
+                      Repeating<span className={`ccount${todoCounts.repeating > 0 ? ' ccount-filled' : ''}`}>{todoCounts.repeating}</span>
                     </button>
                   )}
                 </div>
