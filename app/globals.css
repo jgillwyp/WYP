@@ -220,17 +220,20 @@ body {
    past a narrow width silently clipped Close off-screen (globals.css's own
    body { overflow-x: hidden }, 2026-11-16) rather than visibly wrapping
    it. Scoped to a new modifier rather than changing .band itself, which
-   dozens of unrelated single-button screens also use — lets this one row
-   wrap, with .bandcluster taking its own full-width second line (and
-   staying right-aligned there) when the title and buttons don't all fit
-   on one. */
+   dozens of unrelated single-button screens also use.
+   Real bug, same-day follow-up, owner-reported on Windows: the first draft
+   also forced .bandcluster to flex-basis: 100% — a *static* declaration,
+   not a "only once it doesn't fit" one, so it pushed .bandcluster onto its
+   own second line unconditionally, even on a wide desktop window with
+   plenty of room for title + buttons on one line. flex-wrap: wrap alone is
+   already sufficient: .bandcluster's own pre-existing margin-left: auto
+   (see .bandcluster above) keeps it right-aligned whether it shares the
+   first line or, once there truly isn't room, wraps to a line of its own
+   — margin-left: auto on a lone flex item still consumes all the free
+   space on its own line, pushing it to the right edge there too. No
+   flex-basis override needed at all. */
 .band.wrap-actions {
   flex-wrap: wrap;
-}
-
-.band.wrap-actions .bandcluster {
-  flex-basis: 100%;
-  justify-content: flex-end;
 }
 
 /* Housekeeping's own two-row band (MainScreen.tsx, 2026-10-21) — owner-

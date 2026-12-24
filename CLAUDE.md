@@ -12341,3 +12341,25 @@ link is built only after the stack is proven on Add Contact.
   ask Jim to confirm on his next real-device pass before treating this as
   settled; easy to revert to the prior flex shape if it doesn't look
   right. No mockup — this feature family has none beyond Jim's own report.
+- **Real bug, same-day follow-up: `.band.wrap-actions` forced a 2-line
+  layout unconditionally, even on a wide Windows desktop window
+  (2026-12-24, `app/globals.css`).** Jim: "The Requests Sent and Received,
+  and ToDos detail list screens from the Counts summary do not present
+  the Create and Close buttons on the title line" — a Windows screenshot
+  showed "ToDos" alone on line 1, "Create ToDo"/"Close" always stacked
+  below on line 2, despite clearly enough room for all three on one line.
+  Root cause: the earlier fix's `.band.wrap-actions .bandcluster { flex-
+  basis: 100%; ... }` is a *static* declaration, not a conditional one —
+  it forces `.bandcluster` to always claim the full width of whatever
+  line it's on, which (combined with `flex-wrap: wrap`) makes the browser
+  push it to its own second line *unconditionally*, regardless of actual
+  available width — `flex-wrap: wrap` alone already does the right thing
+  responsively, and `.bandcluster`'s own pre-existing `margin-left: auto`
+  keeps it right-aligned whether it shares the title's own first line
+  (plenty of room, e.g. a wide desktop window) or genuinely wraps to a
+  line of its own (a narrow phone) — auto-margin on a lone flex item still
+  consumes all the free space on whichever line it ends up on. Removed
+  `flex-basis: 100%`/`justify-content: flex-end` entirely; `.band.wrap-
+  actions { flex-wrap: wrap; }` alone is sufficient. `npx tsc --noEmit`/
+  `npm run lint` both clean (CSS-only change). No mockup — this feature
+  family has none beyond Jim's own screenshot.

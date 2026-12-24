@@ -1,5 +1,5 @@
 // Written by .githooks/pre-commit on every commit -- do not edit by hand.
 // RELEASE_NUMBER is the commit count at this commit; to find the commit:
-//   git rev-list --reverse HEAD | sed -n '589p'
-export const RELEASE_NUMBER = 589
+//   git rev-list --reverse HEAD | sed -n '590p'
+export const RELEASE_NUMBER = 590
 export const PUBLIC_VERSION = `1.03.${RELEASE_NUMBER}`
