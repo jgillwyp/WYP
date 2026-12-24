@@ -12162,3 +12162,43 @@ link is built only after the stack is proven on Add Contact.
   Create Request + Close, which Jim's own screenshot already confirmed
   fits comfortably. `npx tsc --noEmit`/`npm run lint` both clean. No
   mockup — this feature family has none beyond Jim's own screenshots.
+- **Main Screen's Counts-mode drilled-in list now survives a round trip to
+  Create Request/ToDo, an existing row's own Detail/Response screen,
+  Calendar View, or a Housekeeping row (2026-12-24), no migration.** Jim:
+  "When on a detail list from Counts summary, after opening a Create ToDo
+  or Create Request - the Cancel returns to the Main screen summary
+  instead of to the Detail list as expected," then, before Save was even
+  tried, "it should also return to the detailed list" — both exit paths,
+  not just Cancel — and, separately, "seems you found that the edit detail
+  item has the same issue" (an existing row's own Detail/Response screen).
+  Root cause: `countsDrill` (which single list, if any, is currently
+  drilled into) has never had any persistence at all, by original design
+  — "a fresh visit always starts at Level 1" — so any navigation away from
+  Main Screen and back (Create Request/ToDo's own Save/Cancel, a clicked
+  row's own Close/Cancel, Calendar View's own back, a Housekeeping row)
+  remounts the whole screen with `countsDrill` reset to `null`, landing on
+  the Level 1 summary regardless of which list was actually open.
+
+  Fixed with the same consumed-once round-trip marker shape
+  `MAIN_SEARCH_ROUNDTRIP_KEY`/`ArchiveForm.tsx`'s own
+  `ARCHIVE_ROUNDTRIP_KEY` already established — `MAIN_COUNTS_DRILL_KEY`
+  (`readStoredCountsDrill()`, a new lazy `useState` initializer for
+  `countsDrill` itself) restores the drilled section only across the one
+  round trip that set it; a genuinely fresh visit (sign-in, closing/
+  reopening the browser) still always starts at Level 1, unchanged. The
+  marker is set in four places, all before navigating away: `openDetailRow()`
+  (already shared by every Sent/Received/ToDo row's own click/Enter-key
+  handler, and already does the equivalent save for search) now also saves
+  `countsDrill` alongside its existing search marker; new
+  `markCountsDrillRoundTrip()` covers the three places that don't go
+  through `openDetailRow` — the Create Request/Create ToDo `<Link>`s'
+  own `onClick` (navigation still happens normally via the Link's own
+  `href`, the handler only records the marker first), the three
+  Print-row-adjacent Calendar View icons, and — via one wrapper,
+  `handleHkRowActivate()`, inside `renderHkRows()` itself rather than
+  editing all ~17 individual `onClick`s — every Housekeeping row; harmless
+  no-op for the few rows that only open an in-place dialog (Install,
+  Feedback) rather than actually navigating. The marker is cleared in the
+  same existing consumed-once mount effect that already clears the search
+  one. `npx tsc --noEmit`/`npm run lint` both clean. No mockup — this
+  feature has none beyond Jim's own report.

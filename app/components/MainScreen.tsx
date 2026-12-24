@@ -953,6 +953,24 @@ const MAIN_SEARCH_TEXT_KEY = 'wyp.mainSearchText'
 const MAIN_SEARCH_SCOPE_KEY = 'wyp.mainSearchScope'
 const MAIN_SEARCH_ROUNDTRIP_KEY = 'wyp.mainSearchRoundTrip'
 
+// Counts mode's own round-trip marker (2026-12-24, owner-reported: opening
+// Create ToDo/Create Request from a drilled-in list and then Save or Cancel
+// landed back on the Level 1 summary, not the drilled list the user was
+// actually looking at). countsDrill itself has no persistence at all by
+// design ("a fresh visit always starts at Level 1") — this is the same
+// consumed-once shape as MAIN_SEARCH_ROUNDTRIP_KEY/ArchiveForm.tsx's own
+// ARCHIVE_ROUNDTRIP_KEY, not a permanent cache: a genuinely fresh visit
+// still starts at Level 1, but the one round trip through Create ToDo,
+// Create Request, or an existing row's own Detail/Response screen restores
+// exactly the drilled list it came from.
+const MAIN_COUNTS_DRILL_KEY = 'wyp.mainCountsDrillRoundTrip'
+
+function readStoredCountsDrill(): null | 'sent' | 'received' | 'todo' | 'hk' {
+  if (typeof window === 'undefined') return null
+  const stored = window.sessionStorage.getItem(MAIN_COUNTS_DRILL_KEY)
+  return stored === 'sent' || stored === 'received' || stored === 'todo' || stored === 'hk' ? stored : null
+}
+
 // Fast-path cache for profiles.main_screen_display (2026-12-24, real-phone
 // report) — the real value still only ever lives on the account, same as
 // before, but with no client-side cache at all, mainDisplayMode's own
@@ -1405,12 +1423,14 @@ export default function MainScreen() {
     }
   }, [advancedFilter])
 
-  // Consumed-once marker: clears on every mount so the *next* mount defaults
-  // back to "fresh" (blank search) unless openDetailRow() below runs again
-  // first, matching ArchiveForm.tsx's own ARCHIVE_ROUNDTRIP_KEY convention.
-  // No setState involved, so this can't trip react-hooks/set-state-in-effect.
+  // Consumed-once markers: clear on every mount so the *next* mount defaults
+  // back to "fresh" (blank search / Level 1) unless openDetailRow() or the
+  // Create ToDo/Create Request links below set one again first, matching
+  // ArchiveForm.tsx's own ARCHIVE_ROUNDTRIP_KEY convention. No setState
+  // involved, so this can't trip react-hooks/set-state-in-effect.
   useEffect(() => {
     window.sessionStorage.removeItem(MAIN_SEARCH_ROUNDTRIP_KEY)
+    window.sessionStorage.removeItem(MAIN_COUNTS_DRILL_KEY)
   }, [])
 
   // Senses platform once after mount, for the Install Housekeeping row below
@@ -1455,10 +1475,22 @@ export default function MainScreen() {
   // Sets the round-trip marker, then navigates to a Sent/Received/ToDo row's
   // own Detail screen — used by all three sections' row click/Enter-key
   // handlers below, so a returning Close/Cancel lands back on the same
-  // Search results rather than a cleared, non-searching Main Screen.
+  // Search results rather than a cleared, non-searching Main Screen. Also
+  // saves countsDrill (2026-12-24) so a row opened from a drilled-in
+  // Counts list returns to that same list too, not just Level 1.
   function openDetailRow(path: string) {
     window.sessionStorage.setItem(MAIN_SEARCH_ROUNDTRIP_KEY, '1')
+    if (countsDrill) window.sessionStorage.setItem(MAIN_COUNTS_DRILL_KEY, countsDrill)
     router.push(path)
+  }
+
+  // Same countsDrill round-trip save as openDetailRow above, for the two
+  // plain <Link> "Create Request"/"Create ToDo" buttons — a click here
+  // still navigates via Link's own normal href, this just records the
+  // marker first so Save or Cancel on that screen returns to the same
+  // drilled-in list instead of Level 1 (owner-reported, 2026-12-24).
+  function markCountsDrillRoundTrip() {
+    if (countsDrill) window.sessionStorage.setItem(MAIN_COUNTS_DRILL_KEY, countsDrill)
   }
 
   // Leaves Advanced (abandoning whatever applied Advanced search there was)
@@ -1748,14 +1780,17 @@ export default function MainScreen() {
   // countsDrill is Counts mode's own "which single list is currently
   // shown" state (Jim's "the last Detail list," singular — never more
   // than one section drilled into at once); null means Level 1, the
-  // chip-counts-only summary. Neither persists across a remount — a fresh
-  // visit always starts at Level 1 in whichever mode is saved.
+  // chip-counts-only summary. mainDisplayMode persists indefinitely
+  // (above); countsDrill restores only across the one round trip to
+  // Create ToDo/Create Request or a row's own Detail/Response screen (see
+  // MAIN_COUNTS_DRILL_KEY) — a genuinely fresh visit still always starts
+  // at Level 1, same as before this fix.
   const [mainDisplayMode, setMainDisplayModeState] = useState<'details' | 'counts'>(() =>
     typeof window !== 'undefined' && window.sessionStorage.getItem(MAIN_DISPLAY_MODE_KEY) === 'counts'
       ? 'counts'
       : 'details'
   )
-  const [countsDrill, setCountsDrill] = useState<null | 'sent' | 'received' | 'todo' | 'hk'>(null)
+  const [countsDrill, setCountsDrill] = useState<null | 'sent' | 'received' | 'todo' | 'hk'>(readStoredCountsDrill)
   // "No details available for this choice." — a zero-count chip has
   // nothing to drill into; opening an empty list would read as broken,
   // not merely uninteresting.
@@ -2662,6 +2697,16 @@ export default function MainScreen() {
     tab === 'tasks' ? hkTasksItems : tab === 'videos' ? hkHelpItems : tab === 'statistics' ? hkAdminItems : hkTesterItems
 
   function renderHkRows(items: HkListItem[]) {
+    // markCountsDrillRoundTrip() first, unconditionally — most of these
+    // rows navigate away (router.push), and should restore the same
+    // drilled-in Housekeeping list on return (owner-reported, 2026-12-24,
+    // same underlying gap as Create ToDo/Create Request and openDetailRow
+    // above); a harmless no-op for the few that just open an in-place
+    // dialog (Install, Feedback) instead of navigating.
+    function handleHkRowActivate(item: HkListItem) {
+      markCountsDrillRoundTrip()
+      item.onClick()
+    }
     return (
       <div className="hkrows">
         {items.map((item) => (
@@ -2670,8 +2715,8 @@ export default function MainScreen() {
             className="hkrow"
             role="button"
             tabIndex={0}
-            onClick={item.onClick}
-            onKeyDown={(e) => { if (e.key === 'Enter') item.onClick() }}
+            onClick={() => handleHkRowActivate(item)}
+            onKeyDown={(e) => { if (e.key === 'Enter') handleHkRowActivate(item) }}
           >
             <span className="hktext">
               <span className="hktitle">{item.title}</span>
@@ -2743,7 +2788,7 @@ export default function MainScreen() {
             />
             <span className="glabel">Requests</span>
             <div className="bandcluster">
-              <Link className="btn" href="/requests/new">Create&nbsp;Request</Link>
+              <Link className="btn" href="/requests/new" onClick={markCountsDrillRoundTrip}>Create&nbsp;Request</Link>
               {isDrilling && (countsDrill === 'sent' || countsDrill === 'received') && (
                 <button className="btn-quiet" type="button" onClick={() => setCountsDrill(null)}>Close</button>
               )}
@@ -2768,7 +2813,7 @@ export default function MainScreen() {
                 {!sentShowingSummary && (
                 <span className="subicons">
                   <button className="iconbtn" type="button" aria-label="Print Sent" onClick={() => startPrint('sent')}><PrintIcon /></button>
-                  <button className="iconbtn" type="button" aria-label="Calendar View: Sent" onClick={() => router.push(`/calendar?section=sent&status=${sentFilter}`)}><CalendarIcon /></button>
+                  <button className="iconbtn" type="button" aria-label="Calendar View: Sent" onClick={() => { markCountsDrillRoundTrip(); router.push(`/calendar?section=sent&status=${sentFilter}`) }}><CalendarIcon /></button>
                 </span>
                 )}
               </div>
@@ -2947,7 +2992,7 @@ export default function MainScreen() {
                 {!receivedShowingSummary && (
                 <span className="subicons">
                   <button className="iconbtn" type="button" aria-label="Print Received" onClick={() => startPrint('received')}><PrintIcon /></button>
-                  <button className="iconbtn" type="button" aria-label="Calendar View: Received" onClick={() => router.push(`/calendar?section=received&status=${receivedFilter}`)}><CalendarIcon /></button>
+                  <button className="iconbtn" type="button" aria-label="Calendar View: Received" onClick={() => { markCountsDrillRoundTrip(); router.push(`/calendar?section=received&status=${receivedFilter}`) }}><CalendarIcon /></button>
                 </span>
                 )}
               </div>
@@ -3099,7 +3144,7 @@ export default function MainScreen() {
             />
             <span className="glabel">ToDos</span>
             <div className="bandcluster">
-              <Link className="btn" href="/todos/new">Create&nbsp;ToDo</Link>
+              <Link className="btn" href="/todos/new" onClick={markCountsDrillRoundTrip}>Create&nbsp;ToDo</Link>
               {isDrilling && countsDrill === 'todo' && (
                 <button className="btn-quiet" type="button" onClick={() => setCountsDrill(null)}>Close</button>
               )}
@@ -3168,7 +3213,7 @@ export default function MainScreen() {
               {!todoShowingSummary && (
               <span className="subicons">
                 <button className="iconbtn" type="button" aria-label="Print ToDos" onClick={() => startPrint('todos')}><PrintIcon /></button>
-                <button className="iconbtn" type="button" aria-label="Calendar View: ToDos" onClick={() => router.push(`/calendar?section=todo&status=${todoFilter}`)}><CalendarIcon /></button>
+                <button className="iconbtn" type="button" aria-label="Calendar View: ToDos" onClick={() => { markCountsDrillRoundTrip(); router.push(`/calendar?section=todo&status=${todoFilter}`) }}><CalendarIcon /></button>
               </span>
               )}
             </div>
