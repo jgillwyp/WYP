@@ -12425,3 +12425,24 @@ link is built only after the stack is proven on Add Contact.
   never Done Date (CLAUDE.md's own 2026-08-21 Repeat history). `npx tsc
   --noEmit`/`npm run lint` both clean across all six touched files. No
   mockup for any of these.
+- **Request Detail's manual Send Reminder button no longer shows purely
+  from being overdue — confirmed, not a bug, then changed on the owner's
+  own instruction (2026-12-25, `RequestDetailForm.tsx`), no migration.**
+  Jim's own follow-up report traced to its real cause: `sendReminderPanel()`'s
+  overdue-alone trigger (migration 044, 2026-08-22/23) predates the
+  Features band (2026-11-02/12-07) ever existing — back then, hiding
+  Reminders never actually disabled anything, so showing this manual
+  button independent of whether Reminders was checked made sense. Now
+  that unchecking Reminders and choosing "Turn Off" genuinely clears all
+  four underlying reminder fields for the item, Jim confirmed the Request
+  he tested really was overdue (ruling out an actual logic bug) and asked
+  for the behavior itself to change: "Unchecking + clearing Reminders
+  should also suppress it while overdue." Dropped the standalone
+  `!isOverdue` clause from the panel's own early-return — it now shows
+  only when the Features band's Reminders checkbox is on (`remindersShown`,
+  unchanged — true regardless of overdue, per the 2026-12-07 behavior)
+  **or** Account Options' own "Always show Send Reminder button" override
+  is on, which still bypasses everything else exactly as before. `isOverdue`
+  itself is untouched and still drives the red Due Date styling and
+  Barnaby's own Overdue state. `npx tsc --noEmit`/`npm run lint` both
+  clean. No mockup — this feature family has none beyond Jim's own report.

@@ -1228,25 +1228,30 @@ export default function RequestDetailForm() {
 
   // §6.44 PROPOSED — reuses .donerow/.donenote (the same "Strip-tint box,
   // text left, button right" component already used for quick-Done bands
-  // and the Repeat band) rather than a new shape. Rendered while the
-  // Request is actually overdue (see isOverdue above), or unconditionally
-  // when the owner's own "Always show Send Reminder button" account
-  // preference (migration 044, alwaysShowSendReminder) is on. Note text
-  // was Jim's own exact wording, 2026-08-23 ("This action is unrelated to
-  // the Reminder schedule above.") — revised 2026-09-01, same batch as the
-  // Archive Delete chip: "above" assumed the Reminders-until-Done banner is
-  // always visible on this screen, which isn't true once the owner's own
-  // "Show Reminders" toggle (request_reminders_enabled) is off — the panel
-  // can render with nothing "above" it to refer to. Now reads "This action
-  // is unrelated to scheduled Reminders." unconditionally, regardless of
+  // and the Repeat band) rather than a new shape. Note text was Jim's own
+  // exact wording, 2026-08-23 ("This action is unrelated to the Reminder
+  // schedule above.") — revised 2026-09-01, same batch as the Archive
+  // Delete chip: "above" assumed the Reminders-until-Done banner is always
+  // visible on this screen, which isn't true once the owner's own "Show
+  // Reminders" toggle (request_reminders_enabled) is off — the panel can
+  // render with nothing "above" it to refer to. Now reads "This action is
+  // unrelated to scheduled Reminders." unconditionally, regardless of
   // whether the banner is currently shown.
   // 2026-12-07 (Jim): "If the user were to click the Reminders option, in
   // addition to the normal Reminder options on the Detail Screens - the Send
   // Reminder button should also be shown" — so a checked Reminders box in
   // the Features band shows it too, while the Request is still open.
+  // 2026-12-25 (owner-reported): "Being overdue" used to show this panel on
+  // its own, independent of the Reminders checkbox — that predates the
+  // Features band ever existing, back when hiding Reminders never actually
+  // disabled anything. Now that unchecking Reminders and clearing really
+  // does turn off this Request's own reminders, an overdue Request with
+  // Reminders explicitly cleared should no longer surface a manual Send
+  // Reminder button either — only Account Options' own "Always show Send
+  // Reminder button" override still bypasses everything below.
   function sendReminderPanel() {
     const remindersShown = requestRemindersEnabled && archivedAt === null && form.doneDate.trim() === ''
-    if (!isOverdue && !alwaysShowSendReminder && !remindersShown) return null
+    if (!alwaysShowSendReminder && !remindersShown) return null
     return (
       <div className="donerow">
         <span className="donenote" style={reminderResult && !reminderResult.ok ? { color: 'var(--alert-red)' } : undefined}>
