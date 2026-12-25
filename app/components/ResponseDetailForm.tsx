@@ -1154,16 +1154,19 @@ export default function ResponseDetailForm() {
     )
   }
 
-  // Barnaby mascot state (2026-12-19 rollout) — same precedence as
-  // RequestDetailForm.tsx's own: Done wins outright, then Repeat, then
-  // Overdue, then "no Due Date yet" reads as Neutral, else Open. Reuses the
-  // identical overdue check the Due: metarow already uses (line ~1248).
+  // Barnaby mascot state (2026-12-19 rollout; precedence corrected
+  // 2026-12-25, owner-reported) — same precedence as RequestDetailForm.tsx's
+  // own: Repeat wins over Done (a repeating Request that's marked Done is
+  // still an active series — generation runs off Due Date, never Done
+  // Date), then Overdue, then "no Due Date yet" reads as Neutral, else
+  // Open. Reuses the identical overdue check the Due: metarow already uses
+  // (line ~1248).
   const barnabyIsOverdue = receivedArchivedAt === null && doneDate.trim() === '' && !!data.due_date && data.due_date < todayISODate()
   const barnabyState: BarnabyState =
-    doneDate.trim() !== ''
-      ? 'completed'
-      : data.repeat_rule
-        ? 'repeating'
+    data.repeat_rule
+      ? 'repeating'
+      : doneDate.trim() !== ''
+        ? 'completed'
         : barnabyIsOverdue
           ? 'overdue'
           : !data.due_date

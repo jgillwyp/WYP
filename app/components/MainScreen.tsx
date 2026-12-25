@@ -977,12 +977,19 @@ function readStoredCountsDrill(): null | 'sent' | 'received' | 'todo' | 'hk' {
 // before, but with no client-side cache at all, mainDisplayMode's own
 // useState always started at its hardcoded 'details' default and only
 // flipped to a saved 'counts' choice once loadPrefs()'s own round trip
-// resolved, flashing Details on every single load in the meantime. Same
-// fast-path-then-applied-on-top shape main_chip_prefs already established
-// below — read once as the lazy initial state, kept in sync on every
-// change, so a returning visit in the same tab shows the right mode
-// immediately; only a session's genuinely first-ever load (no cached value
-// yet) still waits on the real fetch.
+// resolved, flashing Details on every single load in the meantime. Read
+// once as the lazy initial state, kept in sync on every change, so a
+// returning visit shows the right mode immediately; only a device's
+// genuinely first-ever visit (no cached value yet) still waits on the real
+// fetch. localStorage, not sessionStorage (unlike main_chip_prefs/the
+// filter-chip keys below, deliberately scoped to the current tab) —
+// 2026-12-25 follow-up: Jim still saw the flash on every real-phone test,
+// confirmed to be the native Android/iOS wrapper's WebView tearing down
+// sessionStorage on every full app close/reopen, which a tester does far
+// more often than a desktop browser tab closes. This is a real account
+// preference meant to persist "indefinitely" (see mainDisplayMode's own
+// state comment below), so a durable cache is the better match anyway, not
+// just the fix for this bug.
 const MAIN_DISPLAY_MODE_KEY = 'wyp.mainDisplayMode'
 
 // Read-only check of the round-trip marker the three row-click handlers set
@@ -1787,7 +1794,7 @@ export default function MainScreen() {
   // MAIN_COUNTS_DRILL_KEY) — a genuinely fresh visit still always starts
   // at Level 1, same as before this fix.
   const [mainDisplayMode, setMainDisplayModeState] = useState<'details' | 'counts'>(() =>
-    typeof window !== 'undefined' && window.sessionStorage.getItem(MAIN_DISPLAY_MODE_KEY) === 'counts'
+    typeof window !== 'undefined' && window.localStorage.getItem(MAIN_DISPLAY_MODE_KEY) === 'counts'
       ? 'counts'
       : 'details'
   )
@@ -1862,7 +1869,7 @@ export default function MainScreen() {
       {
         const resolvedDisplayMode = data?.main_screen_display === 'counts' ? 'counts' : 'details'
         setMainDisplayModeState(resolvedDisplayMode)
-        window.sessionStorage.setItem(MAIN_DISPLAY_MODE_KEY, resolvedDisplayMode)
+        window.localStorage.setItem(MAIN_DISPLAY_MODE_KEY, resolvedDisplayMode)
       }
       const datesEnabled = data?.todo_dates_enabled ?? false
       setTodoDatesEnabled(datesEnabled)
@@ -2562,14 +2569,14 @@ export default function MainScreen() {
   async function handleSetMainDisplayMode(next: 'details' | 'counts') {
     const previous = mainDisplayMode
     setMainDisplayModeState(next)
-    window.sessionStorage.setItem(MAIN_DISPLAY_MODE_KEY, next)
+    window.localStorage.setItem(MAIN_DISPLAY_MODE_KEY, next)
     setCountsDrill(null)
     if (!userId) return
     const { error } = await supabase.from('profiles').update({ main_screen_display: next }).eq('id', userId)
     if (error) {
       console.error('Failed to save Main Screen Display:', error.message)
       setMainDisplayModeState(previous)
-      window.sessionStorage.setItem(MAIN_DISPLAY_MODE_KEY, previous)
+      window.localStorage.setItem(MAIN_DISPLAY_MODE_KEY, previous)
     }
   }
 
@@ -3637,10 +3644,10 @@ export default function MainScreen() {
               <div className="subname-sm">Main Screen Display</div>
               <div className="chips">
                 <button className={`chip${mainDisplayMode === 'counts' ? ' sel' : ''}`} type="button" onClick={() => handleSetMainDisplayMode('counts')}>
-                  Counts
+                  Counts only
                 </button>
                 <button className={`chip${mainDisplayMode === 'details' ? ' sel' : ''}`} type="button" onClick={() => handleSetMainDisplayMode('details')}>
-                  Details
+                  Details with counts
                 </button>
               </div>
             </div>

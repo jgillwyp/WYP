@@ -1315,7 +1315,7 @@ export default function CreateTodoForm() {
                   />
                   <span>Time</span>
                 </label>
-                <Link href="/account?open=todo" className="featuresband-link">Manage default settings</Link>
+                <Link href="/account?open=todo" className="featuresband-link">Set Defaults</Link>
               </div>
               <div className="featuresband-row">
                 <label className="featurecheck">

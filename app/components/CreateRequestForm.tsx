@@ -1531,7 +1531,7 @@ export default function CreateRequestForm() {
                   />
                   <span>Categories</span>
                 </label>
-                <Link href="/account?open=request" className="featuresband-link">Manage default settings</Link>
+                <Link href="/account?open=request" className="featuresband-link">Set Defaults</Link>
               </div>
               <div className="featuresband-row">
                 {/* Tier-gated, not account-default-gated — Receipt

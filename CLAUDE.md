@@ -12392,3 +12392,36 @@ link is built only after the stack is proven on Add Contact.
   its four call sites was being touched in this same batch anyway. `npx
   tsc --noEmit`/`npm run lint` both clean across all four files. No
   mockup file — Jim's own pasted image is the only reference.
+- **Four real-phone follow-ups on the Features-band disclosure and its
+  surrounding screens, same day (2026-12-25), no migration.** (1)
+  **"Set Defaults" wording/sizing** — the "Manage default settings" link
+  (now renamed "Set Defaults," per Jim's own mockup/explicit ask) was
+  rendering at its own plain-link size; `.featuresband-link` now matches
+  `.featurecheck span`'s own 12.5px/600-weight, keeping only its blue color
+  and underline as the distinguishing treatment — across all four screens
+  (Create Request, Request Detail, Create ToDo, ToDo Detail). (2) **Main
+  Screen Display still flashed Details before Counts, even with yesterday's
+  sessionStorage fast-path cache in place** — root cause: the native
+  Android/iOS wrapper's WebView tears down `sessionStorage` on a full app
+  close/reopen, which a tester does far more often than a desktop browser
+  tab closes, so the fast-path cache was empty on nearly every real test.
+  Switched `MAIN_DISPLAY_MODE_KEY` to `localStorage` (`MainScreen.tsx`,
+  all four read/write sites) — a better match anyway, since this is a real
+  account preference meant to persist indefinitely, unlike the
+  deliberately tab-scoped filter-chip keys it was patterned after.
+  (3) **Main Screen Display chip labels lengthened** — "Counts"/"Details"
+  → "Counts only"/"Details with counts," per Jim's own "the brevity is not
+  needed." (4) **Barnaby showing Completed instead of Repeating for an
+  actively-repeating, Done item** — a real precedence bug in all four
+  Barnaby-equipped screens (`TodoDetailForm.tsx`, `RequestDetailForm.tsx`,
+  `ResponseDetailForm.tsx`, `RequestResponseForm.tsx`), not just ToDo
+  Detail where Jim first noticed it: the 2026-12-19 rollout checked Done
+  before Repeat everywhere, so a repeating item marked Done always showed
+  "Completed" — directly contradicting the Repeating state's own
+  established Barnaby copy, "Repeating is not affected by a Done status
+  for this item," which could never actually be seen under that ordering.
+  Fixed by checking Repeat first in all four — a repeating item is still
+  an active series regardless of Done, since generation runs off Due Date,
+  never Done Date (CLAUDE.md's own 2026-08-21 Repeat history). `npx tsc
+  --noEmit`/`npm run lint` both clean across all six touched files. No
+  mockup for any of these.

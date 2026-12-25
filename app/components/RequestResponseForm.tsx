@@ -1037,17 +1037,20 @@ export default function RequestResponseForm() {
     )
   }
 
-  // Barnaby mascot state (2026-12-19 rollout) — same precedence as
-  // RequestDetailForm.tsx's own. No archive check here (unlike Response
-  // Detail/Request Detail) — this is the recipient's own anonymous-or-
-  // signed-in link, and archiving is the owner's own Sent-view concept,
-  // never something this screen's data carries.
+  // Barnaby mascot state (2026-12-19 rollout; precedence corrected
+  // 2026-12-25, owner-reported) — same precedence as RequestDetailForm.tsx's
+  // own: Repeat wins over Done (a repeating Request that's marked Done is
+  // still an active series — generation runs off Due Date, never Done
+  // Date). No archive check here (unlike Response Detail/Request Detail) —
+  // this is the recipient's own anonymous-or-signed-in link, and archiving
+  // is the owner's own Sent-view concept, never something this screen's
+  // data carries.
   const barnabyIsOverdue = doneDate.trim() === '' && !!data.due_date && data.due_date < todayISODate()
   const barnabyState: BarnabyState =
-    doneDate.trim() !== ''
-      ? 'completed'
-      : data.repeat_rule
-        ? 'repeating'
+    data.repeat_rule
+      ? 'repeating'
+      : doneDate.trim() !== ''
+        ? 'completed'
         : barnabyIsOverdue
           ? 'overdue'
           : !data.due_date

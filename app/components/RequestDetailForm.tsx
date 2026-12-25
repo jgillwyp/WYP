@@ -1119,17 +1119,21 @@ export default function RequestDetailForm() {
   const isOverdue =
     archivedAt === null && form.doneDate.trim() === '' && form.dueDate.trim() !== '' && form.dueDate < todayIso()
 
-  // Barnaby mascot state (2026-12-19 trial) — judgment call on precedence,
-  // since a Request could in principle be both repeating and overdue at
-  // once: Done always wins outright ("completed" is the most specific fact
-  // about the Request), then Repeat (a repeating Request's own next
-  // occurrence is the more useful thing to show than "this one is late"),
-  // then Overdue, then "no Due Date yet" reads as Neutral, else Open.
+  // Barnaby mascot state (2026-12-19 trial; precedence corrected
+  // 2026-12-25, owner-reported) — Repeat now wins over Done. The original
+  // Dec 19 order checked Done first ("completed" is the most specific fact
+  // about the Request") — reversed because a repeating Request that's
+  // marked Done is still an active series (generation runs off Due Date,
+  // never Done Date, per CLAUDE.md's own Repeat history), matching the
+  // Repeating state's own established Barnaby copy, "Repeating is not
+  // affected by a Done status for this item" — which that copy can never
+  // actually be seen to confirm if Done silently hides the Repeating state
+  // outright. Overdue, then "no Due Date yet" reads as Neutral, else Open.
   const barnabyState: BarnabyState =
-    form.doneDate.trim() !== ''
-      ? 'completed'
-      : repeatRule !== null
-        ? 'repeating'
+    repeatRule !== null
+      ? 'repeating'
+      : form.doneDate.trim() !== ''
+        ? 'completed'
         : isOverdue
           ? 'overdue'
           : form.dueDate.trim() === ''
@@ -1615,7 +1619,7 @@ export default function RequestDetailForm() {
                   />
                   <span>Categories</span>
                 </label>
-                <Link href="/account?open=request" className="featuresband-link">Manage default settings</Link>
+                <Link href="/account?open=request" className="featuresband-link">Set Defaults</Link>
               </div>
               <div className="featuresband-row">
                 {/* Confirmation — Subscriber-only to add (migration 074);

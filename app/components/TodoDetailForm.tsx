@@ -596,18 +596,26 @@ export default function TodoDetailForm() {
   const isOverdue =
     archivedAt === null && form.doneDate.trim() === '' && form.dueDate.trim() !== '' && form.dueDate < todayISODate()
 
-  // Barnaby mascot state (2026-12-19 rollout) — same precedence as
-  // RequestDetailForm.tsx's own, with the one ToDo-specific wrinkle: when
-  // Show Due/Done Dates (ToDos) is off, there's no real Due Date to read
-  // "overdue"/"neutral" off of, so it falls back to the plain Open/Done
-  // Status chip (todoStatus) the same way isDone already does elsewhere in
-  // this file (e.g. the AttachmentsPanel `isDone` prop below).
+  // Barnaby mascot state (2026-12-19 rollout; precedence corrected
+  // 2026-12-25, owner-reported) — same precedence as RequestDetailForm.tsx's
+  // own, with the one ToDo-specific wrinkle: when Show Due/Done Dates
+  // (ToDos) is off, there's no real Due Date to read "overdue"/"neutral"
+  // off of, so it falls back to the plain Open/Done Status chip
+  // (todoStatus) the same way isDone already does elsewhere in this file
+  // (e.g. the AttachmentsPanel `isDone` prop below). Repeat now wins over
+  // Done — the opposite of the original Dec 19 order, which checked Done
+  // first: a repeating item that's marked Done is still an active series
+  // (generation runs off Due Date, never Done Date, per CLAUDE.md's own
+  // Repeat history), matching the Repeating state's own established
+  // Barnaby copy, "Repeating is not affected by a Done status for this
+  // item" — which that copy can never actually be seen to confirm if Done
+  // silently hides the Repeating state outright.
   const todoIsDone = todoDatesEnabled ? form.doneDate.trim() !== '' : todoStatus === 'done'
   const barnabyState: BarnabyState =
-    todoIsDone
-      ? 'completed'
-      : repeatRule !== null
-        ? 'repeating'
+    repeatRule !== null
+      ? 'repeating'
+      : todoIsDone
+        ? 'completed'
         : todoDatesEnabled && isOverdue
           ? 'overdue'
           : !todoDatesEnabled || form.dueDate.trim() === ''
@@ -1435,7 +1443,7 @@ export default function TodoDetailForm() {
                   />
                   <span>Time</span>
                 </label>
-                <Link href="/account?open=todo" className="featuresband-link">Manage default settings</Link>
+                <Link href="/account?open=todo" className="featuresband-link">Set Defaults</Link>
               </div>
               <div className="featuresband-row">
                 <label className="featurecheck">
