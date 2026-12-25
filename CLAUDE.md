@@ -12446,3 +12446,27 @@ link is built only after the stack is proven on Add Contact.
   itself is untouched and still drives the red Due Date styling and
   Barnaby's own Overdue state. `npx tsc --noEmit`/`npm run lint` both
   clean. No mockup — this feature family has none beyond Jim's own report.
+- **Same-day follow-up, supersedes the "Always show" override above: Jim
+  confirmed the Request was overdue, then changed the rule outright —
+  "If the Default is to show it, it should be shown - but if Reminders is
+  unchecked - it should be cleared" (2026-12-25, `RequestDetailForm.tsx`),
+  no migration.** Read literally: no exception for the account-level
+  "Always show Send Reminder button" toggle (migration 044) anymore —
+  unchecking the Features band's own Reminders checkbox clears the button
+  unconditionally, full stop. The other half ("the Default... shown") falls
+  out for free: `requestRemindersEnabled`'s own initial checked state
+  already is that Default — pre-filled from the account's Reminders
+  default (or the Request's own existing reminder data, see `load()`) —
+  so nothing new was needed there. `sendReminderPanel()`'s gate simplified
+  to `remindersShown` alone (`requestRemindersEnabled && !archived &&
+  !done`); `alwaysShowSendReminder` state, its `load()` fetch, and
+  `always_show_send_reminder` in the `.select()` string are all removed
+  from this file outright, not left as dead code. **Flagged, not silently
+  decided**: Account Options' own "Always show Send Reminder button"
+  toggle (`AccountForm.tsx`) and the `profiles.always_show_send_reminder`
+  column are both left completely untouched — the setting still exists
+  and still saves, it simply has no effect on Request Detail as of this
+  change; worth a follow-up on whether it should be retired from Account
+  Options too, or whether this reading was wrong. `npx tsc --noEmit`/
+  `npm run lint` both clean. No mockup — this feature family has none
+  beyond Jim's own report.

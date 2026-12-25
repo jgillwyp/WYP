@@ -411,10 +411,6 @@ export default function RequestDetailForm() {
   // CreateRequestForm.tsx's identical gate. Default flipped true -> false,
   // migration 045, 2026-08-25 — see AccountForm.tsx's header comment.
   const [requestRemindersEnabled, setRequestRemindersEnabled] = useState(false)
-  // Always show Send Reminder button (migration 044) — when true,
-  // sendReminderPanel() below renders even when the Request isn't overdue.
-  // Off by default (preserves §6.44's original only-when-overdue behavior).
-  const [alwaysShowSendReminder, setAlwaysShowSendReminder] = useState(false)
   const [categories, setCategories] = useState<Category[]>([])
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(null)
   const [showCategoryResults, setShowCategoryResults] = useState(false)
@@ -627,7 +623,7 @@ export default function RequestDetailForm() {
         supabase
           .from('profiles')
           .select(
-            'display_name, request_category_enabled, request_time_enabled, request_repeat_enabled, request_reminders_enabled, always_show_send_reminder, tier'
+            'display_name, request_category_enabled, request_time_enabled, request_repeat_enabled, request_reminders_enabled, tier'
           )
           .single(),
         // Print (2026-08-15) — same owner-scoped RLS access MainScreen.tsx's
@@ -766,7 +762,6 @@ export default function RequestDetailForm() {
           row.overdue_reminder_enabled ||
           row.reminder_minutes_before_enabled
       )
-      setAlwaysShowSendReminder(ownerRes.data?.always_show_send_reminder ?? false)
       setTier(ownerRes.data?.tier === 'subscriber' ? 'subscriber' : 'free')
 
       await loadDialog()
@@ -1192,7 +1187,8 @@ export default function RequestDetailForm() {
         // actually fires on Done/archived (a stale button click), not on
         // the Request no longer being overdue; the old text stopped making
         // sense once Send Reminder could be shown on a not-yet-overdue
-        // Request at all (always_show_send_reminder, migration 044).
+        // Request at all (the Features band's own Reminders checkbox,
+        // originally migration 044's now-retired always_show_send_reminder).
         setReminderResult({ ok: false, text: 'This Request has already been marked Done or archived.' })
       } else {
         setReminderResult({ ok: false, text: 'The Reminder could not be sent. Please try again.' })
@@ -1241,17 +1237,27 @@ export default function RequestDetailForm() {
   // addition to the normal Reminder options on the Detail Screens - the Send
   // Reminder button should also be shown" — so a checked Reminders box in
   // the Features band shows it too, while the Request is still open.
-  // 2026-12-25 (owner-reported): "Being overdue" used to show this panel on
-  // its own, independent of the Reminders checkbox — that predates the
-  // Features band ever existing, back when hiding Reminders never actually
-  // disabled anything. Now that unchecking Reminders and clearing really
-  // does turn off this Request's own reminders, an overdue Request with
-  // Reminders explicitly cleared should no longer surface a manual Send
-  // Reminder button either — only Account Options' own "Always show Send
-  // Reminder button" override still bypasses everything below.
+  // 2026-12-25 (owner-reported, two rounds): "Being overdue" used to show
+  // this panel on its own, independent of the Reminders checkbox, and a
+  // separate Account Options toggle ("Always show Send Reminder button,"
+  // migration 044) could force it to show regardless of anything else —
+  // both predate the Features band ever existing, back when hiding
+  // Reminders never actually disabled anything. Now that unchecking
+  // Reminders and clearing really does turn off this Request's own
+  // reminders, "if Reminders is unchecked [it] should be cleared" — full
+  // stop, no override. requestRemindersEnabled's own initial checked state
+  // already is "the Default" (pre-filled from the account's own Reminders
+  // default, or from the Request's own existing reminder data — see
+  // load() above), so that half of the owner's own rule ("If the Default
+  // is to show it, it should be shown") falls out for free from the
+  // existing checkbox, with nothing further needed here. The standalone
+  // "Always show Send Reminder button" toggle (still live in Account
+  // Options/AccountForm.tsx, still a real `profiles` column) has no effect
+  // on this screen as of this change — flagged to the owner rather than
+  // silently left half-working.
   function sendReminderPanel() {
     const remindersShown = requestRemindersEnabled && archivedAt === null && form.doneDate.trim() === ''
-    if (!alwaysShowSendReminder && !remindersShown) return null
+    if (!remindersShown) return null
     return (
       <div className="donerow">
         <span className="donenote" style={reminderResult && !reminderResult.ok ? { color: 'var(--alert-red)' } : undefined}>
