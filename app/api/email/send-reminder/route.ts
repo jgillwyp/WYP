@@ -30,9 +30,10 @@ export const runtime = 'nodejs'
  * Real bug, owner-reported 2026-09-25 and fixed here: this route used to
  * always send the Overdue-styled notice (buildOverdueRecipientEmail
  * Subject/Html/Text), regardless of whether the Request was actually
- * overdue — the button is clickable any time (always_show_send_reminder,
- * migration 044, can show it even when not overdue), so a click on a
- * Request due days out and still awaiting Receipt Confirmation wrongly
+ * overdue — the button is clickable any time Request Detail's own Send
+ * Reminder panel shows (not only once overdue — see that screen's own
+ * header comment), so a click on a Request due days out and still
+ * awaiting Receipt Confirmation wrongly
  * said "OVERDUE... has passed." Now classifies the Request's actual state
  * — still awaiting Receipt Confirmation (regardless of before/after Due
  * Date), before Due Date, or after Due Date — via buildReminderNoticeSubject/
@@ -164,10 +165,9 @@ export async function POST(request: Request) {
 
   // Guard against a stale button click (e.g. the Request was marked Done
   // or archived in another tab/device between page load and this click) —
-  // the button can be clicked any time (always_show_send_reminder,
-  // migration 044, can show it even when not overdue), but never once
-  // Done or archived; this route re-checks server-side rather than
-  // trusting the client's own state, same "don't trust the client"
+  // the button is clickable whenever shown (not only once overdue), but
+  // never once Done or archived; this route re-checks server-side rather
+  // than trusting the client's own state, same "don't trust the client"
   // posture every other route in this app takes.
   if (reqRow.done_date || reqRow.archived_at) {
     return Response.json({ sent: false, reason: 'not_overdue' }, { status: 200 })

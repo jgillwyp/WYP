@@ -191,7 +191,13 @@ import { markLocalChecklistUsage } from '@/lib/featureUsage'
  *   2. "Always show Send Reminder button" (Request Options) — Jim's own
  *      new mockup item, defaults false (preserves the existing
  *      only-when-overdue behavior, §6.44). Read only by
- *      RequestDetailForm.tsx.
+ *      RequestDetailForm.tsx. **Retired 2026-12-25** — Request Detail's
+ *      own Send Reminder panel changed to "unchecking the Reminders box
+ *      always hides it, no override," making this toggle permanently a
+ *      no-op; removed from this screen (checkbox, local state, the
+ *      `.select()` fetch) and dropped from `profiles` outright, migration
+ *      118 — nothing left reads it. See that migration's own header for
+ *      the full write-up.
  *   3. The shared reminder_default_day_before/day_of/day_after trio
  *      (migration 043) is split into independent Request-side and
  *      ToDo-side triplets — Jim: "I prefer to send out Requests with a day
@@ -264,9 +270,6 @@ export default function AccountForm() {
   // wording ("Off by default.") — existing rows are unaffected, only new
   // signups.
   const [requestRemindersEnabled, setRequestRemindersEnabled] = useState(false)
-  // profiles.always_show_send_reminder (migration 044) — see the
-  // file-level comment. Default false.
-  const [alwaysShowSendReminder, setAlwaysShowSendReminder] = useState(false)
   // profiles.offer_receipt_confirmation (migration 069, 2026-09-24) —
   // owner's own PDF spec, "Receipt Confirmation for Requests." Gates
   // whether Create Request shows its own per-item "Request a Receipt
@@ -477,7 +480,7 @@ export default function AccountForm() {
       const { data, error: fetchError } = await supabase
         .from('profiles')
         .select(
-          'request_category_enabled, todo_category_enabled, request_time_enabled, request_repeat_enabled, todo_repeat_enabled, todo_dates_enabled, todo_time_enabled, todo_reminders_enabled, reminder_digest_enabled, notify_owner_on_done, request_reminders_enabled, always_show_send_reminder, offer_receipt_confirmation, request_reminder_default_day_before, request_reminder_default_day_of, request_reminder_default_day_after, todo_reminder_default_day_before, todo_reminder_default_day_of, todo_reminder_default_day_after, request_reminder_default_minutes_before_enabled, request_reminder_default_minutes_before_value, todo_reminder_default_minutes_before_enabled, todo_reminder_default_minutes_before_value, tier, subscription_renewal_date, subscription_storage_gb, storage_limit_override_bytes, stripe_cancel_at_period_end, stripe_subscription_id, trial_subscriber_granted_at'
+          'request_category_enabled, todo_category_enabled, request_time_enabled, request_repeat_enabled, todo_repeat_enabled, todo_dates_enabled, todo_time_enabled, todo_reminders_enabled, reminder_digest_enabled, notify_owner_on_done, request_reminders_enabled, offer_receipt_confirmation, request_reminder_default_day_before, request_reminder_default_day_of, request_reminder_default_day_after, todo_reminder_default_day_before, todo_reminder_default_day_of, todo_reminder_default_day_after, request_reminder_default_minutes_before_enabled, request_reminder_default_minutes_before_value, todo_reminder_default_minutes_before_enabled, todo_reminder_default_minutes_before_value, tier, subscription_renewal_date, subscription_storage_gb, storage_limit_override_bytes, stripe_cancel_at_period_end, stripe_subscription_id, trial_subscriber_granted_at'
         )
         .eq('id', userData.user.id)
         .single()
@@ -501,7 +504,6 @@ export default function AccountForm() {
       setReminderDigestEnabled(data?.reminder_digest_enabled ?? false)
       setNotifyOwnerOnDone(data?.notify_owner_on_done ?? false)
       setRequestRemindersEnabled(data?.request_reminders_enabled ?? false)
-      setAlwaysShowSendReminder(data?.always_show_send_reminder ?? false)
       setOfferReceiptConfirmation(data?.offer_receipt_confirmation ?? false)
       setRequestReminderDefaultDayBefore(data?.request_reminder_default_day_before ?? true)
       setRequestReminderDefaultDayOf(data?.request_reminder_default_day_of ?? false)
@@ -563,7 +565,6 @@ export default function AccountForm() {
       | 'reminder_digest_enabled'
       | 'notify_owner_on_done'
       | 'request_reminders_enabled'
-      | 'always_show_send_reminder'
       | 'offer_receipt_confirmation'
       | 'request_reminder_default_day_before'
       | 'request_reminder_default_day_of'
@@ -1096,25 +1097,6 @@ export default function AccountForm() {
                       change (Day before / Day of / Day after) Reminders. Without regard to
                       whether Reminders are shown, Reminders are sent as indicated with
                       Default (Day before / Day of / Day after) settings. Off by default.
-                    </span>
-                  </span>
-                </label>
-
-                <label className="checkrow">
-                  <input
-                    type="checkbox"
-                    checked={alwaysShowSendReminder}
-                    disabled={saving}
-                    onChange={(e) =>
-                      handleToggle('always_show_send_reminder', e.target.checked, setAlwaysShowSendReminder)
-                    }
-                  />
-                  <span className="checktext">
-                    Always show Send Reminder button
-                    <span className="checknote">
-                      The Send Reminder button is shown on the Request Detail when a Request
-                      is overdue. If this is checked, it is always shown on the Request
-                      Detail. Off by default.
                     </span>
                   </span>
                 </label>

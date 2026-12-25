@@ -4057,3 +4057,43 @@ grant update (main_screen_display) on public.profiles to authenticated;
 --   On Main Screen, scroll to the new "Main Screen Display" panel below
 --   Search, click "Counts", reload the page -- it should still show
 --   Counts (confirms the write + the loadPrefs() read-back both work).
+
+-- ============================================================================
+-- Migration 118 (2026-12-25) -- drop profiles.always_show_send_reminder,
+-- Request Detail's own Send Reminder panel no longer reads it.
+--
+-- Owner-reported, two rounds, same day: Request Detail's manual Send
+-- Reminder button (migration 044, 2026-08-22/23) used to show whenever
+-- any of three things was true -- the Request was overdue, this account-
+-- level "Always show Send Reminder button" toggle was on, or the Features
+-- band's own Reminders checkbox was checked. Jim: "Unchecking + clearing
+-- Reminders should also suppress it while overdue," then, once that
+-- shipped, went further -- "If the Default is to show it, it should be
+-- shown - but if Reminders is unchecked - it should be cleared," read
+-- literally as no exception for this toggle at all: unchecking Reminders
+-- now hides the button unconditionally, full stop, regardless of this
+-- account setting. requestRemindersEnabled's own initial checked state
+-- already is "the Default" (pre-filled from request_reminders_enabled, or
+-- from the Request's own existing reminder data), so the other half of
+-- Jim's rule needed no new code.
+--
+-- With that, always_show_send_reminder has zero remaining readers
+-- anywhere in the app -- removed from RequestDetailForm.tsx (the only
+-- file that ever read it) and from AccountForm.tsx's own checkbox/state/
+-- select, same "if you're certain something is unused, delete it
+-- completely" convention this app already applies elsewhere, rather than
+-- leaving a dead toggle that still saves but does nothing. Dropped from
+-- the table outright, not just stopped-reading -- matches migration 044's
+-- own precedent for the old shared reminder_default_day_before/day_of/
+-- day_after trio, which was fully dropped once its own two split
+-- successors replaced it.
+
+alter table public.profiles
+  drop column if exists always_show_send_reminder;
+
+-- Verify:
+--   select column_name from information_schema.columns
+--    where table_name = 'profiles' and column_name = 'always_show_send_reminder';
+--     -- expect 0 rows
+--   On Account Options, Request Options no longer has an "Always show
+--   Send Reminder button" row at all.

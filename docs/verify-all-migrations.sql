@@ -9,7 +9,7 @@
 -- number, or the week file for early work without numbers).
 --
 -- It checks that things exist, not that each function has its latest body.
--- 176 objects checked.
+-- 175 objects checked.
 -- ============================================================================
 
 with expected(migration, kind, obj, col) as (values
@@ -58,7 +58,8 @@ with expected(migration, kind, obj, col) as (values
   ('042', 'column', 'requests', 'reminder_day_of_enabled'),
   ('042', 'column', 'requests', 'reminder_day_of_sent_at'),
   ('044', 'column', 'profiles', 'request_reminders_enabled'),
-  ('044', 'column', 'profiles', 'always_show_send_reminder'),
+  -- always_show_send_reminder dropped by migration 118 (2026-12-25) — see
+  -- that migration's own header comment.
   ('044', 'column', 'profiles', 'request_reminder_default_day_before'),
   ('044', 'column', 'profiles', 'request_reminder_default_day_of'),
   ('044', 'column', 'profiles', 'request_reminder_default_day_after'),

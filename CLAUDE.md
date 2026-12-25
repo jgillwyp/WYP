@@ -12470,3 +12470,27 @@ link is built only after the stack is proven on Add Contact.
   Options too, or whether this reading was wrong. `npx tsc --noEmit`/
   `npm run lint` both clean. No mockup — this feature family has none
   beyond Jim's own report.
+- **"Always show Send Reminder button" retired outright from Account
+  Options — migration 118, DRAFTED, NOT YET CONFIRMED RUN (2026-12-25).**
+  Jim's own follow-up to the entry above: "Remove the Always show toggle
+  from Account Options." With Request Detail no longer reading it at all
+  (same-day fix immediately above), the toggle had zero remaining effect —
+  removed, not left as dead-but-harmless: the checkbox/local state/
+  `.select()` fetch in `AccountForm.tsx`, and the `profiles.always_show_
+  send_reminder` column itself, dropped outright via migration 118. Same
+  "if you're certain something is unused, delete it completely" posture
+  this app already applies elsewhere, and the same precedent migration 044
+  itself already set for the old shared `reminder_default_day_before/
+  day_of/day_after` trio (fully dropped once its two split successors
+  replaced it, not kept around). `docs/verify-all-migrations.sql` (the
+  maintained, cumulative "migrations minus anything a later one drops"
+  checklist) had its own `always_show_send_reminder` row removed to match,
+  with a pointer comment to migration 118; its own object count corrected
+  176 → 175. The one-time, already-run `docs/verify-migrations-034-041-
+  044-048.sql` is left untouched — a point-in-time diagnostic snapshot of
+  what was true when Jim ran it, not a living reference. Two comments in
+  `app/api/email/send-reminder/route.ts` that mentioned the retired column
+  by name (explaining why the button is clickable outside the strictly-
+  overdue window) reworded to describe the behavior without naming a
+  column that no longer exists. `npx tsc --noEmit`/`npm run lint` both
+  clean. No mockup — this feature family has none beyond Jim's own report.
