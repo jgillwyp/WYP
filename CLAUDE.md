@@ -12494,3 +12494,27 @@ link is built only after the stack is proven on Add Contact.
   overdue window) reworded to describe the behavior without naming a
   column that no longer exists. `npx tsc --noEmit`/`npm run lint` both
   clean. No mockup — this feature family has none beyond Jim's own report.
+- **Account Options' Requests (sent) and ToDos sections reorganized into
+  "Features"/"Reminder Defaults"/"Notifications" sub-groups, with the
+  Reminder Defaults rows now expanding only once Reminders is checked —
+  new (2026-12-25), no migration.** Jim: "The Account Options should be
+  organized and presented more to be in sync with the Features checkboxes.
+  And to make it 'simpler', for the Reminders checkbox - when checked, the
+  various options and settings are then expanded below. Then a
+  'Notifications' subsection for the last 2 items (Requests)." Confirmed
+  the approach first, then built: each section's own five primary
+  checkword-prefixed toggles (already matching the Features band's own
+  order/naming since 2026-11-02) now sit under a new `.subname-sm`
+  "Features" heading (reused from Main Screen's own "Main Screen Display"
+  panel title, 2026-12-24 — same small bold-blue label, no new CSS
+  needed). The four "Default: Day Before/Of/After/Minutes-Before Reminder"
+  rows — previously always visible regardless of whether Reminders itself
+  was on — now render only inside `{requestRemindersEnabled && (...)}` /
+  `{todoRemindersEnabled && (...)}`, under their own "Reminder Defaults"
+  heading; unchecking Reminders hides them again without clearing their
+  saved values, same hide-not-discard convention every other optional
+  section in this app already follows. Requests (sent) gained a
+  "Notifications" heading directly above its existing two "Notify Me..."
+  rows; ToDos has no equivalent (it has no Notify Me toggles at all, so no
+  Notifications subsection was added there). `npx tsc --noEmit`/`npm run
+  lint` both clean. No mockup — `AccountForm.tsx` has never had one.

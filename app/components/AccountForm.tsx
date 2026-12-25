@@ -987,7 +987,13 @@ export default function AccountForm() {
                     (Jim's own "Features Exposure" design) — matches the
                     order of the Features checkboxes planned for the top of
                     Create Request: Time, Categories, Confirmation, Repeat,
-                    Reminders. */}
+                    Reminders. Grouped under its own "Features"/"Reminder
+                    Defaults"/"Notifications" sub-headings, 2026-12-25 —
+                    Jim: organize this to read in sync with the Features
+                    band's own checkboxes, and simpler — the four Reminder
+                    Default rows now expand only once Reminders itself is
+                    checked, rather than always showing. */}
+                <div className="subname-sm">Features</div>
                 <label className="checkrow">
                   <input
                     type="checkbox"
@@ -1101,6 +1107,9 @@ export default function AccountForm() {
                   </span>
                 </label>
 
+                {requestRemindersEnabled && (
+                <>
+                <div className="subname-sm">Reminder Defaults</div>
                 <label className="checkrow">
                   <input
                     type="checkbox"
@@ -1215,9 +1224,12 @@ export default function AccountForm() {
                     </span>
                   </span>
                 </label>
+                </>
+                )}
 
                 {/* Moved from the now-removed General section, 2026-09-30 —
                     Jim's own instruction, to the bottom of this section. */}
+                <div className="subname-sm">Notifications</div>
                 <label className="checkrow">
                   <input
                     type="checkbox"
@@ -1268,7 +1280,11 @@ export default function AccountForm() {
                 {/* Reordered + given squint-test keyword prefixes, 2026-11-02
                     — matches the order of the Features checkboxes planned
                     for the top of Create ToDo: Date, Time, Categories,
-                    Repeat, Reminders. */}
+                    Repeat, Reminders. Grouped under "Features"/"Reminder
+                    Defaults" sub-headings, 2026-12-25 — see the Requests
+                    (sent) section's own identical comment. No Notifications
+                    subsection here — ToDos has no Notify Me toggles. */}
+                <div className="subname-sm">Features</div>
                 <label className="checkrow">
                   <input
                     type="checkbox"
@@ -1385,6 +1401,9 @@ export default function AccountForm() {
                   </span>
                 </label>
 
+                {todoRemindersEnabled && (
+                <>
+                <div className="subname-sm">Reminder Defaults</div>
                 <label className="checkrow">
                   <input
                     type="checkbox"
@@ -1499,6 +1518,8 @@ export default function AccountForm() {
                     </span>
                   </span>
                 </label>
+                </>
+                )}
               </div>
             )}
           </div>
