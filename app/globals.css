@@ -2149,31 +2149,53 @@ body {
 .featuresband {
   background: var(--strip);
   border-radius: 9px;
-  padding: 12px;
   margin-bottom: 14px;
 }
 
-/* Combined "Features - Manage default settings" onto one line, 2026-11-03
-   (was a standalone "Features — for this Request/ToDo" label plus a
-   separate .featuresband-note paragraph below the checkbox rows — Jim:
-   saves another line of vertical height). color switched from
-   --brand-blue to --ink here too, same request — "Features -" now matches
-   .featurecheck span's own black/bold styling instead of standing out in
-   blue; .featuresband-link (nested inside this element) carries the blue
-   underline instead, deliberately non-bold so it doesn't compete with
-   "Features" as the first thing read. */
-.featuresband-label {
-  display: block;
+/* Collapsed-by-default disclosure header (2026-12-25, Jim's own mockup) —
+   replaces the old always-visible "Features - Manage default settings"
+   label. Jim's concern: five checkboxes for features a person may rarely
+   touch cost permanent vertical space/visual clutter on every visit, but
+   should still be "immediately accessible" in one tap — a collapsed
+   pulldown-styled header names what's inside (so there's no need to open
+   it just to find out) and expands to the same checkbox rows this band
+   has always had. Always starts collapsed — no session persistence, per
+   Jim's own instruction, since this is a per-item screen, not a long-
+   lived settings page like Account Options' own Show/Hide sections. The
+   border (unlike the plain --strip fill the rest of the band uses) is
+   what reads as a clickable control, closest to a native <select>. */
+.featuresband-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  background: var(--strip);
+  border: 1px solid var(--brand-blue);
+  border-radius: 9px;
+  padding: 10px 14px;
   font-size: 13px;
   font-weight: 700;
-  color: var(--ink);
-  margin-bottom: 8px;
+  color: var(--brand-blue);
+  text-align: left;
+  cursor: pointer;
+}
+
+.featuresband-chevron {
+  flex: 0 0 auto;
+  font-size: 10px;
+  color: var(--ink-soft);
+}
+
+.featuresband-body {
+  padding: 12px;
 }
 
 .featuresband-link {
   font-weight: 400;
   color: var(--brand-blue);
   text-decoration: underline;
+  margin-left: auto;
 }
 
 .featuresband-row {

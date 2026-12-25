@@ -234,6 +234,10 @@ export default function CreateTodoForm() {
   // three — see the Features band's own Date onChange handler for the
   // full cascade.
   const [categoriesEnabled, setCategoriesEnabled] = useState(false)
+  // Features band disclosure (2026-12-25, Jim's own mockup) — always
+  // starts collapsed, no persistence; see the CSS comment on
+  // .featuresband-toggle for the full reasoning.
+  const [featuresOpen, setFeaturesOpen] = useState(false)
   const [todoDatesEnabled, setTodoDatesEnabled] = useState(false)
   const [todoTimeEnabled, setTodoTimeEnabled] = useState(false)
   const [todoRepeatEnabled, setTodoRepeatEnabled] = useState(false)
@@ -1206,12 +1210,23 @@ export default function CreateTodoForm() {
                 picked for Date's own Due/Done Date values, rather than a
                 separate prompt per feature. */}
             <div className="featuresband">
-              {/* "Features - Manage default settings" on one line,
-                  2026-11-03 — see CreateRequestForm.tsx's identical comment
-                  for the full reasoning. */}
-              <span className="featuresband-label">
-                Features - <Link href="/account?open=todo" className="featuresband-link">Manage default settings</Link>
-              </span>
+              {/* Collapsed-by-default disclosure (2026-12-25, Jim's own
+                  mockup) — see the CSS comment on .featuresband-toggle for
+                  the full reasoning. Always starts collapsed, no
+                  persistence. */}
+              <button
+                type="button"
+                className="featuresband-toggle"
+                aria-expanded={featuresOpen}
+                onClick={() => setFeaturesOpen((o) => !o)}
+              >
+                <span>Features: Add, Edit or set defaults</span>
+                <span className="featuresband-chevron" aria-hidden="true">
+                  {featuresOpen ? '▲' : '▼'}
+                </span>
+              </button>
+              {featuresOpen && (
+              <div className="featuresband-body">
               <div className="featuresband-row">
                 <label className="featurecheck">
                   <input
@@ -1300,6 +1315,7 @@ export default function CreateTodoForm() {
                   />
                   <span>Time</span>
                 </label>
+                <Link href="/account?open=todo" className="featuresband-link">Manage default settings</Link>
               </div>
               <div className="featuresband-row">
                 <label className="featurecheck">
@@ -1444,6 +1460,8 @@ export default function CreateTodoForm() {
                   <span>Reminders</span>
                 </label>
               </div>
+              </div>
+              )}
             </div>
 
             {discardPrompt && (

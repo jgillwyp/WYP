@@ -387,6 +387,10 @@ export default function CreateRequestForm() {
   // in form state behind an unchecked, hidden checkbox — unchecked has to
   // mean "not part of this Request" at Send time, not just "not shown."
   const [categoriesEnabled, setCategoriesEnabled] = useState(false)
+  // Features band disclosure (2026-12-25, Jim's own mockup) — always
+  // starts collapsed, no persistence; see the CSS comment on
+  // .featuresband-toggle for the full reasoning.
+  const [featuresOpen, setFeaturesOpen] = useState(false)
   const [requestTimeEnabled, setRequestTimeEnabled] = useState(true)
   const [requestRepeatEnabled, setRequestRepeatEnabled] = useState(false)
   const [requestRemindersEnabled, setRequestRemindersEnabled] = useState(false)
@@ -1464,16 +1468,23 @@ export default function CreateRequestForm() {
                 organic wrap across all five, so a phone-width reflow can't
                 split mid-row. */}
             <div className="featuresband">
-              {/* "Features - Manage default settings" on one line,
-                  2026-11-03 — Jim: saves another line of vertical space
-                  versus the separate note paragraph this replaces.
-                  "Features -" stays black/bold to match the checkbox
-                  labels next to it (.featurecheck span); the link is
-                  intentionally non-bold so it doesn't compete with that as
-                  the first thing read in the band. */}
-              <span className="featuresband-label">
-                Features - <Link href="/account?open=request" className="featuresband-link">Manage default settings</Link>
-              </span>
+              {/* Collapsed-by-default disclosure (2026-12-25, Jim's own
+                  mockup) — see the CSS comment on .featuresband-toggle for
+                  the full reasoning. Always starts collapsed, no
+                  persistence. */}
+              <button
+                type="button"
+                className="featuresband-toggle"
+                aria-expanded={featuresOpen}
+                onClick={() => setFeaturesOpen((o) => !o)}
+              >
+                <span>Features: Add, Edit or set defaults</span>
+                <span className="featuresband-chevron" aria-hidden="true">
+                  {featuresOpen ? '▲' : '▼'}
+                </span>
+              </button>
+              {featuresOpen && (
+              <div className="featuresband-body">
               <div className="featuresband-row">
                 <label className="featurecheck">
                   <input
@@ -1520,6 +1531,7 @@ export default function CreateRequestForm() {
                   />
                   <span>Categories</span>
                 </label>
+                <Link href="/account?open=request" className="featuresband-link">Manage default settings</Link>
               </div>
               <div className="featuresband-row">
                 {/* Tier-gated, not account-default-gated — Receipt
@@ -1685,6 +1697,8 @@ export default function CreateRequestForm() {
                   <span>Reminders</span>
                 </label>
               </div>
+              </div>
+              )}
             </div>
 
             {discardPrompt && (

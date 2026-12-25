@@ -387,6 +387,10 @@ export default function RequestDetailForm() {
     reminderMinutesBeforeValue: 10,
   })
 
+  // Features band disclosure (2026-12-25, Jim's own mockup) — always
+  // starts collapsed, no persistence; see the CSS comment on
+  // .featuresband-toggle for the full reasoning.
+  const [featuresOpen, setFeaturesOpen] = useState(false)
   // Private Category is now an opt-in account preference (migration 018,
   // 2026-08-13), off by default — see AccountForm.tsx and
   // CreateRequestForm.tsx's identical gate.
@@ -1552,9 +1556,19 @@ export default function RequestDetailForm() {
             </div>
 
             <div className="featuresband">
-              <span className="featuresband-label">
-                Features - <Link href="/account?open=request" className="featuresband-link">Manage default settings</Link>
-              </span>
+              <button
+                type="button"
+                className="featuresband-toggle"
+                aria-expanded={featuresOpen}
+                onClick={() => setFeaturesOpen((o) => !o)}
+              >
+                <span>Features: Add, Edit or set defaults</span>
+                <span className="featuresband-chevron" aria-hidden="true">
+                  {featuresOpen ? '▲' : '▼'}
+                </span>
+              </button>
+              {featuresOpen && (
+              <div className="featuresband-body">
               <div className="featuresband-row">
                 <label className="featurecheck">
                   <input
@@ -1601,6 +1615,7 @@ export default function RequestDetailForm() {
                   />
                   <span>Categories</span>
                 </label>
+                <Link href="/account?open=request" className="featuresband-link">Manage default settings</Link>
               </div>
               <div className="featuresband-row">
                 {/* Confirmation — Subscriber-only to add (migration 074);
@@ -1702,6 +1717,8 @@ export default function RequestDetailForm() {
                         receiptConfirmationRequestedAt ?? createdAt
                       )}.`}
                 </p>
+              )}
+              </div>
               )}
             </div>
 

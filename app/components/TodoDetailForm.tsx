@@ -274,6 +274,10 @@ export default function TodoDetailForm() {
   // 2026-08-13), off by default — see AccountForm.tsx and
   // CreateRequestForm.tsx's identical gate.
   const [categoriesEnabled, setCategoriesEnabled] = useState(false)
+  // Features band disclosure (2026-12-25, Jim's own mockup) — always
+  // starts collapsed, no persistence; see the CSS comment on
+  // .featuresband-toggle for the full reasoning.
+  const [featuresOpen, setFeaturesOpen] = useState(false)
   // §6.35 Status toggle (migration 022) — see the file-level comment.
   // todoStatus is derived from the loaded done_date once, in the load
   // effect below (open if empty, done if not) — it does not live-track
@@ -1339,9 +1343,23 @@ export default function TodoDetailForm() {
                 this ToDo's own data (see load()). Time/Repeat/Reminders need
                 Date, same as Create ToDo. */}
             <div className="featuresband">
-              <span className="featuresband-label">
-                Features - <Link href="/account?open=todo" className="featuresband-link">Manage default settings</Link>
-              </span>
+              {/* Collapsed-by-default disclosure (2026-12-25, Jim's own
+                  mockup) — see the CSS comment on .featuresband-toggle for
+                  the full reasoning. Always starts collapsed, no
+                  persistence. */}
+              <button
+                type="button"
+                className="featuresband-toggle"
+                aria-expanded={featuresOpen}
+                onClick={() => setFeaturesOpen((o) => !o)}
+              >
+                <span>Features: Add, Edit or set defaults</span>
+                <span className="featuresband-chevron" aria-hidden="true">
+                  {featuresOpen ? '▲' : '▼'}
+                </span>
+              </button>
+              {featuresOpen && (
+              <div className="featuresband-body">
               <div className="featuresband-row">
                 <label className="featurecheck">
                   <input
@@ -1417,6 +1435,7 @@ export default function TodoDetailForm() {
                   />
                   <span>Time</span>
                 </label>
+                <Link href="/account?open=todo" className="featuresband-link">Manage default settings</Link>
               </div>
               <div className="featuresband-row">
                 <label className="featurecheck">
@@ -1514,6 +1533,8 @@ export default function TodoDetailForm() {
                   <span>Reminders</span>
                 </label>
               </div>
+              </div>
+              )}
             </div>
 
             {discardPrompt && (

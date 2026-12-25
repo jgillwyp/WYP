@@ -12363,3 +12363,32 @@ link is built only after the stack is proven on Add Contact.
   actions { flex-wrap: wrap; }` alone is sufficient. `npx tsc --noEmit`/
   `npm run lint` both clean (CSS-only change). No mockup — this feature
   family has none beyond Jim's own screenshot.
+- **Features band (Create Request, Request Detail, Create ToDo, ToDo
+  Detail) collapsed into a disclosure pulldown, always starting closed —
+  new (2026-12-25), no migration.** Jim, with his own mockup: concerned
+  that five checkboxes for features a person may rarely touch were
+  permanently occupying screen space/visual clutter on every visit, while
+  still wanting them "immediately accessible" — proposed a bordered
+  "Features: Add, Edit or set defaults" header with a chevron, collapsed
+  by default, expanding on click to reveal the exact checkbox rows this
+  band has always had. Reviewed and confirmed before building (always
+  starts collapsed every visit, no persisted open/closed state — a
+  per-item screen doesn't need Account Options' own longer-lived Show/Hide
+  memory). New `featuresOpen` state (`useState(false)`, no sessionStorage)
+  on all four screens; the always-visible `.featuresband-label` text
+  ("Features - Manage default settings") is replaced by a `<button
+  className="featuresband-toggle">` showing "Features: Add, Edit or set
+  defaults" plus a ▲/▼ chevron (the same unicode arrows Main Screen's/
+  Archive's own `ColSort` already uses for its own sort-direction
+  indicator) — toggling `featuresOpen` on click; the checkbox rows (now
+  wrapped in a new `.featuresband-body`) render only while open. "Manage
+  default settings" moved from the header line into the first checkbox
+  row itself (right-aligned via `.featuresband-link`'s new `margin-left:
+  auto`), matching Jim's own mockup placement. New CSS:
+  `.featuresband-toggle` (bordered, `--brand-blue`-outlined button meant to
+  read as a clickable pulldown, closest look to a native `<select>`) and
+  `.featuresband-chevron`; `.featuresband-label` (no longer referenced
+  anywhere) removed outright rather than left unused, since every one of
+  its four call sites was being touched in this same batch anyway. `npx
+  tsc --noEmit`/`npm run lint` both clean across all four files. No
+  mockup file — Jim's own pasted image is the only reference.
