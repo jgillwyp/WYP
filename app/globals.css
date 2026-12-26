@@ -2223,6 +2223,31 @@ body {
   margin-top: 14px;
 }
 
+/* Main Screen's own Housekeeping accordion (2026-12-27, owner-reported,
+   real phone) — a small white gap above it, same as .band's own
+   margin-top: 11px already gives every other section's blue panel its
+   separation from whatever precedes it. Scoped to this one usage, not the
+   base .featuresband rule, since Create/Detail screens' own Features
+   disclosures already sit snugly under other content with no gap wanted. */
+.hk-featuresband {
+  margin-top: 11px;
+}
+
+/* Housekeeping's own top row (2026-12-27) — tab chips on the left, Log Out
+   on the right (reusing .bandcluster's own margin-left: auto, the same
+   right-alignment convention every .band already uses), always shown
+   regardless of which tab is selected. flex-wrap so a narrow phone can
+   still fit every chip plus Log Out without clipping anything — Log Out
+   simply wraps to its own line, still pushed to the right edge there too
+   (same reasoning .band.wrap-actions's own comment already gives for
+   .bandcluster's margin-left: auto). */
+.hk-toprow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .featurecheck {
   display: inline-flex;
   align-items: center;

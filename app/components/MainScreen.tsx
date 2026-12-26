@@ -1831,6 +1831,10 @@ export default function MainScreen() {
   // disclosure elsewhere), restored only across the one round trip to a
   // Housekeeping row's own destination and back (readStoredHkOpen).
   const [housekeepingOpen, setHousekeepingOpen] = useState(readStoredHkOpen)
+  // Scroll-into-view target for the Housekeeping accordion's own expanded
+  // body (2026-12-27, owner-reported real-phone bug) — see the effect below
+  // that uses it.
+  const housekeepingBodyRef = useRef<HTMLDivElement | null>(null)
   // "No details available for this choice." — a zero-count chip has
   // nothing to drill into; opening an empty list would read as broken,
   // not merely uninteresting.
@@ -1992,6 +1996,28 @@ export default function MainScreen() {
       return false
     })
   }, [mainDisplayMode, countsDrill, housekeepingOpen])
+
+  // Owner-reported, real phone (2026-12-27): expanding Housekeeping the
+  // first time in a session only painted its new content behind AppFooter
+  // (visually hidden, as if the scroll container's layout hadn't accounted
+  // for the taller content yet) — every later expansion that same session
+  // correctly auto-scrolled up partway, enough to show roughly half the
+  // selected tab's own rows. Rather than rely on whatever makes the
+  // browser's own implicit scroll-into-view behavior work on later taps
+  // but not the first one, this forces the same correction explicitly,
+  // every time, via scrollIntoView on the newly-rendered body — same
+  // "short delay + scrollIntoView" shape as scrollLookupFieldToTop's own
+  // keyboard-settle correction (lookupField.ts), just keyed on
+  // housekeepingOpen instead of a focused field. block: 'nearest' only
+  // scrolls as far as needed to bring the body into view, matching what
+  // the browser's own later-tap behavior already did on its own.
+  useEffect(() => {
+    if (!housekeepingOpen) return
+    const id = setTimeout(() => {
+      housekeepingBodyRef.current?.scrollIntoView({ block: 'nearest', behavior: 'auto' })
+    }, 50)
+    return () => clearTimeout(id)
+  }, [housekeepingOpen])
 
   useEffect(() => {
     writeStoredSort(SENT_SORT_KEY, sentSort)
@@ -2747,24 +2773,8 @@ export default function MainScreen() {
     { key: 'barnaby-messages', title: 'Barnaby Content', note: ' — amend what Barnaby says per screen, state, and Subscriber status', onClick: () => router.push('/admin/barnaby-messages') },
   ]
 
-  // Log Out (2026-12-26) — moved off the old always-visible Housekeeping
-  // band (removed along with it, see the band's own header comment below)
-  // and prepended to every tab's own list instead, so it's reachable
-  // regardless of which tab is selected rather than buried under Tasks
-  // alone. onClick guards against a second click while the sign-out
-  // request is still in flight, mirroring the old button's own
-  // disabled={signingOut}.
-  const hkLogoutItem: HkListItem = {
-    key: 'logout',
-    title: signingOut ? 'Logging out…' : 'Log Out',
-    note: ' — sign out of this device',
-    onClick: () => { if (!signingOut) handleLogOut() },
-  }
-
-  const hkItemsFor = (tab: 'tasks' | 'videos' | 'statistics' | 'tester'): HkListItem[] => [
-    hkLogoutItem,
-    ...(tab === 'tasks' ? hkTasksItems : tab === 'videos' ? hkHelpItems : tab === 'statistics' ? hkAdminItems : hkTesterItems),
-  ]
+  const hkItemsFor = (tab: 'tasks' | 'videos' | 'statistics' | 'tester'): HkListItem[] =>
+    tab === 'tasks' ? hkTasksItems : tab === 'videos' ? hkHelpItems : tab === 'statistics' ? hkAdminItems : hkTesterItems
 
   function renderHkRows(items: HkListItem[]) {
     // markHkOpenRoundTrip() first, unconditionally — most of these rows
@@ -2772,8 +2782,7 @@ export default function MainScreen() {
     // Housekeeping accordion on return (owner-reported, 2026-12-24, same
     // underlying gap as Create ToDo/Create Request and openDetailRow
     // above); a harmless no-op for the few that just open an in-place
-    // dialog (Install, Feedback) instead of navigating, or that sign out
-    // outright (Log Out).
+    // dialog (Install, Feedback) instead of navigating.
     function handleHkRowActivate(item: HkListItem) {
       markHkOpenRoundTrip()
       item.onClick()
@@ -3555,23 +3564,26 @@ export default function MainScreen() {
               section="housekeeping" (migrations 115/116) goes unread now,
               left in place rather than deleted, same as every other
               orphaned-but-harmless leftover this file's history already
-              accepts. Log Out moved off the old band row into the expanded
-              body (hkItemsFor's own hkLogoutItem, prepended to every tab's
-              list so it's reachable regardless of which tab is selected) —
-              a considered call, not drawn in Jim's own mockup (which omits
-              Log Out altogether, confirmed an oversight, not an intentional
-              removal), flagged for Jim to redirect if he'd rather it stayed
-              a separate always-visible control instead. Main Screen Display
-              (migration 117) moved inside this same box too, as the last
-              thing in the expanded body, exactly where the mockup draws it
-              — no longer its own standalone always-visible panel. Hidden
-              while isSearching (2026-08-19, unchanged) and while isDrilling
-              (a Sent/Received/ToDo Counts-drill is still the one thing that
+              accepts. Main Screen Display (migration 117) moved inside this
+              same box too, as the last thing in the expanded body, exactly
+              where the mockup draws it — no longer its own standalone
+              always-visible panel. `.hk-featuresband` adds a small
+              margin-top (owner-reported, real phone: "A small white band
+              above Housekeeping (as used around the blue panels for
+              status/count chips) would better visually separate it from
+              Search") — matches .band's own margin-top: 11px, the same gap
+              that already separates every other section's own blue panel
+              from whatever precedes it; scoped to this one usage rather
+              than the base .featuresband class, so Create/Detail screens'
+              own Features disclosures (which already sit snugly under
+              other content with no gap needed) are unaffected. Hidden while
+              isSearching (2026-08-19, unchanged) and while isDrilling (a
+              Sent/Received/ToDo Counts-drill is still the one thing that
               takes over the whole screen now — Housekeeping itself can
               never be "drilled into" the old way, so there's no more
               !isDrilling-or-countsDrill dance to do here). */}
           {!isSearching && !isDrilling && (
-          <div className="featuresband">
+          <div className="featuresband hk-featuresband">
             <button
               type="button"
               className="featuresband-toggle"
@@ -3584,60 +3596,77 @@ export default function MainScreen() {
               </span>
             </button>
             {housekeepingOpen && (
-            <div className="featuresband-body">
-              <div className="chips" role="tablist" aria-label="Housekeeping section">
-                <button
-                  className={`chip${hkTab === 'tasks' ? ' sel' : ''}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={hkTab === 'tasks'}
-                  onClick={() => setHkTab('tasks')}
-                >
-                  Tasks
-                </button>
-                <button
-                  className={`chip${hkTab === 'videos' ? ' sel' : ''}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={hkTab === 'videos'}
-                  onClick={() => setHkTab('videos')}
-                >
-                  {/* Label only, 2026-09-01 — Jim: "Replace 'How-to
-                      Videos' chip with 'Help'." The internal `hkTab`
-                      value stays 'videos' (sessionStorage + the
-                      server-side main_chip_prefs jsonb column, migration
-                      016, already persist that literal string) — renaming
-                      it would need a backward-compat read for anyone with
-                      an already-stored 'videos' preference, for no
-                      visible benefit, since only the label was asked to
-                      change. */}
-                  Help
-                </button>
-                {isAdmin && (
+            <div className="featuresband-body" ref={housekeepingBodyRef}>
+              {/* Log Out (2026-12-27, owner-reported, real phone — "should
+                  be an always-visible button on the right within the
+                  Housekeeping accordion control") — supersedes the first
+                  draft's own hkLogoutItem list row (prepended to every
+                  tab's own hkItemsFor list), which satisfied "reachable
+                  regardless of which tab" but not "a button... on the
+                  right"; this sits beside the tab chips instead, in the
+                  same row, always shown regardless of hkTab, and hkItemsFor
+                  reverted to its own plain per-tab lookup with nothing
+                  prepended. */}
+              <div className="hk-toprow">
+                <div className="chips" role="tablist" aria-label="Housekeeping section">
                   <button
-                    className={`chip${hkTab === 'statistics' ? ' sel' : ''}`}
+                    className={`chip${hkTab === 'tasks' ? ' sel' : ''}`}
                     type="button"
                     role="tab"
-                    aria-selected={hkTab === 'statistics'}
-                    onClick={() => setHkTab('statistics')}
+                    aria-selected={hkTab === 'tasks'}
+                    onClick={() => setHkTab('tasks')}
                   >
-                    Admin
+                    Tasks
                   </button>
-                )}
-                {/* Private Tester chip (2026-11-11) — replaces the
-                    standalone blue "Private Tester" button; unconditional,
-                    matching that button's own availability (every signed-in
-                    account during this testing period, not isAdmin-gated
-                    like Admin above). */}
-                <button
-                  className={`chip${hkTab === 'tester' ? ' sel' : ''}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={hkTab === 'tester'}
-                  onClick={() => setHkTab('tester')}
-                >
-                  Pre-Release Tester
-                </button>
+                  <button
+                    className={`chip${hkTab === 'videos' ? ' sel' : ''}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={hkTab === 'videos'}
+                    onClick={() => setHkTab('videos')}
+                  >
+                    {/* Label only, 2026-09-01 — Jim: "Replace 'How-to
+                        Videos' chip with 'Help'." The internal `hkTab`
+                        value stays 'videos' (sessionStorage + the
+                        server-side main_chip_prefs jsonb column, migration
+                        016, already persist that literal string) — renaming
+                        it would need a backward-compat read for anyone with
+                        an already-stored 'videos' preference, for no
+                        visible benefit, since only the label was asked to
+                        change. */}
+                    Help
+                  </button>
+                  {isAdmin && (
+                    <button
+                      className={`chip${hkTab === 'statistics' ? ' sel' : ''}`}
+                      type="button"
+                      role="tab"
+                      aria-selected={hkTab === 'statistics'}
+                      onClick={() => setHkTab('statistics')}
+                    >
+                      Admin
+                    </button>
+                  )}
+                  {/* Private Tester chip (2026-11-11) — replaces the
+                      standalone blue "Private Tester" button; unconditional,
+                      matching that button's own availability (every signed-in
+                      account during this testing period, not isAdmin-gated
+                      like Admin above). */}
+                  <button
+                    className={`chip${hkTab === 'tester' ? ' sel' : ''}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={hkTab === 'tester'}
+                    onClick={() => setHkTab('tester')}
+                  >
+                    Pre-Release Tester
+                  </button>
+                </div>
+                <div className="bandcluster">
+                  <button className="btn-quiet" type="button" onClick={handleLogOut} disabled={signingOut}>
+                    {signingOut ? 'Logging out…' : 'Log Out'}
+                  </button>
+                </div>
               </div>
               {renderHkRows(hkItemsFor(hkTab))}
               <div className="subname-sm hk-display-label">Main Screen Display</div>

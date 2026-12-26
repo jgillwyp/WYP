@@ -12562,3 +12562,38 @@ link is built only after the stack is proven on Add Contact.
   history/exit, same as it already does for a Counts-mode drill. `npx tsc
   --noEmit`/`npm run lint` both clean. No mockup file — Jim's own pasted
   screenshot is the only reference.
+- **Three real-phone follow-ups on the Housekeeping accordion, same day
+  (2026-12-27), no migration.** Jim: "A small white band above Housekeeping
+  (as used around the blue panels for status/count chips) would better
+  visually separate it from Search. When first expanded, it only paints
+  the content behind the footer - subsequent expansions in the same
+  session move the screen up to about half of the Tasks height (which is
+  enough). The Logout should be am always-visible button on the right
+  within the Housekeeping accordian control." (1) New `.hk-featuresband`
+  modifier adds `margin-top: 11px` — matches `.band`'s own margin-top,
+  the same gap every other section's blue panel already gets from
+  whatever precedes it — scoped to this one usage so Create/Detail
+  screens' own Features disclosures (which already sit snugly under other
+  content) are unaffected. (2) A real-phone-only quirk: the very first
+  expansion in a session painted the newly-revealed content behind
+  AppFooter instead of scrolling it into view, while every later
+  expansion that session correctly auto-scrolled up partway on its own.
+  Rather than rely on whatever makes the browser's own implicit behavior
+  work the second time but not the first, a new `housekeepingBodyRef` +
+  effect (keyed on `housekeepingOpen`) now explicitly calls
+  `scrollIntoView({ block: 'nearest' })` on the expanded body every time
+  it opens, on a short delay — same "delay + scrollIntoView" shape
+  `lookupField.ts`'s own `scrollLookupFieldToTop` already established for
+  an analogous real-device layout-settling issue. (3) Log Out moved off
+  the previous batch's own `hkLogoutItem` list row (prepended to every
+  tab's list) onto a real right-aligned button instead — a new `.hk-toprow`
+  flex wrapper holds the tab chips on the left and a `.bandcluster`-wrapped
+  Log Out button on the right (reusing `.bandcluster`'s own `margin-left:
+  auto` right-alignment, the same convention every `.band` already uses),
+  shown once, always, regardless of which tab is selected — `hkItemsFor`
+  reverted to its own plain per-tab lookup with nothing prepended. `npx tsc
+  --noEmit`/`npm run lint` both clean. Separately, Jim confirmed the
+  Counts-only/Details-with-counts chips now expanding/contracting the
+  Housekeeping accordion in place (rather than jumping the whole screen to
+  the top, the old pre-this-batch behavior) is the preferred result —
+  nothing to fix there.
