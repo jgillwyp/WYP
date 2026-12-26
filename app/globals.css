@@ -2214,6 +2214,15 @@ body {
   margin: 4px 0 0;
 }
 
+/* Main Screen Display's own sub-heading, now nested inside Housekeeping's
+   expanded accordion body (2026-12-26) rather than its own standalone
+   panel — a little breathing room above it, since it follows directly
+   after the Housekeeping tab rows (.hkrows), which has no bottom margin
+   of its own beyond its last row's border. */
+.hk-display-label {
+  margin-top: 14px;
+}
+
 .featurecheck {
   display: inline-flex;
   align-items: center;

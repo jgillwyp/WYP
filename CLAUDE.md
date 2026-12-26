@@ -12518,3 +12518,47 @@ link is built only after the stack is proven on Add Contact.
   rows; ToDos has no equivalent (it has no Notify Me toggles at all, so no
   Notifications subsection was added there). `npx tsc --noEmit`/`npm run
   lint` both clean. No mockup — `AccountForm.tsx` has never had one.
+- **Housekeeping collapsed into the same "Features expand-down treatment"
+  disclosure (2026-12-26), Main Screen `MainScreen.tsx`, no migration.**
+  Jim, with his own pasted mockup (two states, same window): "I think
+  'Housekeeping' is too prominent and the item counts are only needed
+  because of its level/placement. I have designed a modified presentation
+  - with the 'Features expand-down treatment' - see pasted-in." Confirmed
+  via a short recommendation first (agree with the direction; four
+  consequences flagged and confirmed — retire the Counts-mode chip-count/
+  drill-in machinery for Housekeeping specifically; reorder Search above
+  Housekeeping; fold the "Main Screen Display" panel inside Housekeeping's
+  own expanded body instead of its own standalone panel; always start
+  collapsed, no persisted open/closed state), then "Build it that way."
+  The always-visible band+subcard (title row, Barnaby, Log Out, a chip row
+  that doubled as either a Counts-mode per-tab-count summary or Details
+  mode's own selectable tabs) is replaced by one small bordered
+  `.featuresband-toggle` ("Housekeeping ▼"/▲") that always starts
+  collapsed; expanding it shows the same plain, no-count Tasks/Help/Admin/
+  Pre-Release Tester chips + the selected tab's rows every time, regardless
+  of whether Main Screen Display is set to Counts or Details — the whole
+  `hkShowingSummary`/`enterHkDrill`/`countsDrill === 'hk'` mechanism is
+  gone outright, not just hidden (`countsDrill`'s own type narrowed to drop
+  `'hk'`, since nothing produces it anymore). No Barnaby icon on this one
+  — same precedent the Features disclosure itself already set — so the
+  Barnaby content seeded for `screen="main" section="housekeeping"`
+  (migrations 115/116) goes unread now; left in place rather than deleted,
+  same as every other orphaned-but-harmless leftover this file's history
+  already accepts. **Log Out moved off the old band row into the expanded
+  body** — Jim's own mid-build follow-up, "I forgot to include the Logout
+  in the layout," confirmed it was an oversight in his own mockup, not an
+  intentional removal — prepended (`hkLogoutItem`) to every tab's own item
+  list via `hkItemsFor`, so it's reachable regardless of which tab happens
+  to be selected, rather than buried under Tasks alone; a considered
+  placement, not literally specified, flagged for Jim to redirect if he'd
+  rather it stayed a separate always-visible control. The accordion gets
+  its own round-trip restoration, parallel to `MAIN_COUNTS_DRILL_KEY`'s own
+  shape — a new `MAIN_HK_OPEN_ROUNDTRIP_KEY`/`markHkOpenRoundTrip()`, called
+  from every Housekeeping row click, so Close/Cancel on a destination
+  screen (Account Options, Archive, etc.) lands back on the same expanded
+  accordion rather than its collapsed default — and the existing Android
+  hardware-back-button handler (`nativeBack.ts`, 2026-12-24) now also
+  closes an open Housekeeping accordion before falling through to real
+  history/exit, same as it already does for a Counts-mode drill. `npx tsc
+  --noEmit`/`npm run lint` both clean. No mockup file — Jim's own pasted
+  screenshot is the only reference.

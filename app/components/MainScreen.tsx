@@ -966,10 +966,27 @@ const MAIN_SEARCH_ROUNDTRIP_KEY = 'wyp.mainSearchRoundTrip'
 // exactly the drilled list it came from.
 const MAIN_COUNTS_DRILL_KEY = 'wyp.mainCountsDrillRoundTrip'
 
-function readStoredCountsDrill(): null | 'sent' | 'received' | 'todo' | 'hk' {
+function readStoredCountsDrill(): null | 'sent' | 'received' | 'todo' {
   if (typeof window === 'undefined') return null
   const stored = window.sessionStorage.getItem(MAIN_COUNTS_DRILL_KEY)
-  return stored === 'sent' || stored === 'received' || stored === 'todo' || stored === 'hk' ? stored : null
+  return stored === 'sent' || stored === 'received' || stored === 'todo' ? stored : null
+}
+
+// Housekeeping's own round-trip marker (2026-12-26, Jim's own mockup — "the
+// Features expand-down treatment" applied to the whole Housekeeping
+// section) — the same consumed-once shape as MAIN_COUNTS_DRILL_KEY above,
+// just for housekeepingOpen instead of countsDrill, since Housekeeping no
+// longer participates in the Counts/Details drill mechanism at all (it's
+// an inline accordion now, not a full-screen "drilled-in" list — see the
+// Housekeeping band's own header comment below). Always starts collapsed
+// on a fresh visit; this only restores it across the one round trip to a
+// Housekeeping row's own destination screen (Account Options, Archive,
+// etc.) and back.
+const MAIN_HK_OPEN_ROUNDTRIP_KEY = 'wyp.mainHkOpenRoundTrip'
+
+function readStoredHkOpen(): boolean {
+  if (typeof window === 'undefined') return false
+  return window.sessionStorage.getItem(MAIN_HK_OPEN_ROUNDTRIP_KEY) === '1'
 }
 
 // Fast-path cache for profiles.main_screen_display (2026-12-24, real-phone
@@ -1439,6 +1456,7 @@ export default function MainScreen() {
   useEffect(() => {
     window.sessionStorage.removeItem(MAIN_SEARCH_ROUNDTRIP_KEY)
     window.sessionStorage.removeItem(MAIN_COUNTS_DRILL_KEY)
+    window.sessionStorage.removeItem(MAIN_HK_OPEN_ROUNDTRIP_KEY)
   }, [])
 
   // Senses platform once after mount, for the Install Housekeeping row below
@@ -1499,6 +1517,15 @@ export default function MainScreen() {
   // drilled-in list instead of Level 1 (owner-reported, 2026-12-24).
   function markCountsDrillRoundTrip() {
     if (countsDrill) window.sessionStorage.setItem(MAIN_COUNTS_DRILL_KEY, countsDrill)
+  }
+
+  // Same shape as markCountsDrillRoundTrip above, for Housekeeping's own
+  // round trip — called before navigating to a Housekeeping row's own
+  // destination (renderHkRows below), so Close/Cancel there lands back on
+  // the same expanded Housekeeping accordion instead of its collapsed
+  // default.
+  function markHkOpenRoundTrip() {
+    if (housekeepingOpen) window.sessionStorage.setItem(MAIN_HK_OPEN_ROUNDTRIP_KEY, '1')
   }
 
   // Leaves Advanced (abandoning whatever applied Advanced search there was)
@@ -1798,7 +1825,12 @@ export default function MainScreen() {
       ? 'counts'
       : 'details'
   )
-  const [countsDrill, setCountsDrill] = useState<null | 'sent' | 'received' | 'todo' | 'hk'>(readStoredCountsDrill)
+  const [countsDrill, setCountsDrill] = useState<null | 'sent' | 'received' | 'todo'>(readStoredCountsDrill)
+  // Housekeeping's own collapsed/expanded state (2026-12-26) — always
+  // starts false on a fresh visit (no persistence, same as the Features
+  // disclosure elsewhere), restored only across the one round trip to a
+  // Housekeeping row's own destination and back (readStoredHkOpen).
+  const [housekeepingOpen, setHousekeepingOpen] = useState(readStoredHkOpen)
   // "No details available for this choice." — a zero-count chip has
   // nothing to drill into; opening an empty list would read as broken,
   // not merely uninteresting.
@@ -1953,9 +1985,13 @@ export default function MainScreen() {
         setCountsDrill(null)
         return true
       }
+      if (housekeepingOpen) {
+        setHousekeepingOpen(false)
+        return true
+      }
       return false
     })
-  }, [mainDisplayMode, countsDrill])
+  }, [mainDisplayMode, countsDrill, housekeepingOpen])
 
   useEffect(() => {
     writeStoredSort(SENT_SORT_KEY, sentSort)
@@ -2595,16 +2631,6 @@ export default function MainScreen() {
     scrollRef.current?.scrollTo({ top: 0 })
   }
 
-  function enterHkDrill(tab: 'tasks' | 'videos' | 'statistics' | 'tester', count: number) {
-    if (count === 0) {
-      setEmptyChoiceDialogOpen(true)
-      return
-    }
-    setHkTab(tab)
-    setCountsDrill('hk')
-    scrollRef.current?.scrollTo({ top: 0 })
-  }
-
   // Advanced Search's own Category/Contact Name lookup dropdowns
   // (2026-11-14) — same filtering shape as CreateRequestForm.tsx's own
   // filteredContacts/filteredCategories: focus (advContactBrowsing/
@@ -2721,18 +2747,35 @@ export default function MainScreen() {
     { key: 'barnaby-messages', title: 'Barnaby Content', note: ' — amend what Barnaby says per screen, state, and Subscriber status', onClick: () => router.push('/admin/barnaby-messages') },
   ]
 
-  const hkItemsFor = (tab: 'tasks' | 'videos' | 'statistics' | 'tester'): HkListItem[] =>
-    tab === 'tasks' ? hkTasksItems : tab === 'videos' ? hkHelpItems : tab === 'statistics' ? hkAdminItems : hkTesterItems
+  // Log Out (2026-12-26) — moved off the old always-visible Housekeeping
+  // band (removed along with it, see the band's own header comment below)
+  // and prepended to every tab's own list instead, so it's reachable
+  // regardless of which tab is selected rather than buried under Tasks
+  // alone. onClick guards against a second click while the sign-out
+  // request is still in flight, mirroring the old button's own
+  // disabled={signingOut}.
+  const hkLogoutItem: HkListItem = {
+    key: 'logout',
+    title: signingOut ? 'Logging out…' : 'Log Out',
+    note: ' — sign out of this device',
+    onClick: () => { if (!signingOut) handleLogOut() },
+  }
+
+  const hkItemsFor = (tab: 'tasks' | 'videos' | 'statistics' | 'tester'): HkListItem[] => [
+    hkLogoutItem,
+    ...(tab === 'tasks' ? hkTasksItems : tab === 'videos' ? hkHelpItems : tab === 'statistics' ? hkAdminItems : hkTesterItems),
+  ]
 
   function renderHkRows(items: HkListItem[]) {
-    // markCountsDrillRoundTrip() first, unconditionally — most of these
-    // rows navigate away (router.push), and should restore the same
-    // drilled-in Housekeeping list on return (owner-reported, 2026-12-24,
-    // same underlying gap as Create ToDo/Create Request and openDetailRow
+    // markHkOpenRoundTrip() first, unconditionally — most of these rows
+    // navigate away (router.push), and should restore the same expanded
+    // Housekeeping accordion on return (owner-reported, 2026-12-24, same
+    // underlying gap as Create ToDo/Create Request and openDetailRow
     // above); a harmless no-op for the few that just open an in-place
-    // dialog (Install, Feedback) instead of navigating.
+    // dialog (Install, Feedback) instead of navigating, or that sign out
+    // outright (Log Out).
     function handleHkRowActivate(item: HkListItem) {
-      markCountsDrillRoundTrip()
+      markHkOpenRoundTrip()
       item.onClick()
     }
     return (
@@ -2768,7 +2811,6 @@ export default function MainScreen() {
   const sentShowingSummary = mainDisplayMode === 'counts' && countsDrill === null && !isSearching
   const receivedShowingSummary = mainDisplayMode === 'counts' && countsDrill === null && !isSearching
   const todoShowingSummary = mainDisplayMode === 'counts' && countsDrill === null && !isSearching
-  const hkShowingSummary = mainDisplayMode === 'counts' && countsDrill === null
 
   // Drilled-in list headers, simplified (2026-12-24, owner's own real-phone
   // report, second round): the generic "Back band" above — a second,
@@ -2777,14 +2819,14 @@ export default function MainScreen() {
   // next to Received's own band (title "Requests," Create Request button).
   // "All of the Count screen's detailed lists could have a shorter header
   // with the format shown for Requests Received" — removed outright;
-  // instead, each real section band (Requests/ToDos/Housekeeping, all
-  // three already shown while drilled into their own children) grows a
-  // Close button of its own, right where its band already sits, and the
-  // subcard underneath keeps its ordinary interactive chip/tab row (not a
-  // frozen "selected" badge) exactly as Details mode already renders it —
-  // nothing new to build there. Supersedes the "elected chip name, e.g.
-  // 'Tasks'" Housekeeping-title wording from earlier the same day; this
-  // later, uniform instruction is the one actually followed below.
+  // instead, each real section band (Requests/ToDos, both already shown
+  // while drilled into their own children) grows a Close button of its
+  // own, right where its band already sits, and the subcard underneath
+  // keeps its ordinary interactive chip/tab row (not a frozen "selected"
+  // badge) exactly as Details mode already renders it — nothing new to
+  // build there. Housekeeping no longer participates in this mechanism at
+  // all (2026-12-26, see its own band's header comment below) — it never
+  // was "drilled into" the countsDrill way to begin with now.
 
   return (
     <div className="frame-none">
@@ -3362,153 +3404,6 @@ export default function MainScreen() {
           </>
           )}
 
-          {/* ---------------------------------------------------------- Housekeeping
-              Hidden while isSearching (2026-08-19, owner: "I don't think we
-              need to show the Housekeeping section" while search results are
-              showing) — the Search band itself, just below, stays visible
-              regardless, since the field needs to stay reachable to change
-              or clear what's been typed. */}
-          {!isSearching && (
-            <>
-          {/* Owner-reported, 2026-10-21: "Housekeeping" + both buttons
-              crammed onto one row overflowed a phone's width, pushing Log
-              Out off-screen with no way to scroll to it — fixed at the time
-              by giving the standalone "Private Tester" button its own
-              second row. That button is gone now (2026-11-11, moved onto
-              its own chip below, next to Tasks/Help/Admin — Jim: "the
-              current button location does not look good"), so a single row
-              is safe again — Log Out + the new drilled-in Close (below)
-              are both short labels, the same combined width as "Create
-              Request" + "Close" on the Requests band, which Jim's own
-              screenshot already confirmed fits. hk-band/hk-band-row stay
-              defined in globals.css in case a future addition needs the
-              same stacking idea again, just unused here now. */}
-          {/* Shown while drilled into Housekeeping too (2026-12-24, "the
-              format shown for Requests Received") — same single real band,
-              just with Close added, not a second invented header above it. */}
-          {(!isDrilling || countsDrill === 'hk') && (
-          <div className={`band${isDrilling ? ' wrap-actions' : ''}`}>
-            <BarnabyIcon
-              state="neutral"
-              line1="Manage your preferences and settings."
-              line2="Use Profile to control how you receive Requests and Reminders."
-              screen="main"
-              section="housekeeping"
-              tier={tier}
-              size={56}
-              placement="right"
-            />
-            <span className="glabel">Housekeeping</span>
-            <div className="bandcluster">
-              <button className="btn-quiet" type="button" onClick={handleLogOut} disabled={signingOut}>
-                {signingOut ? 'Logging out…' : 'Log Out'}
-              </button>
-              {isDrilling && countsDrill === 'hk' && (
-                <button className="btn-quiet" type="button" onClick={() => setCountsDrill(null)}>Close</button>
-              )}
-            </div>
-          </div>
-          )}
-
-          {(!isDrilling || countsDrill === 'hk') && (
-          <div className="subcard">
-            <div className="subhead hk-head">
-              <div className="subhead-top">
-                {/* Counts mode (Level 1, nothing drilled yet) — same
-                    chip-counts-only treatment as Requests/ToDos above, per
-                    Jim: "Housekeeping could also show counts and unselected
-                    chips." A tab's own "count" is just how many rows render
-                    under it (hkTasksItems.length etc., built above) — four
-                    different lists, not a filtered subset of one shared
-                    list the way All/Open/Overdue/Done is. */}
-                {hkShowingSummary ? (
-                  <div className="chips" role="tablist" aria-label="Housekeeping section">
-                    <button className="chip" type="button" onClick={() => enterHkDrill('tasks', hkTasksItems.length)}>
-                      Tasks<span className={`ccount${hkTasksItems.length > 0 ? ' ccount-filled' : ''}`}>{hkTasksItems.length}</span>
-                    </button>
-                    <button className="chip" type="button" onClick={() => enterHkDrill('videos', hkHelpItems.length)}>
-                      Help<span className={`ccount${hkHelpItems.length > 0 ? ' ccount-filled' : ''}`}>{hkHelpItems.length}</span>
-                    </button>
-                    {isAdmin && (
-                      <button className="chip" type="button" onClick={() => enterHkDrill('statistics', hkAdminItems.length)}>
-                        Admin<span className={`ccount${hkAdminItems.length > 0 ? ' ccount-filled' : ''}`}>{hkAdminItems.length}</span>
-                      </button>
-                    )}
-                    <button className="chip" type="button" onClick={() => enterHkDrill('tester', hkTesterItems.length)}>
-                      Pre-Release Tester<span className={`ccount${hkTesterItems.length > 0 ? ' ccount-filled' : ''}`}>{hkTesterItems.length}</span>
-                    </button>
-                  </div>
-                ) : (
-                <div className="chips" role="tablist" aria-label="Housekeeping section">
-                  <button
-                    className={`chip${hkTab === 'tasks' ? ' sel' : ''}`}
-                    type="button"
-                    role="tab"
-                    aria-selected={hkTab === 'tasks'}
-                    onClick={() => setHkTab('tasks')}
-                  >
-                    Tasks<span className={`ccount${hkTasksItems.length > 0 ? ' ccount-filled' : ''}`}>{hkTasksItems.length}</span>
-                  </button>
-                  <button
-                    className={`chip${hkTab === 'videos' ? ' sel' : ''}`}
-                    type="button"
-                    role="tab"
-                    aria-selected={hkTab === 'videos'}
-                    onClick={() => setHkTab('videos')}
-                  >
-                    {/* Label only, 2026-09-01 — Jim: "Replace 'How-to
-                        Videos' chip with 'Help'." The internal `hkTab`
-                        value stays 'videos' (sessionStorage + the
-                        server-side main_chip_prefs jsonb column, migration
-                        016, already persist that literal string) — renaming
-                        it would need a backward-compat read for anyone with
-                        an already-stored 'videos' preference, for no
-                        visible benefit, since only the label was asked to
-                        change. */}
-                    Help<span className={`ccount${hkHelpItems.length > 0 ? ' ccount-filled' : ''}`}>{hkHelpItems.length}</span>
-                  </button>
-                  {isAdmin && (
-                    <button
-                      className={`chip${hkTab === 'statistics' ? ' sel' : ''}`}
-                      type="button"
-                      role="tab"
-                      aria-selected={hkTab === 'statistics'}
-                      onClick={() => setHkTab('statistics')}
-                    >
-                      Admin<span className={`ccount${hkAdminItems.length > 0 ? ' ccount-filled' : ''}`}>{hkAdminItems.length}</span>
-                    </button>
-                  )}
-                  {/* Private Tester chip (2026-11-11) — replaces the
-                      standalone blue "Private Tester" button; unconditional,
-                      matching that button's own availability (every signed-in
-                      account during this testing period, not isAdmin-gated
-                      like Admin above). Jim: "I wanted to be sure Private
-                      Testers realize these options are not part of the
-                      normal application - but the title does that and the
-                      current button location does not look good." */}
-                  <button
-                    className={`chip${hkTab === 'tester' ? ' sel' : ''}`}
-                    type="button"
-                    role="tab"
-                    aria-selected={hkTab === 'tester'}
-                    onClick={() => setHkTab('tester')}
-                  >
-                    Pre-Release Tester<span className={`ccount${hkTesterItems.length > 0 ? ' ccount-filled' : ''}`}>{hkTesterItems.length}</span>
-                  </button>
-                </div>
-                )}
-              </div>
-            </div>
-            {!hkShowingSummary && (
-            <div className="subbody">
-              {renderHkRows(hkItemsFor(hkTab))}
-            </div>
-            )}
-          </div>
-          )}
-            </>
-          )}
-
           {/* ---------------------------------------------------------- Search
               Relocated 2026-08-19 (owner: search is infrequently used, and a
               fixed footer costs permanent scroll space on every visit; "I
@@ -3517,10 +3412,12 @@ export default function MainScreen() {
               alongside .subbanner/.adslot, which stay pinned there — owner's
               explicit call: "subscription banner and ad stays pinned and
               only Search itself relocates"); now its own band inside .scroll,
-              right after Housekeeping, so it only costs space once someone
-              has actually scrolled down to it. Unlike Housekeeping just
-              above, this band is NOT hidden while isSearching — the field
-              itself has to stay reachable to change or clear what's typed.
+              right after ToDos, so it only costs space once someone has
+              actually scrolled down to it. Reordered ahead of Housekeeping
+              (2026-12-26, Jim's own mockup — "the modified presentation");
+              Housekeeping's own band is now below instead of above, and is
+              NOT hidden while isSearching — the field itself has to stay
+              reachable to change or clear what's typed.
               The scope button is a real All/Date Range picker — Date Range
               swaps the text field for paired From/To date fields, either
               side alone a valid search. A Clear Search control appears next
@@ -3633,15 +3530,117 @@ export default function MainScreen() {
           </>
           )}
 
-          {/* "Main Screen Display" panel (2026-12-24, migration 117) — the
-              real Counts/Details switch, re-rendering the whole screen in
-              place. Hidden while drilled in, same as Search just above —
-              switching presentation mid-drill-in isn't a sensible action,
-              and Close already gets you back here in one tap. */}
-          {!isDrilling && (
-          <div className="subcard">
-            <div className="subhead">
-              <div className="subname-sm">Main Screen Display</div>
+          {/* ---------------------------------------------------------- Housekeeping
+              Collapsed-by-default disclosure (2026-12-26, Jim's own mockup —
+              "the Features expand-down treatment," already used for
+              Create/Detail screens' own Reminders/Repeat/etc. checkboxes,
+              applied here to the whole Housekeeping section, and moved to
+              follow Search rather than precede it, per the same mockup).
+              Jim: "I think 'Housekeeping' is too prominent and the item
+              counts are only needed because of its level/placement."
+              Supersedes the old always-visible band+subcard (title row, Log
+              Out, a chip row that doubled as either a Counts-mode summary
+              with per-tab counts — "Housekeeping could also show counts and
+              unselected chips," 2026-12-24 — or Details mode's own
+              selectable tabs) with one small bordered toggle that always
+              starts collapsed; expanding it shows the same plain, no-count
+              tab chips + the selected tab's rows every time, regardless of
+              whether Main Screen Display is set to Counts or Details — the
+              whole hkShowingSummary/enterHkDrill/countsDrill === 'hk'
+              mechanism is gone, not just hidden, since nothing produces or
+              reads 'hk' as a countsDrill value anymore (see
+              readStoredCountsDrill's own narrowed type above). No Barnaby
+              icon here either, same as the Features disclosure itself never
+              having one — the seeded Barnaby content for screen="main"
+              section="housekeeping" (migrations 115/116) goes unread now,
+              left in place rather than deleted, same as every other
+              orphaned-but-harmless leftover this file's history already
+              accepts. Log Out moved off the old band row into the expanded
+              body (hkItemsFor's own hkLogoutItem, prepended to every tab's
+              list so it's reachable regardless of which tab is selected) —
+              a considered call, not drawn in Jim's own mockup (which omits
+              Log Out altogether, confirmed an oversight, not an intentional
+              removal), flagged for Jim to redirect if he'd rather it stayed
+              a separate always-visible control instead. Main Screen Display
+              (migration 117) moved inside this same box too, as the last
+              thing in the expanded body, exactly where the mockup draws it
+              — no longer its own standalone always-visible panel. Hidden
+              while isSearching (2026-08-19, unchanged) and while isDrilling
+              (a Sent/Received/ToDo Counts-drill is still the one thing that
+              takes over the whole screen now — Housekeeping itself can
+              never be "drilled into" the old way, so there's no more
+              !isDrilling-or-countsDrill dance to do here). */}
+          {!isSearching && !isDrilling && (
+          <div className="featuresband">
+            <button
+              type="button"
+              className="featuresband-toggle"
+              aria-expanded={housekeepingOpen}
+              onClick={() => setHousekeepingOpen((o) => !o)}
+            >
+              <span>Housekeeping</span>
+              <span className="featuresband-chevron" aria-hidden="true">
+                {housekeepingOpen ? '▲' : '▼'}
+              </span>
+            </button>
+            {housekeepingOpen && (
+            <div className="featuresband-body">
+              <div className="chips" role="tablist" aria-label="Housekeeping section">
+                <button
+                  className={`chip${hkTab === 'tasks' ? ' sel' : ''}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={hkTab === 'tasks'}
+                  onClick={() => setHkTab('tasks')}
+                >
+                  Tasks
+                </button>
+                <button
+                  className={`chip${hkTab === 'videos' ? ' sel' : ''}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={hkTab === 'videos'}
+                  onClick={() => setHkTab('videos')}
+                >
+                  {/* Label only, 2026-09-01 — Jim: "Replace 'How-to
+                      Videos' chip with 'Help'." The internal `hkTab`
+                      value stays 'videos' (sessionStorage + the
+                      server-side main_chip_prefs jsonb column, migration
+                      016, already persist that literal string) — renaming
+                      it would need a backward-compat read for anyone with
+                      an already-stored 'videos' preference, for no
+                      visible benefit, since only the label was asked to
+                      change. */}
+                  Help
+                </button>
+                {isAdmin && (
+                  <button
+                    className={`chip${hkTab === 'statistics' ? ' sel' : ''}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={hkTab === 'statistics'}
+                    onClick={() => setHkTab('statistics')}
+                  >
+                    Admin
+                  </button>
+                )}
+                {/* Private Tester chip (2026-11-11) — replaces the
+                    standalone blue "Private Tester" button; unconditional,
+                    matching that button's own availability (every signed-in
+                    account during this testing period, not isAdmin-gated
+                    like Admin above). */}
+                <button
+                  className={`chip${hkTab === 'tester' ? ' sel' : ''}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={hkTab === 'tester'}
+                  onClick={() => setHkTab('tester')}
+                >
+                  Pre-Release Tester
+                </button>
+              </div>
+              {renderHkRows(hkItemsFor(hkTab))}
+              <div className="subname-sm hk-display-label">Main Screen Display</div>
               <div className="chips">
                 <button className={`chip${mainDisplayMode === 'counts' ? ' sel' : ''}`} type="button" onClick={() => handleSetMainDisplayMode('counts')}>
                   Counts only
@@ -3651,6 +3650,7 @@ export default function MainScreen() {
                 </button>
               </div>
             </div>
+            )}
           </div>
           )}
 
