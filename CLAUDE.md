@@ -12597,3 +12597,16 @@ link is built only after the stack is proven on Add Contact.
   Housekeeping accordion in place (rather than jumping the whole screen to
   the top, the old pre-this-batch behavior) is the preferred result —
   nothing to fix there.
+- **Repeating chip's unselected-state outline dropped, for consistency with
+  Overdue/Done (2026-12-28, `app/globals.css`, no migration).** Jim: "I
+  think I spec'd it, but for consistency, the purple outline for the
+  Repeating chip should be dropped." The 2026-12-24 build of `.chips
+  .chip.repeat` (his own spec at the time: "the color purple for Barnaby
+  could be used for the Repeating Chip text and outline") set both `color`
+  and `border-color` unconditionally — unlike `.chips .chip.over`/
+  `.chip.done`, which only ever color the text while unselected, reserving
+  the colored border for the `.sel` variant. `.chips .chip.repeat` now
+  matches that pattern (text color only); `.chips .chip.repeat.sel` is
+  unchanged, so the purple outline still shows once the chip is actually
+  selected, same as Overdue/Done's own `.sel` treatment. CSS-only — no
+  `.tsx` touched. `npx tsc --noEmit`/`npm run lint` both clean.

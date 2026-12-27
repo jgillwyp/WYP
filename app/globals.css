@@ -3323,9 +3323,13 @@ body {
    value into a real :root token, which would also obligate syncing every
    one of the 17 Palette 1 mockups' own :root block for a mascot-only
    accent none of them draw. */
+/* Unselected state is text-only, no colored border — matching
+   .chips .chip.over/.chip.done above (2026-12-28, owner: "for consistency,
+   the purple outline for the Repeating chip should be dropped"); the
+   colored outline is still there once selected (.chip.repeat.sel below),
+   same as Overdue/Done's own .sel variants. */
 .chips .chip.repeat {
   color: var(--barnaby-state-repeating, #7C3AED);
-  border-color: var(--barnaby-state-repeating, #7C3AED);
 }
 
 .chips .chip.repeat.sel {
