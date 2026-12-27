@@ -2174,16 +2174,15 @@ body {
   border: 1px solid var(--brand-blue);
   border-radius: 9px;
   padding: 10px 14px;
-  /* 2026-12-27, Jim's own mockup/real-phone report: "The font size for the
-     titles of Search and Housekeeping can be larger... The accordian
-     up/down arrow/icon could be larger as well," then, separately the
-     same message: "The up/down arrows and font sizes for Features could
-     follow the main page Search and Housekeeping" — i.e. this one shared
-     rule (also used by every per-item Features disclosure on Create
-     Request/ToDo and Request/ToDo Detail) should carry the larger size
-     everywhere it appears, not just on Main Screen; raised once here
-     rather than a Main-Screen-only override. 13px -> 17px. */
-  font-size: 17px;
+  /* 2026-12-27, Jim's own mockup/real-phone report, then a same-day
+     follow-up once 17px read as too large: "Perhaps they should just be
+     the same size as the button text for 'Create ToDo' - which is
+     slightly smaller than in my earlier example." Matches .btn's own
+     12.5px/700 exactly (the "Create Request"/"Create ToDo" button text)
+     — this one shared rule (also used by every per-item Features
+     disclosure on Create Request/ToDo and Request/ToDo Detail) carries
+     the size everywhere it appears, not just on Main Screen. */
+  font-size: 12.5px;
   font-weight: 700;
   color: var(--brand-blue);
   text-align: left;
@@ -2192,7 +2191,11 @@ body {
 
 .featuresband-chevron {
   flex: 0 0 auto;
-  font-size: 15px;
+  /* Scaled down from the first pass's own 15px proportionally with the
+     toggle text above (which dropped from 17px to 12.5px, matching .btn)
+     — still a bit larger than the original 10px, per Jim's own first-
+     round "the up/down arrow/icon could be larger as well." */
+  font-size: 12px;
   color: var(--ink-soft);
 }
 
@@ -4123,9 +4126,20 @@ body {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  background: var(--band);
-  border-top: 1px solid var(--rule);
-  padding: 8px var(--pad);
+  /* 2026-12-27, owner-reported, real phone: "The Search text box and
+     magnifying glass have the wrong color background (the grey from the
+     earlier layout)." This grey (var(--band)) + separator rule +
+     footer-style padding were right when .searchbar sat directly below
+     Search's own grey .band title row, forming one continuous grey
+     block — now that both are gone (Search is a collapsed accordion,
+     2026-12-27), .searchbar is just content inside .featuresband-body,
+     which already supplies its own 12px padding and the --strip blue
+     background every other row in that body sits on; the stray grey/
+     rule/padding here were stacking a second, mismatched background and
+     indent on top of that. Only usage of this class in the app, so
+     edited directly rather than a scoped override. */
+  background: transparent;
+  padding: 0;
 }
 
 .scopechips {

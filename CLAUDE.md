@@ -12731,3 +12731,36 @@ link is built only after the stack is proven on Add Contact.
   that has to be explicitly present; everything else reads as 'counts'.
   `npx tsc --noEmit`/`npm run lint` both clean. No mockup file — Jim's own
   pasted screenshot is the only reference.
+- **Same-day follow-up, real phone: stray grey background under the
+  Search field, and the accordion fonts sized back down to match the
+  Create Request/ToDo button text (2026-12-27).** Jim: "The Search text
+  box and magnifying glass have the wrong color background (the grey
+  from the earlier layout). The fonts for the accordian are a little too
+  large. Perhaps they should just be the same size as the button text for
+  'Create ToDo' - which is slightly smaller than in my earlier example."
+  `.searchbar`'s own `background: var(--band)` (the light grey the old
+  always-visible `.band` + `.searchbar` pairing shared, forming one
+  continuous grey block) was never removed when Search became a
+  collapsed accordion the same day — now that `.searchbar` is just
+  content inside `.featuresband-body` (already `--strip`-blue, already
+  padded), that grey background plus its own separate footer-style
+  padding were stacking a second, mismatched look on top. Dropped both
+  (`background: transparent; padding: 0;`) — the only usage of this
+  class in the app, edited directly. `.featuresband-toggle`'s own
+  font-size (raised to 17px earlier the same day) dropped to 12.5px,
+  matching `.btn`'s own exact size/weight (the "Create Request"/"Create
+  ToDo" button text, per Jim's own literal comparison); `.featuresband-
+  chevron` scaled down from 15px to 12px alongside it — still a bit
+  larger than the original 10px, honoring Jim's own first-round "the
+  up/down arrow/icon could be larger as well." Both rules are shared with
+  the per-item Features disclosures on Create Request/ToDo and Request/
+  ToDo Detail, so this resizes those too, same as the earlier raise did.
+  Jim also caught a third real bug from the same phone: "The Search
+  expands below the footer on the Android" — Search's own accordion
+  shipped the same day as Housekeeping's but never got that control's
+  own scroll-into-view fix (same root cause: newly-revealed content isn't
+  reliably reflected in scroll position on first expansion without an
+  explicit nudge). New `searchBodyRef` + an identical `setTimeout` +
+  `scrollIntoView({ block: 'nearest' })` effect, keyed on `searchOpen ||
+  isSearching` instead of `housekeepingOpen`. `npx tsc --noEmit`/`npm run
+  lint` both clean.

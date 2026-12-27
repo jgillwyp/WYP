@@ -1850,6 +1850,13 @@ export default function MainScreen() {
   // body (2026-12-27, owner-reported real-phone bug) — see the effect below
   // that uses it.
   const housekeepingBodyRef = useRef<HTMLDivElement | null>(null)
+  // Same fix, Search's own accordion (2026-12-27, owner-reported, real
+  // Android phone: "The Search expands below the footer"). Search became a
+  // collapsed accordion the same day as Housekeeping's own fix above but
+  // never got the identical scroll correction — same root cause, the
+  // newly-revealed content isn't reliably reflected in scroll position on
+  // a first expansion without an explicit nudge.
+  const searchBodyRef = useRef<HTMLDivElement | null>(null)
   // "No details available for this choice." — a zero-count chip has
   // nothing to drill into; opening an empty list would read as broken,
   // not merely uninteresting.
@@ -2043,6 +2050,14 @@ export default function MainScreen() {
     }, 50)
     return () => clearTimeout(id)
   }, [housekeepingOpen])
+
+  useEffect(() => {
+    if (!(searchOpen || isSearching)) return
+    const id = setTimeout(() => {
+      searchBodyRef.current?.scrollIntoView({ block: 'nearest', behavior: 'auto' })
+    }, 50)
+    return () => clearTimeout(id)
+  }, [searchOpen, isSearching])
 
   useEffect(() => {
     writeStoredSort(SENT_SORT_KEY, sentSort)
@@ -3497,7 +3512,7 @@ export default function MainScreen() {
               </span>
             </button>
             {(searchOpen || isSearching) && (
-            <div className="featuresband-body">
+            <div className="featuresband-body" ref={searchBodyRef}>
               <div className="scopechips" role="group" aria-label="Search scope">
                 {/* "Text" (renamed from "All," same plain search field) and
                     "Advanced" are the only two scopes now — a third, "Dates"
