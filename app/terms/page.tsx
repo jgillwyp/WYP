@@ -42,7 +42,7 @@ export default function TermsOfServicePage() {
         </span>
       </div>
 
-      <div className="noticeband"><b>Note:</b> Effective December 2, 2026.</div>
+      <div className="noticeband"><b>Note:</b> Effective December 27, 2026.</div>
 
       <div className="privacy-scroll">
       <main className="wrap">
@@ -115,7 +115,8 @@ export default function TermsOfServicePage() {
             to them, and Reminders about their due dates.</li>
           <li><b>Would You Please account holders</b> who choose Text on their Profile, enter a
             mobile number, check the consent box, and reply YES to our confirmation text. These
-            messages are your own Requests, Reminders, and ToDo Reminders.</li>
+            messages include Requests, Reminders, and ToDo Reminders &mdash; your own, and ones
+            other Would You Please users send you.</li>
         </ul>
         <p>
           <b>Program name:</b> Would You Please. <b>Message frequency varies</b> with the Requests

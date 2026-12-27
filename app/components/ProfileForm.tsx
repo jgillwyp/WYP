@@ -760,8 +760,8 @@ export default function ProfileForm() {
                               />
                               <span className="checktext" style={{ fontWeight: 400 }}>
                                 I agree to receive text messages from Would You Please at this number for Requests and
-                                Reminders. Message frequency varies. Message and data rates may apply. Reply STOP to
-                                stop, HELP for help.
+                                Reminders, including ones other Would You Please users send me. Message frequency
+                                varies. Message and data rates may apply. Reply STOP to stop, HELP for help.
                               </span>
                             </label>
                             {consentInvalid && <p className="ferror">Check the box to agree to text messages.</p>}

@@ -12764,3 +12764,49 @@ link is built only after the stack is proven on Add Contact.
   `scrollIntoView({ block: 'nearest' })` effect, keyed on `searchOpen ||
   isSearching` instead of `housekeepingOpen`. `npx tsc --noEmit`/`npm run
   lint` both clean.
+- **Receive-by-Text consent scope widened on Profile, its public demo, and
+  `/terms` — a wording-only fix, counsel review still pending
+  (2026-12-27), no migration.** Jim: does the app have regulatory
+  permission for a recipient's own "Overrides for Receiving Messages"
+  setting (`profiles.receive_request_reminders_by`/
+  `receive_todo_reminders_by`, migration 109) to redirect a Reminder to
+  Text, when the *sending* subscriber's own Contact-level consent flow
+  (migration 079, `/textmessaging`) was never completed for that
+  relationship at all? Real gap, confirmed by reading the actual code and
+  the actual public `/terms` text, not assumed: the override already
+  worked exactly as designed — it reads the recipient's own confirmed
+  `profiles.sms_phone` (verified independently by the account holder
+  themselves, via Profile's own "reply YES" flow, matched to the sender's
+  Contact by email, never by trusting the sender's own Contact phone
+  field) — but `/terms`'s own SMS Terms bullet for account holders said
+  "These messages are your own Requests, Reminders, and ToDo Reminders,"
+  and Profile's consent checkbox/the confirmation SMS were equally
+  scoped, none of them disclosing that this same setting also delivers
+  Reminders tied to Requests *other* Would You Please users send this
+  person. Jim's own call, after weighing the two fixes offered (widen the
+  disclosure vs. require the sender's own Contact-level consent too):
+  "leaning toward widening the disclosure for now, get counsel to review
+  later" — the phone number itself being independently verified by the
+  recipient was the deciding factor, not the content varying by sender.
+  Widened, kept byte-for-byte consistent across all three copies per
+  their own existing convention: `ProfileForm.tsx`'s consent checkbox
+  ("...including ones other Would You Please users send me"), the actual
+  "reply YES" SMS body in `app/api/sms/confirm-own-phone/route.ts`
+  ("...including ones other WYP users send you" — kept short enough to
+  stay within the same 2-segment SMS length the original already used,
+  so no new per-message cost), `ProfileTextDemoForm.tsx`'s own mirrored
+  copy of both (its own header comment already requires byte-for-byte
+  sync, since this is literally what Twilio reviewed for the A2P 10DLC
+  campaign — a minor wording widening of an already-approved program
+  description, not a new program, but flagged in case Twilio's own review
+  process treats any text change as needing a fresh look), and `/terms`'s
+  own bullet ("...your own, and ones other Would You Please users send
+  you") — `/terms`'s own effective date bumped to match, per its own
+  stated "when we do, we will update the effective date above" policy.
+  **Not a behavior change anywhere** — the override already worked this
+  way; only what's disclosed about it changed. **The alternative (require
+  the sender's own Contact-level consent too, narrowing the override)
+  was explicitly not chosen** — flagged here as the fallback if counsel's
+  later review finds the widened disclosure insufficient on its own.
+  `npx tsc --noEmit`/`npm run lint` both clean. No mockup — this family
+  has none beyond the live `/terms`/Profile text itself.

@@ -27,7 +27,7 @@ import WypHeader from './WypHeader'
 const DEMO_PHONE_DISPLAY = '(555) 123-4567'
 
 const CONFIRMATION_SMS =
-  'Would You Please: reply YES to get your Requests and Reminders by text at this number. Msg frequency varies. Msg & data rates may apply. Reply STOP to opt out, HELP for help.'
+  'Would You Please: reply YES to get Requests and Reminders by text at this number, including ones other WYP users send you. Msg frequency varies. Msg & data rates may apply. Reply STOP to opt out, HELP for help.'
 
 type Choice = 'none' | 'email' | 'text' | 'push'
 const CHOICE_LABEL: Record<Choice, string> = {
@@ -147,8 +147,8 @@ export default function ProfileTextDemoForm() {
                           />
                           <span className="checktext" style={{ fontWeight: 400 }}>
                             I agree to receive text messages from Would You Please at this number for Requests and
-                            Reminders. Message frequency varies. Message and data rates may apply. Reply STOP to
-                            stop, HELP for help.
+                            Reminders, including ones other Would You Please users send me. Message frequency
+                            varies. Message and data rates may apply. Reply STOP to stop, HELP for help.
                           </span>
                         </label>
                         <div className="gatenote">

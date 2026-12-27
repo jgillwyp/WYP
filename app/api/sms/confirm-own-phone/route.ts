@@ -61,7 +61,17 @@ export async function POST(request: Request) {
 
   const result = await sendSms(
     phone,
-    'Would You Please: reply YES to get your Requests and Reminders by text at this number. Msg frequency varies. Msg & data rates may apply. Reply STOP to opt out, HELP for help.'
+    // 2026-12-27 (widened disclosure, Jim's own question about the
+    // Overrides-for-Receiving-Messages consent scope) — "your" alone
+    // read, and the Terms page's own bullet literally said, "your own"
+    // Requests/Reminders; this setting also delivers Reminders tied to
+    // Requests other Would You Please users send this account holder
+    // (Overrides for Receiving Messages, migration 109), so the
+    // confirmation text now says so explicitly, matching ProfileForm.tsx's
+    // checkbox and the Terms page's own wording (both widened the same
+    // day). Not a behavior change — the override already worked this way;
+    // only the disclosure is new.
+    'Would You Please: reply YES to get Requests and Reminders by text at this number, including ones other WYP users send you. Msg frequency varies. Msg & data rates may apply. Reply STOP to opt out, HELP for help.'
   )
   return Response.json(result, { status: 200 })
 }
