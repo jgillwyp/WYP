@@ -12610,3 +12610,45 @@ link is built only after the stack is proven on Add Contact.
   unchanged, so the purple outline still shows once the chip is actually
   selected, same as Overdue/Done's own `.sel` treatment. CSS-only — no
   `.tsx` touched. `npx tsc --noEmit`/`npm run lint` both clean.
+- **All/Open status chips each get their own consistent color, matching
+  Done/Overdue/Repeating — same day (2026-12-28), no migration.** Jim: "When
+  status chips are selected, for All and Open, the text color and Outline
+  changes from black to blue. Done, Overdue, and Repeating follow their
+  text colors. All and Open both show as black text when not selected.
+  Let's change Open to blue text and outline and have All be black text and
+  outline. Then all chips would have their own color patterns." Open had no
+  modifier class at all before this — it silently fell through to the
+  plain `.chip`/`.chip.sel` defaults (black unselected, blue selected),
+  indistinguishable from All. New `.chips .chip.open { color: var(--brand-
+  blue); }` makes it blue at rest too, matching Overdue/Done/Repeating's own
+  "colored text whether selected or not" pattern; `.chip.open.sel` is
+  numerically identical to the plain `.chip.sel` default (both brand-blue)
+  but written explicitly for symmetry with the other four, same as
+  `.chip.repeat.sel` already is. All needed the opposite fix — it still
+  falls through to the plain `.chip` default (ink) while unselected, but a
+  new `.chips .chip.all.sel { border-color: var(--ink); color: var(--ink);
+  ... }` overrides the plain `.chip.sel` default (which would otherwise turn
+  it blue) back to ink, so All is the one pattern that never changes
+  regardless of selection. Same-day follow-up, mid-turn ("count backgrounds
+  would need to match..."): the `.ccount` count-badge background follows
+  the identical per-type convention (`.chip.over .ccount-filled`/
+  `.chip.done .ccount-filled`/`.chip.repeat .ccount-filled`, each already
+  color-matched) — added `.chip.all .ccount-filled { background: var(--ink);
+  }` (a real fix — the base `.ccount-filled` defaults to brand-blue, so
+  All's own count was blue until this) and `.chip.open .ccount-filled {
+  background: var(--brand-blue); }` (redundant with that same default,
+  kept explicit for the same symmetry reasoning). Applied the `all`/`open`
+  modifier classes everywhere the shared `.chips`/`.chip` component renders
+  an All/Open chip — both Main Screen's Counts-mode summary chips and its
+  Details-mode selectable ones, for all three of Sent/Received/ToDos (12
+  call sites), plus Advanced Search Filters' own Status chip row, which
+  reuses the identical CSS and would otherwise have looked inconsistent
+  with Main Screen's now-distinct colors — simplified there since the
+  literal string values `'all'`/`'open'` already equal the class names
+  needed, so the existing `s === 'overdue' ? 'over' : s === 'done' ? 'done'
+  : s` ternary covers all four values with no new branch. Two genuinely
+  unrelated chips that also happen to use the literal string `'all'`
+  (Search's own Text/Advanced scope toggle, Advanced Search's own Any/All
+  match-mode toggle) were deliberately left untouched — different concepts
+  entirely, not status filters. `npx tsc --noEmit`/`npm run lint` both
+  clean. No mockup — this is Main Screen's own established chip component.

@@ -3274,6 +3274,28 @@ body {
   margin-top: 5px;
 }
 
+/* All/Open now each get their own consistent color, same shape as
+   Done/Overdue/Repeating below (2026-12-28, owner: "When status chips are
+   selected, for All and Open, the text color and Outline changes from
+   black to blue. Done, Overdue, and Repeating follow their text colors...
+   Let's change Open to blue text and outline and have All be black text
+   and outline. Then all chips would have their own color patterns.").
+   Open was previously undistinguished from All — both fell through to
+   the plain .chip/.chip.sel defaults (black unselected, blue selected) —
+   now Open is blue at rest too, matching Overdue/Done/Repeating's own
+   "colored text whether selected or not" pattern; .chip.open.sel below is
+   numerically identical to the plain .chip.sel default (both brand-blue),
+   kept as its own explicit rule for symmetry with the other four rather
+   than left to fall through. All, by contrast, needs a real override — it
+   still falls through to the plain .chip default (ink) while unselected,
+   but .chip.all.sel below overrides the plain .chip.sel default (which
+   would otherwise turn it blue) back to ink, so All stays black
+   regardless of selection, the one color pattern in this set that never
+   changes. */
+.chips .chip.open {
+  color: var(--brand-blue);
+}
+
 .chips .chip.over {
   color: var(--alert-red);
 }
@@ -3287,6 +3309,18 @@ body {
   border: 1.5px solid var(--brand-blue);
   color: var(--brand-blue);
   font-weight: 700;
+  box-shadow: 0 1px 2px rgba(42, 95, 200, .18);
+}
+
+.chips .chip.all.sel {
+  border-color: var(--ink);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(31, 41, 51, .18);
+}
+
+.chips .chip.open.sel {
+  border-color: var(--brand-blue);
+  color: var(--brand-blue);
   box-shadow: 0 1px 2px rgba(42, 95, 200, .18);
 }
 
@@ -3365,6 +3399,14 @@ body {
 .ccount-filled {
   background: var(--brand-blue);
   color: #fff;
+}
+
+.chip.all .ccount-filled {
+  background: var(--ink);
+}
+
+.chip.open .ccount-filled {
+  background: var(--brand-blue);
 }
 
 .chip.over .ccount-filled {

@@ -2914,10 +2914,10 @@ export default function MainScreen() {
               ) : sentShowingSummary ? (
                 <div className="chips">
                   <span className="subname">Sent</span>
-                  <button className="chip" type="button" onClick={() => enterCountsDrill('sent', 'all', sentCounts.all)}>
+                  <button className="chip all" type="button" onClick={() => enterCountsDrill('sent', 'all', sentCounts.all)}>
                     All<span className={`ccount${sentCounts.all > 0 ? ' ccount-filled' : ''}`}>{sentCounts.all}</span>
                   </button>
-                  <button className="chip" type="button" onClick={() => enterCountsDrill('sent', 'open', sentCounts.open)}>
+                  <button className="chip open" type="button" onClick={() => enterCountsDrill('sent', 'open', sentCounts.open)}>
                     Open<span className={`ccount${sentCounts.open > 0 ? ' ccount-filled' : ''}`}>{sentCounts.open}</span>
                   </button>
                   <button className="chip done" type="button" onClick={() => enterCountsDrill('sent', 'done', sentCounts.done)}>
@@ -2932,10 +2932,10 @@ export default function MainScreen() {
                 </div>
               ) : (
                 <div className="chips">
-                  <button className={`chip${sentFilter === 'all' ? ' sel' : ''}`} type="button" onClick={() => selectSentFilter('all')}>
+                  <button className={`chip all${sentFilter === 'all' ? ' sel' : ''}`} type="button" onClick={() => selectSentFilter('all')}>
                     All<span className={`ccount${sentCounts.all > 0 ? ' ccount-filled' : ''}`}>{sentCounts.all}</span>
                   </button>
-                  <button className={`chip${sentFilter === 'open' ? ' sel' : ''}`} type="button" onClick={() => selectSentFilter('open')}>
+                  <button className={`chip open${sentFilter === 'open' ? ' sel' : ''}`} type="button" onClick={() => selectSentFilter('open')}>
                     Open<span className={`ccount${sentCounts.open > 0 ? ' ccount-filled' : ''}`}>{sentCounts.open}</span>
                   </button>
                   <button className={`chip done${sentFilter === 'done' ? ' sel' : ''}`} type="button" onClick={() => selectSentFilter('done')}>
@@ -3095,10 +3095,10 @@ export default function MainScreen() {
               ) : receivedShowingSummary ? (
                 <div className="chips">
                   <span className="subname">Received</span>
-                  <button className="chip" type="button" onClick={() => enterCountsDrill('received', 'all', receivedCounts.all)}>
+                  <button className="chip all" type="button" onClick={() => enterCountsDrill('received', 'all', receivedCounts.all)}>
                     All<span className={`ccount${receivedCounts.all > 0 ? ' ccount-filled' : ''}`}>{receivedCounts.all}</span>
                   </button>
-                  <button className="chip" type="button" onClick={() => enterCountsDrill('received', 'open', receivedCounts.open)}>
+                  <button className="chip open" type="button" onClick={() => enterCountsDrill('received', 'open', receivedCounts.open)}>
                     Open<span className={`ccount${receivedCounts.open > 0 ? ' ccount-filled' : ''}`}>{receivedCounts.open}</span>
                   </button>
                   <button className="chip done" type="button" onClick={() => enterCountsDrill('received', 'done', receivedCounts.done)}>
@@ -3110,10 +3110,10 @@ export default function MainScreen() {
                 </div>
               ) : (
                 <div className="chips">
-                  <button className={`chip${receivedFilter === 'all' ? ' sel' : ''}`} type="button" onClick={() => selectReceivedFilter('all')}>
+                  <button className={`chip all${receivedFilter === 'all' ? ' sel' : ''}`} type="button" onClick={() => selectReceivedFilter('all')}>
                     All<span className={`ccount${receivedCounts.all > 0 ? ' ccount-filled' : ''}`}>{receivedCounts.all}</span>
                   </button>
-                  <button className={`chip${receivedFilter === 'open' ? ' sel' : ''}`} type="button" onClick={() => selectReceivedFilter('open')}>
+                  <button className={`chip open${receivedFilter === 'open' ? ' sel' : ''}`} type="button" onClick={() => selectReceivedFilter('open')}>
                     Open<span className={`ccount${receivedCounts.open > 0 ? ' ccount-filled' : ''}`}>{receivedCounts.open}</span>
                   </button>
                   <button className={`chip done${receivedFilter === 'done' ? ' sel' : ''}`} type="button" onClick={() => selectReceivedFilter('done')}>
@@ -3265,10 +3265,10 @@ export default function MainScreen() {
                 </div>
               ) : todoShowingSummary ? (
                 <div className="chips">
-                  <button className="chip" type="button" onClick={() => enterCountsDrill('todo', 'all', todoCounts.all)}>
+                  <button className="chip all" type="button" onClick={() => enterCountsDrill('todo', 'all', todoCounts.all)}>
                     All<span className={`ccount${todoCounts.all > 0 ? ' ccount-filled' : ''}`}>{todoCounts.all}</span>
                   </button>
-                  <button className="chip" type="button" onClick={() => enterCountsDrill('todo', 'open', todoCounts.open)}>
+                  <button className="chip open" type="button" onClick={() => enterCountsDrill('todo', 'open', todoCounts.open)}>
                     Open<span className={`ccount${todoCounts.open > 0 ? ' ccount-filled' : ''}`}>{todoCounts.open}</span>
                   </button>
                   <button className="chip done" type="button" onClick={() => enterCountsDrill('todo', 'done', todoCounts.done)}>
@@ -3287,10 +3287,10 @@ export default function MainScreen() {
                 </div>
               ) : (
                 <div className="chips">
-                  <button className={`chip${todoFilter === 'all' ? ' sel' : ''}`} type="button" onClick={() => selectTodoFilter('all')}>
+                  <button className={`chip all${todoFilter === 'all' ? ' sel' : ''}`} type="button" onClick={() => selectTodoFilter('all')}>
                     All<span className={`ccount${todoCounts.all > 0 ? ' ccount-filled' : ''}`}>{todoCounts.all}</span>
                   </button>
-                  <button className={`chip${todoFilter === 'open' ? ' sel' : ''}`} type="button" onClick={() => selectTodoFilter('open')}>
+                  <button className={`chip open${todoFilter === 'open' ? ' sel' : ''}`} type="button" onClick={() => selectTodoFilter('open')}>
                     Open<span className={`ccount${todoCounts.open > 0 ? ' ccount-filled' : ''}`}>{todoCounts.open}</span>
                   </button>
                   <button className={`chip done${todoFilter === 'done' ? ' sel' : ''}`} type="button" onClick={() => selectTodoFilter('done')}>
@@ -4001,7 +4001,7 @@ export default function MainScreen() {
                   <button
                     key={s}
                     type="button"
-                    className={`chip${s === 'overdue' ? ' over' : s === 'done' ? ' done' : ''}${advDraft.status === s ? ' sel' : ''}`}
+                    className={`chip ${s === 'overdue' ? 'over' : s === 'done' ? 'done' : s}${advDraft.status === s ? ' sel' : ''}`}
                     aria-pressed={advDraft.status === s}
                     onClick={() => setAdvDraft((d) => ({ ...d, status: s }))}
                   >
