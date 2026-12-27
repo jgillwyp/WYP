@@ -12655,7 +12655,7 @@ link is built only after the stack is proven on Add Contact.
 - **Search collapsed into the same accordion as Housekeeping; larger
   fonts/chevrons everywhere that component appears; Sent/Received
   subheadings bumped and recolored black; Counts becomes the real default
-  — migration 119, DRAFTED, NOT YET CONFIRMED RUN (2026-12-27).** Jim,
+  — migration 119, confirmed run by Jim, 2026-12-27.** Jim,
   verifying the Housekeeping accordion/chip-color batches on a real
   phone, with a side-by-side pasted screenshot of the two states: "I like
   the idea of de-emphasizing all infrequently-used features. So, the
