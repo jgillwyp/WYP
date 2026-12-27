@@ -4097,3 +4097,56 @@ alter table public.profiles
 --     -- expect 0 rows
 --   On Account Options, Request Options no longer has an "Always show
 --   Send Reminder button" row at all.
+
+-- ============================================================================
+-- Migration 119 (2026-12-27) -- flips profiles.main_screen_display's own
+-- default from 'details' to 'counts', and backfills every account that
+-- was still sitting at the old one.
+--
+-- Jim, testing migration 117's Counts/Details presentation (2026-12-24,
+-- "we are ready to move it to production") on a real phone over several
+-- days: "With this summary format a user can quickly see/understand the
+-- major purpose/use of the application. Accordingly, I have changed my
+-- mind. The summary 'Counts' view should be the default for the app."
+--
+-- Migration 117 added this column NOT NULL DEFAULT 'details' -- every
+-- profile row that existed at the time it ran, or has been created
+-- since, already has an explicit 'details' stored, never a null falling
+-- through to some column default nobody actually chose. Changing only
+-- the column's own default (the usual non-destructive shape every other
+-- default-only migration in this file uses, e.g. 089's tier revert)
+-- would therefore do nothing for anyone who already has the column --
+-- in practice, every real account right now, since this feature only
+-- shipped a few days ago and nobody has had a reason to deliberately
+-- pick 'details' over it. The one-time UPDATE alongside it is what
+-- actually makes 'counts' the default Jim is asking for, for the whole
+-- existing user base, not just future signups -- low-risk given how few
+-- real accounts exist during this pre-release testing period, and
+-- scoped to only the rows still at the old default, so a account that
+-- somehow already has 'counts' stored is left alone either way.
+-- ============================================================================
+
+alter table public.profiles
+  alter column main_screen_display set default 'counts';
+
+update public.profiles
+   set main_screen_display = 'counts'
+ where main_screen_display = 'details';
+
+-- Verify:
+--   select column_name, column_default from information_schema.columns
+--    where table_name = 'profiles' and column_name = 'main_screen_display';
+--     -- expect 1 row, default 'counts'
+--   select main_screen_display, count(*) from public.profiles group by 1;
+--     -- expect every row 'counts' immediately after this runs -- the
+--     -- UPDATE is a blanket reset, not scoped to "never touched it,"
+--     -- since there's no way to tell "defaulted to 'details'" apart
+--     -- from "deliberately chose 'details'" once the column is NOT NULL
+--     -- (every row already has an explicit value). Low-risk here given
+--     -- the tiny real account count and how recently this shipped, but
+--     -- worth remembering if this pattern (flip a default, backfill
+--     -- existing rows) is ever reused on a setting more people have
+--     -- actually made a real choice on.
+--   Sign in with any account -- Main Screen should now open straight to
+--   the Counts summary unless that account later re-picks Details with
+--   counts from the Housekeeping accordion.

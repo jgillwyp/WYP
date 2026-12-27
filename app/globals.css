@@ -2174,7 +2174,16 @@ body {
   border: 1px solid var(--brand-blue);
   border-radius: 9px;
   padding: 10px 14px;
-  font-size: 13px;
+  /* 2026-12-27, Jim's own mockup/real-phone report: "The font size for the
+     titles of Search and Housekeeping can be larger... The accordian
+     up/down arrow/icon could be larger as well," then, separately the
+     same message: "The up/down arrows and font sizes for Features could
+     follow the main page Search and Housekeeping" — i.e. this one shared
+     rule (also used by every per-item Features disclosure on Create
+     Request/ToDo and Request/ToDo Detail) should carry the larger size
+     everywhere it appears, not just on Main Screen; raised once here
+     rather than a Main-Screen-only override. 13px -> 17px. */
+  font-size: 17px;
   font-weight: 700;
   color: var(--brand-blue);
   text-align: left;
@@ -2183,7 +2192,7 @@ body {
 
 .featuresband-chevron {
   flex: 0 0 auto;
-  font-size: 10px;
+  font-size: 15px;
   color: var(--ink-soft);
 }
 
@@ -2230,6 +2239,13 @@ body {
    base .featuresband rule, since Create/Detail screens' own Features
    disclosures already sit snugly under other content with no gap wanted. */
 .hk-featuresband {
+  margin-top: 11px;
+}
+
+/* Search's own accordion (2026-12-27) — same gap-above treatment as
+   .hk-featuresband immediately above, now that Search is also a
+   collapsed-by-default disclosure rather than an always-visible .band. */
+.search-featuresband {
   margin-top: 11px;
 }
 
@@ -3167,9 +3183,16 @@ body {
 }
 
 .subname {
-  font-size: 18px;
+  /* 2026-12-27, Jim's own mockup/real-phone report: "raised the font size
+     and changed the color to black for the subheadings of 'Sent' and
+     'Received' - which visually connects them better to the Requests
+     heading." Matches .glabel's own color (var(--ink), the "Requests"/
+     "ToDos" section title) exactly, for that connection; font-size raised
+     18px -> 20px, not all the way to .glabel's 23px — still a visually
+     distinct sub-level under it, not a duplicate of the parent heading. */
+  font-size: 20px;
   font-weight: 800;
-  color: var(--brand-blue);
+  color: var(--ink);
   letter-spacing: -.01em;
 }
 
@@ -4109,6 +4132,12 @@ body {
   display: flex;
   gap: 6px;
   white-space: nowrap;
+  /* 2026-12-27: used to sit vertically centered beside Search's own .band
+     title (no margin needed there); now it's the first thing inside
+     Search's featuresband-body, so it needs its own breathing room above
+     the searchbar below it. The only usage of this class in the app, so
+     safe to add directly here rather than a scoped override. */
+  margin-bottom: 10px;
 }
 
 .scopechips .chip.sel {

@@ -12652,3 +12652,82 @@ link is built only after the stack is proven on Add Contact.
   match-mode toggle) were deliberately left untouched — different concepts
   entirely, not status filters. `npx tsc --noEmit`/`npm run lint` both
   clean. No mockup — this is Main Screen's own established chip component.
+- **Search collapsed into the same accordion as Housekeeping; larger
+  fonts/chevrons everywhere that component appears; Sent/Received
+  subheadings bumped and recolored black; Counts becomes the real default
+  — migration 119, DRAFTED, NOT YET CONFIRMED RUN (2026-12-27).** Jim,
+  verifying the Housekeeping accordion/chip-color batches on a real
+  phone, with a side-by-side pasted screenshot of the two states: "I like
+  the idea of de-emphasizing all infrequently-used features. So, the
+  Search can follow the same expand-to-use as Housekeeping. The font size
+  for the titles of Search and Housekeeping can be larger... The
+  accordian up/down arrow/icon could be larger as well... I also raised
+  the font size and changed the color to black for the subheadings of
+  'Sent' and 'Received' - which visually connects them better to the
+  Requests heading... I have changed my mind. The summary 'Counts' view
+  should be the default for the app." Then, mid-turn, a further
+  generalization: "The up/down arrows and font sizes for Features could
+  follow the main page Search and Housekeeping" — the logo-header dark-
+  background question from the same message was explicitly deferred
+  ("that is being discussed internally - so, ignore that at this point"),
+  not touched.
+  **Search is now a collapsed-by-default disclosure**, the exact same
+  `.featuresband`/`.featuresband-toggle` shape Housekeeping's own
+  accordion (2026-12-26) already established — supersedes the always-
+  visible `.band` (Barnaby icon, "Search" `.glabel`, Text/Advanced scope
+  chips) + always-visible `.searchbar` outright. No Barnaby icon on the
+  collapsed pill, matching Housekeeping's own precedent and the pasted
+  mockup, which draws both as identical plain pills with no bird — not
+  literally instructed, flagged here rather than assumed uncontroversial;
+  the Barnaby content already seeded for `screen="main" section="search"`
+  (migrations 115/116) goes unread now, left in place, same as
+  Housekeeping's own now-orphaned seed. New `searchOpen` state
+  (`useState(false)`, no round-trip marker of its own, unlike
+  `housekeepingOpen`) — the accordion body renders whenever `searchOpen
+  || isSearching`, so an in-progress search's own field stays reachable to
+  change or clear (the one requirement the pre-accordion band's own header
+  comment already called out) without needing a separate persistence
+  mechanism: `isSearching` is already correctly reconstructed the instant
+  a round trip restores `searchText`/`searchScope` from their own existing
+  `MAIN_SEARCH_ROUNDTRIP_KEY`. Android's hardware back button (the
+  existing `nativeBack.ts` registry, already extended for Housekeeping)
+  now also closes Search's own manual toggle — only when doing so has a
+  visible effect (`searchOpen && !isSearching`, since `isSearching` alone
+  keeps the body shown regardless of `searchOpen`) — a reasoned extension
+  of the established pattern, not explicitly asked for this one control.
+  **Font sizes raised on the one shared `.featuresband-toggle`/
+  `.featuresband-chevron` rule itself** (13px/10px → 17px/15px) rather than
+  a Main-Screen-only override — per Jim's own mid-turn follow-up, this
+  also raises the "Features: Add, Edit or set defaults" disclosure on
+  Create Request/Create ToDo/Request Detail/ToDo Detail to match, since
+  all of them share this one CSS rule. New `.search-featuresband {
+  margin-top: 11px }` mirrors `.hk-featuresband`'s own gap-above fix from
+  the day before, now that Search needs the identical white-band
+  separation from whatever precedes it (ToDos' own subcard). `.subname`
+  ("Sent"/"Received") raised 18px → 20px and recolored from
+  `var(--brand-blue)` to `var(--ink)` — matching `.glabel`'s own color
+  exactly (the "Requests"/"ToDos" section titles), per Jim's own stated
+  reasoning, while staying short of `.glabel`'s 23px so it still reads as
+  a sub-level under it, not a duplicate.
+  **`profiles.main_screen_display`'s real default flips from 'details' to
+  'counts'** — migration 117 (2026-12-24) added the column NOT NULL
+  DEFAULT 'details', so every existing account already has an explicit,
+  non-null value today; changing only the column default (this file's own
+  usual non-destructive shape) would do nothing for anyone who already has
+  the column, which in practice is every real account right now, since
+  this feature is only a few days old and nobody has had reason to
+  deliberately pick 'details' over it. Migration 119 therefore also runs a
+  one-time `update ... set main_screen_display = 'counts' where
+  main_screen_display = 'details'` — a blanket reset of every row
+  currently at the old default, not scoped to "never touched it," since
+  there's no way to tell that apart from "deliberately chose 'details'"
+  once the column is NOT NULL; judged low-risk given the tiny real account
+  count and how recently this shipped, flagged in the migration's own
+  header/verify comments as a pattern to be more careful with on a setting
+  more people have actually made a real choice on. `MainScreen.tsx`'s own
+  client-side fallbacks (the `mainDisplayMode` lazy `useState` initializer
+  reading `localStorage`, and `loadPrefs()`'s `resolvedDisplayMode`
+  computation) both flip the same way — 'details' is now the one value
+  that has to be explicitly present; everything else reads as 'counts'.
+  `npx tsc --noEmit`/`npm run lint` both clean. No mockup file — Jim's own
+  pasted screenshot is the only reference.

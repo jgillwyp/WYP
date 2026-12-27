@@ -1810,8 +1810,13 @@ export default function MainScreen() {
   // 2026-12-24) — built from design/screens/WYP_main_screen_counts_palette1.html.
   // profiles.main_screen_display, a real account-level preference (Jim's
   // own choice, not sessionStorage like the filter chips above), read on
-  // the same loadPrefs() round trip. Defaults to 'details' — today's
-  // familiar Main Screen, unchanged for every account until it opts in.
+  // the same loadPrefs() round trip. Originally defaulted to 'details' —
+  // reversed 2026-12-27 (Jim, after living with it on a real phone: "I have
+  // changed my mind. The summary 'Counts' view should be the default for
+  // the app") — migration 119 flips the column's own default and backfills
+  // every account that was still sitting at the old one; 'details' is now
+  // the one value an account has to have actually chosen, everything else
+  // reads as 'counts'.
   // countsDrill is Counts mode's own "which single list is currently
   // shown" state (Jim's "the last Detail list," singular — never more
   // than one section drilled into at once); null means Level 1, the
@@ -1821,9 +1826,9 @@ export default function MainScreen() {
   // MAIN_COUNTS_DRILL_KEY) — a genuinely fresh visit still always starts
   // at Level 1, same as before this fix.
   const [mainDisplayMode, setMainDisplayModeState] = useState<'details' | 'counts'>(() =>
-    typeof window !== 'undefined' && window.localStorage.getItem(MAIN_DISPLAY_MODE_KEY) === 'counts'
-      ? 'counts'
-      : 'details'
+    typeof window !== 'undefined' && window.localStorage.getItem(MAIN_DISPLAY_MODE_KEY) === 'details'
+      ? 'details'
+      : 'counts'
   )
   const [countsDrill, setCountsDrill] = useState<null | 'sent' | 'received' | 'todo'>(readStoredCountsDrill)
   // Housekeeping's own collapsed/expanded state (2026-12-26) — always
@@ -1831,6 +1836,16 @@ export default function MainScreen() {
   // disclosure elsewhere), restored only across the one round trip to a
   // Housekeeping row's own destination and back (readStoredHkOpen).
   const [housekeepingOpen, setHousekeepingOpen] = useState(readStoredHkOpen)
+  // Search's own collapsed/expanded state (2026-12-27, Jim's own real-
+  // phone report: "the Search can follow the same expand-to-use as
+  // Housekeeping"). No round-trip marker of its own, unlike
+  // housekeepingOpen above — the box also auto-opens whenever isSearching
+  // is true (see its own render site below), and isSearching is already
+  // correctly reconstructed the instant a round trip restores searchText/
+  // searchScope from MAIN_SEARCH_ROUNDTRIP_KEY, so there's nothing extra
+  // to persist here for that case; a genuinely fresh visit with no active
+  // search still always starts collapsed.
+  const [searchOpen, setSearchOpen] = useState(false)
   // Scroll-into-view target for the Housekeeping accordion's own expanded
   // body (2026-12-27, owner-reported real-phone bug) — see the effect below
   // that uses it.
@@ -1903,7 +1918,9 @@ export default function MainScreen() {
       setTier(data?.tier === 'subscriber' ? 'subscriber' : 'free')
       setIsAdmin(data?.is_admin === true)
       {
-        const resolvedDisplayMode = data?.main_screen_display === 'counts' ? 'counts' : 'details'
+        // 2026-12-27: 'counts' is now the real default — only an account
+        // that explicitly has 'details' stored reads as 'details'.
+        const resolvedDisplayMode = data?.main_screen_display === 'details' ? 'details' : 'counts'
         setMainDisplayModeState(resolvedDisplayMode)
         window.localStorage.setItem(MAIN_DISPLAY_MODE_KEY, resolvedDisplayMode)
       }
@@ -1993,9 +2010,17 @@ export default function MainScreen() {
         setHousekeepingOpen(false)
         return true
       }
+      // Search's own equivalent (2026-12-27) — only claims the press when
+      // closing searchOpen actually has a visible effect: while isSearching
+      // is true the box stays open regardless (see its render site below),
+      // so toggling searchOpen off there would silently do nothing visible.
+      if (searchOpen && !isSearching) {
+        setSearchOpen(false)
+        return true
+      }
       return false
     })
-  }, [mainDisplayMode, countsDrill, housekeepingOpen])
+  }, [mainDisplayMode, countsDrill, housekeepingOpen, searchOpen, isSearching])
 
   // Owner-reported, real phone (2026-12-27): expanding Housekeeping the
   // first time in a session only painted its new content behind AppFooter
@@ -3421,46 +3446,58 @@ export default function MainScreen() {
               alongside .subbanner/.adslot, which stay pinned there — owner's
               explicit call: "subscription banner and ad stays pinned and
               only Search itself relocates"); now its own band inside .scroll,
-              right after ToDos, so it only costs space once someone has
-              actually scrolled down to it. Reordered ahead of Housekeeping
-              (2026-12-26, Jim's own mockup — "the modified presentation");
-              Housekeeping's own band is now below instead of above, and is
-              NOT hidden while isSearching — the field itself has to stay
-              reachable to change or clear what's typed.
-              The scope button is a real All/Date Range picker — Date Range
-              swaps the text field for paired From/To date fields, either
-              side alone a valid search. A Clear Search control appears next
-              to the field(s) whenever isSearching (a second one also lives
-              in each section's own "Search Results" notice above, on the
-              owner's own request — "having Clear Search in both places is
-              useful"); the text field also gets its own inline × once it
-              holds text. Clearing the text field to empty by hand
-              (backspace) exits automatically, with no separate step —
-              isSearching is derived, not a stored mode flag, so there is
-              nothing left to reset once the field itself is empty. The
-              voice-search icon is gone (2026-08-19, see VoiceSearchIcon's
-              own removal comment above) — was always decorative, and
-              dropping it also gives the scope select and field(s) more of
-              the line's width now that this band isn't squeezed into a
-              fixed-height footer strip either. Hidden entirely while
+              right after ToDos. Reordered ahead of Housekeeping (2026-12-26,
+              Jim's own mockup — "the modified presentation").
+              Collapsed-by-default disclosure, same shape as Housekeeping's
+              own below (2026-12-27, Jim, real phone: "I like the idea of
+              de-emphasizing all infrequently-used features. So, the Search
+              can follow the same expand-to-use as Housekeeping") —
+              supersedes the always-visible .band (Barnaby icon, "Search"
+              glabel, scope chips) + always-visible .searchbar with the same
+              plain bordered .featuresband-toggle Housekeeping uses. No
+              Barnaby here either, matching that same precedent and the
+              pasted mockup (which draws both Search and Housekeeping as
+              identical plain pills with no icon) — not literally
+              instructed, flagged in case Jim wants it kept; the Barnaby
+              content already seeded for screen="main" section="search"
+              (migrations 115/116) goes unread now, left in place rather
+              than deleted, same as Housekeeping's own now-orphaned seed.
+              Opens whenever searchOpen (the user's own manual toggle, no
+              persistence — see its own state comment above) OR isSearching
+              is true — the latter so an in-progress search's own field
+              stays reachable to change or clear, the one requirement this
+              band's own pre-accordion comment already called out, now
+              satisfied for free since isSearching is already correctly
+              restored by its own round-trip mechanism with no separate
+              open/closed marker needed.
+              The scope button is a real Text/Advanced picker. A Clear
+              Search control appears next to the field(s) whenever
+              isSearching (a second one also lives in each section's own
+              "Search Results" notice above, on the owner's own request —
+              "having Clear Search in both places is useful"); the text
+              field also gets its own inline × once it holds text. Clearing
+              the text field to empty by hand (backspace) exits
+              automatically, with no separate step — isSearching is
+              derived, not a stored mode flag, so there is nothing left to
+              reset once the field itself is empty. Hidden entirely while
               drilled into any one list (Counts mode, Level 2) — see
               isDrilling — so the drilled-in list really is the whole
               visible page; Close/Enter return here. */}
           {!isDrilling && (
-          <>
-          <div className="band">
-            <BarnabyIcon
-              state="neutral"
-              line1="Just look for keywords or date ranges."
-              line2="Or, find anything current or in history with Advanced Search."
-              screen="main"
-              section="search"
-              tier={tier}
-              size={56}
-              placement="right"
-            />
-            <span className="glabel">Search</span>
-            <span className="bandcluster">
+          <div className="featuresband search-featuresband">
+            <button
+              type="button"
+              className="featuresband-toggle"
+              aria-expanded={searchOpen || isSearching}
+              onClick={() => setSearchOpen((o) => !o)}
+            >
+              <span>Search</span>
+              <span className="featuresband-chevron" aria-hidden="true">
+                {(searchOpen || isSearching) ? '▲' : '▼'}
+              </span>
+            </button>
+            {(searchOpen || isSearching) && (
+            <div className="featuresband-body">
               <div className="scopechips" role="group" aria-label="Search scope">
                 {/* "Text" (renamed from "All," same plain search field) and
                     "Advanced" are the only two scopes now — a third, "Dates"
@@ -3486,57 +3523,57 @@ export default function MainScreen() {
                   Advanced
                 </button>
               </div>
-            </span>
-          </div>
 
-          <div className="searchbar sb">
-            {searchScope === 'advanced' ? (
-              <div className="fieldwrap">
-                <button className="btn-secondary" type="button" onClick={openAdvancedSearch}>
-                  Edit Advanced Filters
-                </button>
-              </div>
-            ) : (
-              <div className="fieldwrap">
-                <input
-                  className="field"
-                  type="text"
-                  placeholder="Search Would You Please"
-                  value={searchText}
-                  onChange={(e) => setSearchText(e.target.value)}
-                />
-                {searchText !== '' && (
-                  <button
-                    className="fclear"
-                    type="button"
-                    aria-label="Clear search text"
-                    onClick={() => setSearchText('')}
-                  >
-                    ×
-                  </button>
+              <div className="searchbar sb">
+                {searchScope === 'advanced' ? (
+                  <div className="fieldwrap">
+                    <button className="btn-secondary" type="button" onClick={openAdvancedSearch}>
+                      Edit Advanced Filters
+                    </button>
+                  </div>
+                ) : (
+                  <div className="fieldwrap">
+                    <input
+                      className="field"
+                      type="text"
+                      placeholder="Search Would You Please"
+                      value={searchText}
+                      onChange={(e) => setSearchText(e.target.value)}
+                    />
+                    {searchText !== '' && (
+                      <button
+                        className="fclear"
+                        type="button"
+                        aria-label="Clear search text"
+                        onClick={() => setSearchText('')}
+                      >
+                        ×
+                      </button>
+                    )}
+                  </div>
                 )}
-              </div>
-            )}
 
-            {/* Clear Search + the magnifying glass wrapped together as one
-                flex item (2026-11-15, owner-reported on a Dates search,
-                phone screenshot — the Dates scope itself is gone now,
-                2026-12-24, but the same wrap risk applies to the Text/
-                Advanced field+button pairing, so the fix stays). Previously
-                two separate .searchbar children, so a wrap could split them
-                — Clear Search staying on one line while only the icon
-                dropped to its own line below. Grouped, the pair can only
-                wrap as a unit. */}
-            <span className="searchbar-actions">
-              {isSearching && (
-                <button className="clearsearch" type="button" onClick={clearSearch}>
-                  Clear&nbsp;Search&nbsp;×
-                </button>
-              )}
-              <span className="iconbtn" role="button" tabIndex={0} aria-label="Search"><SearchIcon /></span>
-            </span>
+                {/* Clear Search + the magnifying glass wrapped together as
+                    one flex item (2026-11-15, owner-reported on a Dates
+                    search, phone screenshot — the Dates scope itself is
+                    gone now, 2026-12-24, but the same wrap risk applies to
+                    the Text/Advanced field+button pairing, so the fix
+                    stays). Previously two separate .searchbar children, so
+                    a wrap could split them — Clear Search staying on one
+                    line while only the icon dropped to its own line below.
+                    Grouped, the pair can only wrap as a unit. */}
+                <span className="searchbar-actions">
+                  {isSearching && (
+                    <button className="clearsearch" type="button" onClick={clearSearch}>
+                      Clear&nbsp;Search&nbsp;×
+                    </button>
+                  )}
+                  <span className="iconbtn" role="button" tabIndex={0} aria-label="Search"><SearchIcon /></span>
+                </span>
+              </div>
+            </div>
+            )}
           </div>
-          </>
           )}
 
           {/* ---------------------------------------------------------- Housekeeping
