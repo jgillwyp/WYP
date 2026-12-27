@@ -12690,3 +12690,67 @@ appending:**
   later review finds the widened disclosure insufficient on its own.
   `npx tsc --noEmit`/`npm run lint` both clean. No mockup — this family
   has none beyond the live `/terms`/Profile text itself.
+- **Standalone app icon redesigned for legibility at taskbar/Start-menu
+  size — black checkmark/message lines, rounder bubble, longer tail
+  (2026-12-27), no migration.** Jim: the icon "when... scaled down for the
+  start bar in Windows is not easily understood" — asked for a draft SVG
+  first (built at `docs/icon-logo-draft-2026-12-27.svg`, not wired in),
+  reviewed it, then: "Apply the new design to the standalone icon only —
+  roughly as in the screenshot." Scoped deliberately to the *standalone*
+  icon (Windows taskbar/Start, the PWA manifest, Android/iOS launcher
+  icons — anywhere the icon stands alone at a small size with no
+  surrounding header chrome) — the in-app header's own separate inline
+  `<svg>` (`WypHeader.tsx`) is untouched, confirmed via a direct question
+  first, since it already renders on the blue `.hdr` band with full-size
+  white lettering and reads fine there; nothing about that was reported
+  as a problem.
+  Three changes, applied identically to both of this app's two source
+  copies of the same artwork (`public/icons/icon-source.svg`, the PWA/
+  manifest source rasterized to `icon-192.png`/`icon-512.png`; and
+  `assets/icon.svg`, the Capacitor source `npm run cap:icons`/
+  `cap:icons:ios` read from — these two files have always been kept
+  byte-identical, confirmed by diff before editing either): (1) the
+  checkmark and the four "message text" line rectangles both recolored
+  from their old two different blues (`#1A3A75` dark navy, `#A7BCE8`
+  light periwinkle) to one `#1F2933` — this app's own existing "ink"
+  color, already used everywhere else in the app for "black" text/
+  headings, reused here rather than introducing a true `#000000` or any
+  new hex value; (2) the bubble's corner radius raised 24 -> 36, rounder
+  per Jim's own ask; (3) the tail redrawn to emerge right where the
+  rounded bottom-left corner would otherwise begin — no flat edge left
+  between them, which is the "shortened... on the bottom" half of Jim's
+  description — reaching both further down and further left than before,
+  past the bubble's own left edge entirely, for "a longer extension on
+  the bottom left." The new path was hand-derived from coordinates, not
+  visually test-rendered before Jim's own review (no SVG rasterizer
+  available in this sandbox to self-check) — he confirmed it read right
+  "roughly as in the screenshot" he'd pasted (the current in-app header,
+  used only as context for the blue/white presentation, not a shape
+  mockup of its own) before this was applied anywhere real.
+  Regenerated everywhere the icon actually ships, rather than just
+  editing the two source SVGs and leaving every derived asset stale:
+  `public/icons/icon-192.png`/`icon-512.png` via a one-off `sharp` script
+  (`node -e "..."`, not a committed script — no ImageMagick available in
+  this sandbox, unlike the manifest's own header comment, which still
+  describes the original ImageMagick-based generation; `sharp` was
+  already present in `node_modules` as a Next.js transitive dependency,
+  same precedent the 2026-11-15 sample-ad-icon resize already
+  established for using it directly via `require()` without being a
+  listed `package.json` dependency); the real Android launcher icons/
+  adaptive-icon layers and splash screens via `npm run cap:icons`; the
+  real iOS `AppIcon.appiconset`/`Splash.imageset` via `npm run
+  cap:icons:ios` — both commands ran cleanly against the already-
+  installed `capacitor-assets` CLI, no Xcode/Android Studio needed for
+  this part, unlike every other native-code change in this project's own
+  history. `favicon.ico` (the plain browser-tab icon, a leftover
+  create-next-app default never tied to this brandmark at all) was left
+  untouched — out of scope, since Jim's own complaint was specifically
+  about the installed-PWA taskbar/Start-menu icon, which is sourced from
+  the manifest icons, not the tab favicon. `npx tsc --noEmit`/`npm run
+  lint` both clean (no `.tsx`/`.ts` touched). **Still needed, same posture
+  as every other native-asset change in this project's history**: Jim's
+  own next `npx cap sync`/rebuild in Android Studio and Xcode to actually
+  pick up the regenerated native icon/splash files on a real device or
+  TestFlight build — the web-served manifest icons (`icon-192.png`/
+  `icon-512.png`) are live the moment this deploys, no rebuild needed for
+  those.

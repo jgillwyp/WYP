@@ -4,7 +4,7 @@ import type { MetadataRoute } from 'next'
 // auto-generates /manifest.webmanifest and its own <link rel="manifest">
 // tag, no manual <head> edit needed) — 2026-08-18, replacing Android
 // Chrome's own ad hoc install guess (a page-title-only shortcut with no
-// icon) with a real, deliberate one. See CLAUDE.md's Known gaps for the
+// icon) with a real, deliberate one. See docs/CLAUDE_history.md for the
 // full write-up: this was prompted by a live bug report (Chrome's "open
 // external app" dialog for an install neither the owner nor this codebase
 // had knowingly created) and is being shipped anyway, on purpose, because
@@ -19,8 +19,12 @@ import type { MetadataRoute } from 'next'
 // recentered on a full-bleed rounded-square background so it reads
 // cleanly as a standalone icon rather than a mark meant to sit on white.
 // Not extracted to a shared component — it's a static asset pipeline
-// (SVG -> PNG via ImageMagick at build time, not runtime), unlike the
-// inline JSX SVGs used elsewhere in this app.
+// (SVG -> PNG, rasterized by hand whenever icon-source.svg changes — not
+// at build time, not at runtime), unlike the inline JSX SVGs used
+// elsewhere in this app. Keep assets/icon.svg (the Capacitor/native-app
+// icon source, regenerated via `npm run cap:icons`/`cap:icons:ios`)
+// byte-identical to this file whenever either changes — see
+// docs/CLAUDE_history.md's 2026-12-27 icon-redesign entry.
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'Would You Please',
