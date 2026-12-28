@@ -2883,7 +2883,7 @@ export default function MainScreen() {
         <WypHeader />
 
         <div
-          className="scroll"
+          className={`scroll${isDrilling ? '' : ' scroll-fill'}`}
           ref={scrollRef}
           onScroll={(e) => window.sessionStorage.setItem(MAIN_SCROLL_KEY, String(e.currentTarget.scrollTop))}
         >
@@ -3492,6 +3492,7 @@ export default function MainScreen() {
               drilled into any one list (Counts mode, Level 2) — see
               isDrilling — so the drilled-in list really is the whole
               visible page; Close/Enter return here. */}
+          {!isDrilling && <div className="bandstrip" aria-hidden="true" />}
           {!isDrilling && (
           <div className="featuresband search-featuresband">
             <button
@@ -3726,7 +3727,9 @@ export default function MainScreen() {
           </div>
           )}
 
-          <div className="scroll-pad" />
+          {isDrilling
+            ? <div className="scroll-pad" />
+            : <div className="bandstrip bandstrip-fill" aria-hidden="true" />}
         </div>
 
         <AppFooter tier={tier} />

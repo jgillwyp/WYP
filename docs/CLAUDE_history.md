@@ -12889,3 +12889,10 @@ appending:**
   lower one also shows for Advanced searches; the sections still keep their
   status chips then. Fits beside the ToDos icons down to 360px and goes below
   them on anything narrower. §6.39 in `design/README.md`.
+- **Main Screen: grey strips set Search and Housekeeping apart (2026-12-28),
+  no migration.** Jim: they "currently appear to be an extension of the
+  ToDos." From Jim's marked-up screenshot: an empty strip in the header grey
+  above Search, and the same grey from below Housekeeping to the footer, each
+  with white around it. When the page is long enough to scroll, the bottom one
+  is a plain strip. `.scroll` becomes a flex column on this screen only
+  (`.scroll-fill`) so the bottom strip can grow. §6.51 in `design/README.md`.

@@ -2317,6 +2317,40 @@ body {
   margin-top: 11px;
 }
 
+/* Empty grey strips (§6.51) that set Search and Housekeeping apart from the
+   ToDos above them (2026-12-28, Jim's mockup). Same grey and rules as .band.
+   One sits above Search; the -fill one ends the page and takes up whatever
+   height is left, or shows as a plain strip when the page scrolls. */
+.bandstrip {
+  height: 19px;
+  margin-top: 11px;
+  background: var(--band);
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+
+.scroll-fill {
+  display: flex;
+  flex-direction: column;
+}
+
+.scroll-fill > * {
+  flex: 0 0 auto;
+}
+
+.scroll-fill > .bandstrip-fill {
+  flex: 1 0 19px;
+  height: auto;
+  margin-top: 0;
+  border-bottom: none;
+}
+
+/* Margins don't collapse in a flex column, so keep Search's own 14px gap
+   from becoming 25px. */
+.scroll-fill > .search-featuresband + .hk-featuresband {
+  margin-top: 0;
+}
+
 /* Housekeeping's own top row (2026-12-27) — tab chips on the left, Log Out
    on the right (reusing .bandcluster's own margin-left: auto, the same
    right-alignment convention every .band already uses), always shown
