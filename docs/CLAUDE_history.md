@@ -12795,3 +12795,12 @@ appending:**
   to match. Email logos (`public/email/`) are unchanged. The native apps load
   the live site, so they pick this up with no rebuild; the iPhone status bar
   area above the blue heading still needs a look on a real device.
+- **Thin white band above the blue heading in the installed desktop app
+  (2026-12-27), no migration.** Jim confirmed the blue heading, then: "In the
+  Windows presentation, the app heading and the browser heading are the same
+  color. A small white band above the heading for Windows-only would make it
+  look better." The installed app's title bar takes the manifest's
+  `theme_color`, the same `#2A5FC8` as `.hdr`. Added a 6px white top border
+  on `.hdr` under `display-mode: standalone` plus `hover: hover` and
+  `pointer: fine`. CSS cannot name Windows, so an installed copy on a Mac
+  gets the band too; phones, tablets and ordinary browser tabs do not.

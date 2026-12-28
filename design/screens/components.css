@@ -108,6 +108,16 @@ body {
   display: block;
 }
 
+/* Installed desktop app only (2026-12-27): its window title bar is the same
+   blue as the header (theme_color, app/manifest.ts), so a thin white band
+   keeps the two apart. The hover/pointer test leaves out phones and tablets;
+   display-mode leaves out ordinary browser tabs. */
+@media (display-mode: standalone) and (hover: hover) and (pointer: fine) {
+  .hdr {
+    border-top: 6px solid #fff;
+  }
+}
+
 /* Bubble outline: brand blue on a white page, white on the blue header. */
 .logo-outline {
   stroke: var(--brand-blue);
