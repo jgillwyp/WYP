@@ -94,7 +94,7 @@ body {
   align-items: center;
   gap: 11px;
   padding: 13px var(--pad) 12px;
-  background: #fff;
+  background: var(--brand-blue);
 }
 
 .logo {
@@ -106,6 +106,22 @@ body {
   height: 40px;
   width: auto;
   display: block;
+}
+
+/* Bubble outline: brand blue on a white page, white on the blue header. */
+.logo-outline {
+  stroke: var(--brand-blue);
+  stroke-width: 11;
+}
+
+.hdr .logo-outline {
+  stroke: #fff;
+  stroke-width: 4;
+}
+
+.hdr .logo:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
 }
 
 .brand {
@@ -121,14 +137,14 @@ body {
 .word {
   font-size: 23px;
   font-weight: 800;
-  color: var(--brand-blue);
+  color: #fff;
   letter-spacing: -.01em;
 }
 
 .tag {
   font-size: 13.5px;
   font-weight: 600;
-  color: var(--ink-soft);
+  color: #fff;
   margin-top: 1px;
 }
 
@@ -1019,6 +1035,25 @@ body {
   height: 22px;
   display: block;
 }
+
+/* On the blue header (§6.8) the default grey/blue icon states disappear. */
+.hdr .iconbtn {
+  color: #fff;
+}
+
+.hdr .iconbtn:hover {
+  background: rgba(255, 255, 255, .16);
+  color: #fff;
+}
+
+.hdr .iconbtn:active {
+  background: rgba(255, 255, 255, .28);
+}
+
+.hdr .iconbtn:focus-visible {
+  outline-color: #fff;
+}
+
 
 /* ============================================================================
    MODAL DIALOG FRAME (§6.12)

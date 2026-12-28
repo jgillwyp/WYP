@@ -12776,3 +12776,22 @@ appending:**
   only. The in-app header logo is unchanged. Native apps still need
   `npx cap sync` and a rebuild; an installed PWA may need one reinstall.
   **Lesson: render an icon at 16-48px before shipping it.**
+- **In-app heading turned blue, with the new logo and white lettering
+  (2026-12-27), no migration.** After confirming the taskbar icon, Jim: "the
+  app page heading is not updated to the new icon or the previously attempted
+  blue background." No commit had ever contained a blue `.hdr`; the first
+  2026-12-27 icon entry above is wrong where it says the header "already
+  renders on the blue `.hdr` band". Shown the current heading beside a white
+  and a blue option, he chose: "use the blue heading with the new logo and
+  white lettering."
+  The mark is now one component, `WypLogo.tsx`, used by both `WypHeader.tsx`
+  and `LandingPage.tsx` (which had carried its own copy); its bubble outline
+  is CSS (`.logo-outline`): blue on white, white inside `.hdr`. `.iconbtn`
+  is white inside `.hdr`, since its gray/blue states vanish on blue. An
+  `@media print` override restores blue-on-white, because browsers drop
+  background colors by default and white lettering would print invisibly.
+  The public landing page keeps its white top bar and gets the new logo only.
+  All `design/screens/` mockups with a heading, and `components.css`, updated
+  to match. Email logos (`public/email/`) are unchanged. The native apps load
+  the live site, so they pick this up with no rebuild; the iPhone status bar
+  area above the blue heading still needs a look on a real device.
