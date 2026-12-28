@@ -67,6 +67,9 @@
   top: 0;
   background: #fff;
   z-index: 10;
+  /* Clears the phone's clock and status icons in the native apps, as .hdr
+     does (globals.css); 0 wherever there is no inset (2026-12-27). */
+  padding-top: env(safe-area-inset-top);
 }
 .wyp-landing .topbar .wrap {
   display: flex;
@@ -402,4 +405,4 @@
 
 /* /#text-messages jump: keep the section heading clear of the sticky
    .topbar instead of scrolling it underneath (2026-12-02). */
-.wyp-landing #text-messages { scroll-margin-top: 70px; }
+.wyp-landing #text-messages { scroll-margin-top: calc(70px + env(safe-area-inset-top)); }

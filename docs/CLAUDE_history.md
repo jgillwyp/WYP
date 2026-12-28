@@ -12821,3 +12821,13 @@ appending:**
   --force`**: it is what proposes that kind of downgrade. Verified: tsc,
   lint, an .xlsx write/read round trip, and a nodemailer send to a local
   stub SMTP server.
+- **Landing page clears the phone's status bar; iOS build number 3 -> 4
+  (2026-12-27), no migration.** While testing the Android app on the API 37
+  emulator, the clock and status icons sat on top of the landing page's logo:
+  its `.topbar` never got the `env(safe-area-inset-top)` padding `.hdr` has.
+  Added there, and to the `#text-messages` scroll margin. Jim approved the
+  fix, and the `CURRENT_PROJECT_VERSION` bump needed before the next TestFlight
+  archive (build 3 is already uploaded; this one carries the new app icon).
+  Also found: Android Studio's "JimPhone" emulator (Android 11, WebView 83)
+  never gets past "Loading…", because Next.js needs Chrome 111+. That is the
+  emulator, not the app; use the API 37 one.
