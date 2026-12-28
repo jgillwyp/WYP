@@ -12804,3 +12804,20 @@ appending:**
   on `.hdr` under `display-mode: standalone` plus `hover: hover` and
   `pointer: fine`. CSS cannot name Windows, so an installed copy on a Mac
   gets the band too; phones, tablets and ordinary browser tabs do not.
+- **Package versions settled: Next.js security upgrade kept, exceljs
+  downgrade undone (2026-12-27), no migration.** `package.json`/
+  `package-lock.json` had carried uncommitted changes since 2026-12-01,
+  consistent with an `npm audit fix --force` (origin not confirmed), so
+  local testing ran on different versions than the live site. Jim: "sort out
+  the package changes." `npm audit` reports critical advisories against the
+  committed `next` 16.2.12, including remote code execution in the Image
+  Optimization API; 16.4.6 is outside the affected range. Decided: `next`
+  and `eslint-config-next` pinned to 16.4.6; `nodemailer` ^10.6.2 kept (only
+  listed breaking change is Node 20+); `@capacitor/assets` ^4.0.0 kept
+  (built the 2026-12-27 icons); `exceljs` restored to ^4.4.0, its newest
+  release. Audit still flags exceljs through `unzipper`/`uuid`; its only
+  suggested fix is a downgrade to 1.7.0. The flagged unzip code is for
+  reading files, and this app only writes .xlsx. **Do not run `npm audit fix
+  --force`**: it is what proposes that kind of downgrade. Verified: tsc,
+  lint, an .xlsx write/read round trip, and a nodemailer send to a local
+  stub SMTP server.
