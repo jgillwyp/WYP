@@ -12880,3 +12880,12 @@ appending:**
   letter-spacing fixes of 2026-08-22 are untouched. `EMAIL_LOGO_PATH` went
   from `?v=2` to `?v=3` so mail programs fetch the new picture. The `-dark`
   pair is not used by any code and still shows the old mark.
+- **Search Results notice redesigned (2026-12-27), no migration.** Jim: "I
+  know what to look for and sometimes don't notice the wording," then, on a
+  white-box draft, "the white background looks too much like a text entry box
+  ... a button would look better than a 'text-x'." Built from Jim's mockup: blue
+  "Search Results" with a magnifier and a Clear Search button in each section,
+  and "Search Results above" with the same button beside Text/Advanced. The
+  lower one also shows for Advanced searches; the sections still keep their
+  status chips then. Fits beside the ToDos icons down to 360px and goes below
+  them on anything narrower. §6.39 in `design/README.md`.

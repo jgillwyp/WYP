@@ -193,6 +193,26 @@ from <code>app/globals.css</code>; if the two ever disagree, globals.css wins.</
   </div>
 </div>
 
+<h2>Search Results notice (&sect;6.39)</h2>
+<div class="card">
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(290px,1fr));">
+    <div class="cell">
+      <div style="display:flex;align-items:center;gap:10px;background:var(--strip);padding:8px 12px;border-radius:8px;">
+        <span style="display:inline-flex;align-items:center;gap:7px;font-size:16px;font-weight:700;color:var(--brand-blue);white-space:nowrap;"><svg width="17" height="17" viewBox="0 0 48 48" fill="none" aria-hidden="true"><circle cx="20" cy="20" r="14" stroke="currentColor" stroke-width="5"/><line x1="30" y1="30" x2="44" y2="44" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg>Search Results</span>
+        <button class="btn-secondary" type="button" style="background:#fff;">Clear Search</button></div>
+      <p class="name">.searchresultsrow &mdash; in a section</p>
+      <p class="use">Replaces the status chips during a Text search. No box around the words: a white box reads as a text field.</p>
+    </div>
+    <div class="cell">
+      <div style="display:flex;align-items:center;gap:10px;background:var(--strip);padding:8px 12px;border-radius:8px;">
+        <span style="display:inline-flex;align-items:center;gap:7px;font-size:14px;font-weight:700;color:var(--brand-blue);white-space:nowrap;">Search Results above</span>
+        <button class="btn-secondary" type="button" style="background:#fff;">Clear Search</button></div>
+      <p class="name">.searchtop .searchresultsrow &mdash; in the Search panel</p>
+      <p class="use">Beside Text / Advanced during any search. Takes its own line on a phone.</p>
+    </div>
+  </div>
+</div>
+
 <h2>When a variant screen is warranted</h2>
 <div class="rulebox">
   <p><b>Control state &rarr; this page.</b> A button that is locked, a field that is read-only, a

@@ -79,7 +79,7 @@ import { unregisterThisDevice } from '@/lib/pushNotifications'
  *   automatically included and tagged with a small "Archived" badge next to
  *   the row's icons, rather than needing a separate opt-in ("at this
  *   point... maybe an 'Advanced' search option can be offered later," owner);
- *   and a "Clear Search ×" control appears next to the field(s) as one
+ *   and a "Clear Search" button appears next to the field(s) as one
  *   reliable, always-visible way out regardless of scope, alongside the text
  *   field's own inline × once it holds a value.
  * - **Date Range scope removed, 2026-12-24** — superseding the paragraph
@@ -2946,10 +2946,8 @@ export default function MainScreen() {
               )}
               {isSearching && searchScope !== 'advanced' ? (
                 <div className="chips searchresultsrow">
-                  <span className="searchnotice">Search Results</span>
-                  <button className="clearsearch" type="button" onClick={clearSearch}>
-                    Clear&nbsp;Search&nbsp;×
-                  </button>
+                  <span className="searchnotice"><SearchIcon />Search Results</span>
+                  <button className="btn-secondary" type="button" onClick={clearSearch}>Clear Search</button>
                 </div>
               ) : sentShowingSummary ? (
                 <div className="chips">
@@ -3127,10 +3125,8 @@ export default function MainScreen() {
               )}
               {isSearching && searchScope !== 'advanced' ? (
                 <div className="chips searchresultsrow">
-                  <span className="searchnotice">Search Results</span>
-                  <button className="clearsearch" type="button" onClick={clearSearch}>
-                    Clear&nbsp;Search&nbsp;×
-                  </button>
+                  <span className="searchnotice"><SearchIcon />Search Results</span>
+                  <button className="btn-secondary" type="button" onClick={clearSearch}>Clear Search</button>
                 </div>
               ) : receivedShowingSummary ? (
                 <div className="chips">
@@ -3298,10 +3294,8 @@ export default function MainScreen() {
               )}
               {isSearching && searchScope !== 'advanced' ? (
                 <div className="chips searchresultsrow">
-                  <span className="searchnotice">Search Results</span>
-                  <button className="clearsearch" type="button" onClick={clearSearch}>
-                    Clear&nbsp;Search&nbsp;×
-                  </button>
+                  <span className="searchnotice"><SearchIcon />Search Results</span>
+                  <button className="btn-secondary" type="button" onClick={clearSearch}>Clear Search</button>
                 </div>
               ) : todoShowingSummary ? (
                 <div className="chips">
@@ -3513,6 +3507,7 @@ export default function MainScreen() {
             </button>
             {(searchOpen || isSearching) && (
             <div className="featuresband-body" ref={searchBodyRef}>
+              <div className="searchtop">
               <div className="scopechips" role="group" aria-label="Search scope">
                 {/* "Text" (renamed from "All," same plain search field) and
                     "Advanced" are the only two scopes now — a third, "Dates"
@@ -3537,6 +3532,15 @@ export default function MainScreen() {
                 >
                   Advanced
                 </button>
+              </div>
+              {/* Shown for Advanced searches too, where the sections above
+                  keep their status chips and show no notice of their own. */}
+              {isSearching && (
+                <div className="searchresultsrow">
+                  <span className="searchnotice">Search Results above</span>
+                  <button className="btn-secondary" type="button" onClick={clearSearch}>Clear Search</button>
+                </div>
+              )}
               </div>
 
               <div className="searchbar sb">
@@ -3568,21 +3572,8 @@ export default function MainScreen() {
                   </div>
                 )}
 
-                {/* Clear Search + the magnifying glass wrapped together as
-                    one flex item (2026-11-15, owner-reported on a Dates
-                    search, phone screenshot — the Dates scope itself is
-                    gone now, 2026-12-24, but the same wrap risk applies to
-                    the Text/Advanced field+button pairing, so the fix
-                    stays). Previously two separate .searchbar children, so
-                    a wrap could split them — Clear Search staying on one
-                    line while only the icon dropped to its own line below.
-                    Grouped, the pair can only wrap as a unit. */}
+                {/* Clear Search moved up beside the scope chips, 2026-12-27. */}
                 <span className="searchbar-actions">
-                  {isSearching && (
-                    <button className="clearsearch" type="button" onClick={clearSearch}>
-                      Clear&nbsp;Search&nbsp;×
-                    </button>
-                  )}
                   <span className="iconbtn" role="button" tabIndex={0} aria-label="Search"><SearchIcon /></span>
                 </span>
               </div>

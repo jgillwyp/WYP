@@ -4324,13 +4324,6 @@ body {
   outline: none;
 }
 
-/* Clear Search + the magnifying glass, grouped as one flex item inside
-   .searchbar (2026-11-15) — see MainScreen.tsx's own comment above this
-   markup for the real bug this fixes (a Dates search could wrap the icon
-   alone, leaving Clear Search squeezed onto the FROM/TO line and
-   truncating a date). flex:0 0 auto so the pair never stretches; keeping
-   them in one nested flex container means the parent .searchbar can only
-   wrap them together, never split between lines. */
 .searchbar-actions {
   display: flex;
   align-items: center;
@@ -4338,51 +4331,118 @@ body {
   flex: 0 0 auto;
 }
 
-/* Clear Search — always-visible exit from Search Results mode, next to the
-   field(s) regardless of scope (the text field's own .fclear × is a second,
-   narrower shortcut only available in the "All" scope). */
-.clearsearch {
-  flex: 0 0 auto;
-  font: inherit;
-  font-size: 13px;
+/* "Search Results" notice + Clear Search button (§6.39). Replaces a section's
+   status chips during a Text search, and sits beside the scope chips in the
+   Search panel during any search. Redesigned 2026-12-27 from Jim's mockup: the
+   old small grey caps were easy to miss. The words have no box of their own,
+   because a white box here reads as a text field. */
+.searchresultsrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.searchnotice {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 16px;
   font-weight: 700;
   color: var(--brand-blue);
-  background: none;
-  border: none;
-  padding: 4px 2px;
-  cursor: pointer;
   white-space: nowrap;
 }
 
-.clearsearch:active {
-  color: var(--alert-red);
+.searchnotice svg {
+  flex: 0 0 auto;
+  width: 17px;
+  height: 17px;
 }
 
-/* "Search Results" notice — replaces the status chips (Open/Overdue/Done)
-   while any search criteria is active, since they'd otherwise still narrow
-   an already-narrowed result set (see matchesStatusFilter's own bypass in
-   MainScreen.tsx). Sits in the same .chips slot, same vertical rhythm, but
-   plain text — not a control. */
-.searchnotice {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--ink-soft);
-  text-transform: uppercase;
-  letter-spacing: .02em;
+.searchnotice svg * {
+  stroke-width: 5; /* SearchIcon's own 2.5 is too faint at this size */
 }
 
-/* Spreads "Search Results" and "Clear Search ×" to opposite ends of the
-   .chips row (2026-08-19, owner: avoids having to return to the bottom of
-   the screen to clear — a second Clear Search, alongside the one on the
-   Search band itself, "having Clear Search in both places is useful"). */
-.searchresultsrow {
+.searchresultsrow .btn-secondary {
+  background: #fff;
+}
+
+.searchresultsrow .btn-secondary:active {
+  background: var(--focus-tint);
+}
+
+/* Beats .todos-head .chips' display:block, so the row stays in one piece
+   beside the floated Print/Calendar icons. */
+.subhead.todos-head .searchresultsrow {
+  display: flex;
+  flex-wrap: nowrap;
+  min-height: 40px;
+}
+
+/* Tightened so the ToDos row still fits beside its icons on a phone. Below
+   360px it goes under them instead (clear: both). */
+@media (max-width: 413px) {
+  .chips.searchresultsrow {
+    gap: 8px;
+  }
+
+  .chips.searchresultsrow .searchnotice {
+    gap: 6px;
+    font-size: 15px;
+  }
+
+  .chips.searchresultsrow .btn-secondary {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  .subhead.todos-head .subicons:has(+ .searchresultsrow) {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 389px) {
+  .chips.searchresultsrow {
+    gap: 6px;
+  }
+
+  .chips.searchresultsrow .searchnotice {
+    gap: 5px;
+    font-size: 14px;
+  }
+
+  .chips.searchresultsrow .searchnotice svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .chips.searchresultsrow .btn-secondary {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+}
+
+@media (max-width: 359px) {
+  .subhead.todos-head .searchresultsrow {
+    clear: both;
+  }
+}
+
+/* Scope chips left, notice right; the notice takes its own line on a phone. */
+.searchtop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  width: 100%;
+  gap: 8px 10px;
+  margin-bottom: 10px;
 }
 
-.searchresultsrow .clearsearch {
-  text-transform: none;
-  letter-spacing: normal;
+.searchtop .scopechips {
+  margin-bottom: 0;
+}
+
+.searchtop .searchnotice {
+  font-size: 14px;
 }
 
 /* Voice dictation mic button (2026-08-19, §6.4x PROPOSED) — subscriber-only
