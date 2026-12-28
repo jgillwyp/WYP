@@ -12,8 +12,7 @@ import type { MetadataRoute } from 'next'
 // better first impression than Chrome's own guess.
 //
 // icons/icon-192.png and icons/icon-512.png (app/../public/icons/) are
-// rasterized from icons/icon-source.svg, itself a recolored, padded
-// (roughly 66%-of-canvas safe zone, matching maskable-icon guidance)
+// rasterized from icons/icon-source.svg, a recolored, simplified
 // version of the existing "checked request" brandmark already used in
 // LandingPage.tsx's header — same shape, same brand blue (#2A5FC8),
 // recentered on a full-bleed rounded-square background so it reads
@@ -21,10 +20,15 @@ import type { MetadataRoute } from 'next'
 // Not extracted to a shared component — it's a static asset pipeline
 // (SVG -> PNG, rasterized by hand whenever icon-source.svg changes — not
 // at build time, not at runtime), unlike the inline JSX SVGs used
-// elsewhere in this app. Keep assets/icon.svg (the Capacitor/native-app
-// icon source, regenerated via `npm run cap:icons`/`cap:icons:ios`)
-// byte-identical to this file whenever either changes — see
-// docs/CLAUDE_history.md's 2026-12-27 icon-redesign entry.
+// elsewhere in this app.
+//
+// The same artwork exists at four paddings; change all four together:
+//   public/icons/icon-source.svg           large, purpose "any"
+//   public/icons/icon-maskable-source.svg  inside the maskable safe circle
+//   assets/icon.svg                        Android + splash (circle-crop safe)
+//   assets/ios/icon.svg                    large, full-bleed, iOS app icon
+// Then rerun `npm run cap:icons` and `cap:icons:ios`. See
+// docs/CLAUDE_history.md's 2026-12-27 icon entries.
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'Would You Please',
@@ -37,7 +41,7 @@ export default function manifest(): MetadataRoute.Manifest {
     icons: [
       { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
       { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-      { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      { src: '/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
   }
 }

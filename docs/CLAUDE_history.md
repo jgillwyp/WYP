@@ -12754,3 +12754,25 @@ appending:**
   TestFlight build — the web-served manifest icons (`icon-192.png`/
   `icon-512.png`) are live the moment this deploys, no rebuild needed for
   those.
+- **Standalone app icon corrected — tail actually visible, artwork larger,
+  three thicker lines (2026-12-27), no migration.** Follow-up to the
+  redesign entry just above. Jim reported the taskbar icon "still wrong"
+  after reinstalling. This was first misdiagnosed as a Chrome/Windows icon
+  cache problem; inspecting the installed `.ico` showed Windows already had
+  the new artwork, and the artwork itself was at fault: (1) the bubble path
+  kept its 11-unit `#2A5FC8` stroke, the same blue as the background, which
+  covered nearly all of the redrawn tail (that entry notes the path was
+  never test-rendered); (2) the drawing filled only about 60% of the
+  canvas, so four thin lines blurred to gray at 16-24px. Jim was shown the
+  current icon beside two drafts at real taskbar sizes and chose: "use the
+  larger icon with three thicker lines."
+  The bubble's stroke is now white. Because the larger drawing would lose
+  its tail tip to a circular crop, the single shared source became four
+  paddings of the same artwork, listed in `app/manifest.ts`'s header
+  comment; this supersedes the "keep both SVGs byte-identical" rule. New:
+  `public/icons/icon-maskable-source.svg` / `icon-maskable-512.png` (the
+  manifest's `maskable` entry) and `assets/ios/icon.svg`, which
+  `capacitor-assets` applies after `assets/icon.svg` for the iOS app icon
+  only. The in-app header logo is unchanged. Native apps still need
+  `npx cap sync` and a rebuild; an installed PWA may need one reinstall.
+  **Lesson: render an icon at 16-48px before shipping it.**
