@@ -280,6 +280,32 @@ export default function PWAProvider({ children }: { children: React.ReactNode })
     }
   }, [])
 
+  // iPhone app only (2026-12-27, owner-reported on an iPhone 14): the
+  // native shell's contentInset 'automatic' sometimes places the page below
+  // the status bar itself and sometimes doesn't, while iOS reports the same
+  // safe-area inset either way. When the page is already shorter than the
+  // screen by at least that inset, the room has been made, so --safe-top
+  // (globals.css) goes to 0. Otherwise nothing changes and the CSS padding
+  // keeps the header clear. Rechecked on resize, since the native layout
+  // can settle after this first runs.
+  useEffect(() => {
+    if (Capacitor.getPlatform() !== 'ios') return
+    function check() {
+      const probe = document.createElement('div')
+      probe.style.cssText = 'position:fixed;visibility:hidden;height:env(safe-area-inset-top, 0px)'
+      document.body.appendChild(probe)
+      const inset = probe.getBoundingClientRect().height
+      probe.remove()
+      if (inset > 0 && window.innerHeight <= window.screen.height - inset) {
+        document.documentElement.dataset.nativeInset = ''
+        window.removeEventListener('resize', check)
+      }
+    }
+    check()
+    window.addEventListener('resize', check)
+    return () => window.removeEventListener('resize', check)
+  }, [])
+
   // Default standalone-window width (2026-08-18, owner-reported) — the
   // manifest itself has no field for a preferred launch size (confirmed via
   // web.dev's own PWA documentation: "There is no way to define your PWA's

@@ -12840,3 +12840,15 @@ appending:**
   release key is needed before a wider or Play Store launch. The file
   contains the Firebase client settings from `google-services.json`, as any
   push-capable APK must; the JSON file itself stays out of git.
+- **iPhone app: no double room for the clock above the header (2026-12-27),
+  no migration.** Jim, on the new TestFlight build: "on the iPhone 14 I use,
+  the logo header does not need the extra header room for the clock etc - the
+  clock etc is displayed in its own white band above the WYP header." Two
+  mechanisms were stacking: native `ios.contentInset: 'automatic'`
+  (2026-10-28) and the `env(safe-area-inset-top)` padding added the next day
+  because the native one "wasn't reliably enough". Removing either outright
+  risks the original overlap, so `PWAProvider` now checks, on iOS native only,
+  whether the page is already shorter than the screen by at least the inset,
+  and if so sets `data-native-inset`, which zeroes the new `--safe-top`
+  variable. All top-inset CSS now goes through `--safe-top`. If the check
+  doesn't match, nothing changes. Web-only, so no rebuild.
