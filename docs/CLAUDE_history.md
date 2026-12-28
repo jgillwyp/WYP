@@ -12873,3 +12873,10 @@ appending:**
   page down, so on iOS native `.hdr` now draws the same band (a white
   `border-top` of `--safe-top`) when it doesn't. All blue would have needed
   `ios.contentInset: 'never'` and a new TestFlight build. Android unchanged.
+- **Email logo uses the new mark (2026-12-27), no migration.** Jim: "yes,
+  update the email logo." `public/email/wyp-logo-horizontal-light.svg`/`.png`
+  now carry the same bubble-and-check as `WypLogo.tsx`. Same 900x220 canvas,
+  and the PNG keeps the old file's lettering pixel for pixel, so the
+  letter-spacing fixes of 2026-08-22 are untouched. `EMAIL_LOGO_PATH` went
+  from `?v=2` to `?v=3` so mail programs fetch the new picture. The `-dark`
+  pair is not used by any code and still shows the old mark.

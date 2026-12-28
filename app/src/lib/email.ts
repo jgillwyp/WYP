@@ -157,7 +157,7 @@ const EMAIL_INK = '#1F2933'
 // all three shipped in the same file, a stale deploy can't explain a partial
 // result, but a stale cached image can. Bump the version number any time
 // this PNG's pixel content changes; a new query string is a new cache key.
-const EMAIL_LOGO_PATH = '/email/wyp-logo-horizontal-light.png?v=2'
+const EMAIL_LOGO_PATH = '/email/wyp-logo-horizontal-light.png?v=3'
 
 // Root-caused 2026-08-22, from Jim's own Outlook Web screenshot showing a
 // broken-image icon in the header band: wouldyouplease.com (the bare apex
