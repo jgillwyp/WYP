@@ -12852,3 +12852,15 @@ appending:**
   and if so sets `data-native-inset`, which zeroes the new `--safe-top`
   variable. All top-inset CSS now goes through `--safe-top`. If the check
   doesn't match, nothing changes. Web-only, so no rebuild.
+- **iPhone header spacing now follows the native shell as it changes
+  (2026-12-27), no migration.** Follow-up to the entry above. Jim: "it all
+  worked until I walked back up through screens - the second and subsequent
+  presentations have the extra blue space." His screenshots (430x932 screen)
+  show the shell switching mid-session: first the page fills the display with
+  the clock on the blue header; later the page sits below a white band, about
+  59px shorter, with the CSS room still added. The first version checked once
+  and on `resize`, and missed it. `PWAProvider` now watches a hidden `100dvh`
+  element with a `ResizeObserver` and turns `data-native-inset` on and off.
+  The two looks (clock on blue, clock on white) can still alternate, because
+  the shell decides that; `ios.contentInset: 'never'` should make it constant
+  but needs a new TestFlight build. Not done.

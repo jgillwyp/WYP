@@ -280,30 +280,39 @@ export default function PWAProvider({ children }: { children: React.ReactNode })
     }
   }, [])
 
-  // iPhone app only (2026-12-27, owner-reported on an iPhone 14): the
-  // native shell's contentInset 'automatic' sometimes places the page below
-  // the status bar itself and sometimes doesn't, while iOS reports the same
-  // safe-area inset either way. When the page is already shorter than the
-  // screen by at least that inset, the room has been made, so --safe-top
-  // (globals.css) goes to 0. Otherwise nothing changes and the CSS padding
-  // keeps the header clear. Rechecked on resize, since the native layout
-  // can settle after this first runs.
+  // iPhone app only (2026-12-27, owner-reported with screenshots): the
+  // native shell's contentInset 'automatic' switches while the app is in
+  // use. On the first screen the page fills the display and must clear the
+  // status bar itself; after moving between screens the shell can push the
+  // page down below the status bar, while iOS still reports the same
+  // safe-area inset, so the header left that room twice. The page gets
+  // shorter by the inset when that happens, so compare its height with the
+  // screen's and set --safe-top (globals.css) to match, both ways. Observed
+  // rather than checked on 'resize': the first version did that and missed
+  // the switch on a real iPhone.
   useEffect(() => {
     if (Capacitor.getPlatform() !== 'ios') return
+    const page = document.createElement('div')
+    page.style.cssText = 'position:fixed;top:0;left:0;width:0;height:100dvh;visibility:hidden;pointer-events:none'
+    const inset = document.createElement('div')
+    inset.style.cssText = 'position:fixed;top:0;left:0;width:0;height:env(safe-area-inset-top, 0px);visibility:hidden;pointer-events:none'
+    document.body.append(page, inset)
     function check() {
-      const probe = document.createElement('div')
-      probe.style.cssText = 'position:fixed;visibility:hidden;height:env(safe-area-inset-top, 0px)'
-      document.body.appendChild(probe)
-      const inset = probe.getBoundingClientRect().height
-      probe.remove()
-      if (inset > 0 && window.innerHeight <= window.screen.height - inset) {
-        document.documentElement.dataset.nativeInset = ''
-        window.removeEventListener('resize', check)
-      }
+      const insetHeight = inset.getBoundingClientRect().height
+      const pageHeight = page.getBoundingClientRect().height
+      // 1px of slack for fractional heights.
+      const shellMadeRoom = insetHeight > 0 && pageHeight <= window.screen.height - insetHeight + 1
+      document.documentElement.toggleAttribute('data-native-inset', shellMadeRoom)
     }
     check()
-    window.addEventListener('resize', check)
-    return () => window.removeEventListener('resize', check)
+    const observer = new ResizeObserver(check)
+    observer.observe(page)
+    observer.observe(inset)
+    return () => {
+      observer.disconnect()
+      page.remove()
+      inset.remove()
+    }
   }, [])
 
   // Default standalone-window width (2026-08-18, owner-reported) — the
