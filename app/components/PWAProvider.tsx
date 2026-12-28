@@ -292,6 +292,7 @@ export default function PWAProvider({ children }: { children: React.ReactNode })
   // the switch on a real iPhone.
   useEffect(() => {
     if (Capacitor.getPlatform() !== 'ios') return
+    document.documentElement.toggleAttribute('data-native-ios', true)
     const page = document.createElement('div')
     page.style.cssText = 'position:fixed;top:0;left:0;width:0;height:100dvh;visibility:hidden;pointer-events:none'
     const inset = document.createElement('div')

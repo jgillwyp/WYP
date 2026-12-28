@@ -166,6 +166,16 @@ body {
   }
 }
 
+/* iPhone app (data-native-ios, set by PWAProvider): the native shell
+   sometimes shows the clock in a white band above the page and sometimes
+   lets the page fill the display. Drawing the clock's room as the same
+   white band makes the two look identical; --safe-top is 0 when the shell
+   has already drawn it. */
+:root[data-native-ios] .hdr {
+  border-top: var(--safe-top) solid #fff;
+  padding-top: 13px;
+}
+
 /* Bubble outline: brand blue on a white page, white on the blue header. */
 .logo-outline {
   stroke: var(--brand-blue);

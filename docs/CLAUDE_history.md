@@ -12864,3 +12864,12 @@ appending:**
   The two looks (clock on blue, clock on white) can still alternate, because
   the shell decides that; `ios.contentInset: 'never'` should make it constant
   but needs a new TestFlight build. Not done.
+- **iPhone app: the clock is always in a white band (2026-12-27), no
+  migration.** With the double room fixed, the clock still sat on blue on some
+  screens and white on others. Jim: "it would be worthwhile to make it
+  consistent with the white space at the top or with it all blue. there is no
+  apparent reason (from a user's perspective for the 'switch' in how it
+  looks." Chose white: the shell already draws a white band when it pushes the
+  page down, so on iOS native `.hdr` now draws the same band (a white
+  `border-top` of `--safe-top`) when it doesn't. All blue would have needed
+  `ios.contentInset: 'never'` and a new TestFlight build. Android unchanged.
