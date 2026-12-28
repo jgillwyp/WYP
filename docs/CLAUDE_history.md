@@ -12831,3 +12831,12 @@ appending:**
   Also found: Android Studio's "JimPhone" emulator (Android 11, WebView 83)
   never gets past "Loading…", because Next.js needs Chrome 111+. That is the
   emulator, not the app; use the API 37 one.
+- **Android download replaced (2026-12-27), no migration.** The APK at
+  `/android` dated from 2026-11-02, so testers had the old icon and no push
+  notifications (added 2026-12-01). Jim: "yes, commit and push the new Android
+  file." Built with `gradlew assembleDebug`; the signing certificate matches
+  the old file's, so it should install as an update. Still `versionCode 1`,
+  and still a debuggable build signed with this PC's Android debug key: a
+  release key is needed before a wider or Play Store launch. The file
+  contains the Firebase client settings from `google-services.json`, as any
+  push-capable APK must; the JSON file itself stays out of git.
