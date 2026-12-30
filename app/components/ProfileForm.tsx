@@ -12,6 +12,7 @@ import { detectBrowserTimeZone, getAllTimeZones } from '@/lib/timeZones'
 import { isKeyboardDevice, scrollLookupFieldToTop, scrollActiveLookupFieldToTop } from '@/lib/lookupField'
 import { type PushPermission, getPushPermission, isAppTooOldForPush, isPushCapable, requestPushPermission } from '@/lib/pushNotifications'
 import { clearBarnabyNameCache } from '@/lib/barnabyContent'
+import IconButton from './IconButton'
 
 /**
  * Profile (2026-12-01) — converted from design/screens/WYP_profile_palette1.html.
@@ -530,17 +531,14 @@ export default function ProfileForm() {
           />
           <span className="glabel">Profile</span>
           <span className="bandcluster">
-            <button
-              className="btn"
+            <IconButton
+              icon="save"
+              word={saving ? 'Saving…' : 'Save'}
               type="submit"
               form="profile-form"
               disabled={saving || loading || !hasChanges}
-            >
-              {saving ? 'Saving…' : 'Save'}
-            </button>
-            <button className="btn-secondary" type="button" onClick={() => router.back()}>
-              {hasChanges ? 'Cancel' : 'Close'}
-            </button>
+            />
+            <IconButton icon="close" word={hasChanges ? 'Cancel' : 'Close'} onClick={() => router.back()} />
           </span>
         </div>
 

@@ -12,6 +12,7 @@ import { supabase, getCurrentUser } from '@/lib/supabaseClient'
 import { useSpeechDictation } from '@/lib/useSpeechDictation'
 import { useFeedbackImages } from '@/lib/useFeedbackImages'
 import { markLocalChecklistUsage } from '@/lib/featureUsage'
+import IconButton from './IconButton'
 
 function formatBuildDate(value: string): string {
   return new Date(value).toLocaleDateString('en-US', {
@@ -125,9 +126,7 @@ export default function AboutForm() {
         <div className="band">
           <span className="glabel">About</span>
           <span className="bandcluster">
-            <button className="btn" type="button" onClick={() => router.push('/')}>
-              Close
-            </button>
+            <IconButton icon="close" word="Close" onClick={() => router.push('/')} />
           </span>
         </div>
 

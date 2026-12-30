@@ -15,6 +15,7 @@ import {
   isViewableInBrowser,
   officeViewerUrl,
 } from '@/lib/attachments'
+import IconButton from './IconButton'
 
 /**
  * Storage Management (2026-09-03, §6.49 PROPOSED) — converts
@@ -298,9 +299,7 @@ export default function StorageManagementForm() {
           />
           <span className="glabel">Storage Management</span>
           <span className="bandcluster">
-            <button className="btn" type="button" onClick={() => router.back()}>
-              Close
-            </button>
+            <IconButton icon="close" word="Close" onClick={() => router.back()} />
           </span>
         </div>
 

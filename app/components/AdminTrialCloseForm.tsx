@@ -20,6 +20,7 @@ import { useRouter } from 'next/navigation'
 
 import WypHeader from './WypHeader'
 import { supabase, getCurrentUser } from '@/lib/supabaseClient'
+import IconButton from './IconButton'
 
 const MIN_DAYS_OUT = 30
 
@@ -129,9 +130,7 @@ export default function AdminTrialCloseForm() {
         <div className="band">
           <span className="glabel">Pre-Release Testing Close</span>
           <span className="bandcluster">
-            <button className="btn-secondary" type="button" onClick={handleClose}>
-              Close
-            </button>
+            <IconButton icon="close" word="Close" onClick={handleClose} />
           </span>
         </div>
 

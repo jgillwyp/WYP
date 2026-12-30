@@ -7,6 +7,7 @@ import WypHeader from './WypHeader'
 import BarnabyIcon, { type BarnabyState } from './BarnabyIcon'
 import { supabase } from '@/lib/supabaseClient'
 import { clearBarnabyMessagesCache } from '@/lib/barnabyContent'
+import IconButton from './IconButton'
 
 /**
  * Admin > Barnaby Content (2026-12-22, migration 115) — lets Jim amend any
@@ -27,13 +28,13 @@ import { clearBarnabyMessagesCache } from '@/lib/barnabyContent'
  */
 
 const SCREENS: { value: string; label: string; sectionHint?: string }[] = [
-  { value: 'item-detail', label: 'Request/ToDo Detail (Detail, Response Detail, Request Response)' },
+  { value: 'item-detail', label: 'Request/ToDo (Request, ToDo, Response, Request Response)' },
   { value: 'main', label: 'Main Screen', sectionHint: 'request, todo, housekeeping, or search' },
   { value: 'create-request', label: 'Create Request' },
   { value: 'create-todo', label: 'Create ToDo' },
   { value: 'contacts', label: 'Contacts' },
   { value: 'add-contact', label: 'Add Contact' },
-  { value: 'contact-detail', label: 'Contact Detail' },
+  { value: 'contact-detail', label: 'Contact' },
   { value: 'private-categories', label: 'Private Categories' },
   { value: 'account-options', label: 'Account Options' },
   { value: 'profile', label: 'Profile' },
@@ -268,12 +269,8 @@ export default function AdminBarnabyMessagesForm() {
         <div className="band">
           <span className="glabel">Barnaby Content</span>
           <span className="bandcluster">
-            <button className="btn" type="button" onClick={openAdd}>
-              Add&nbsp;Message
-            </button>
-            <button className="btn-secondary" type="button" onClick={() => router.back()}>
-              Close
-            </button>
+            <IconButton icon="add" word="New" label="New Message" onClick={openAdd} />
+            <IconButton icon="close" word="Close" onClick={() => router.back()} />
           </span>
         </div>
 

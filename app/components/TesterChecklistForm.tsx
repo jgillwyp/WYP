@@ -11,6 +11,7 @@ import { isAndroidDevice, isIOSDevice, isMacOSDevice } from '@/lib/platform'
 import { supabase, getCurrentUser } from '@/lib/supabaseClient'
 import { readLocalChecklistMarks } from '@/lib/featureUsage'
 import type { LocalChecklistMark, TrackedFeature } from '@/lib/featureUsage'
+import IconButton from './IconButton'
 
 /**
  * Private Tester Checklist (2026-10-26) — supersedes the claude.ai Artifact
@@ -389,9 +390,7 @@ export default function TesterChecklistForm({ variant = 'tester' }: { variant?: 
             placement="right"
           />
           <span className="glabel">{title}</span>
-          <button className="btn" type="button" onClick={() => router.back()}>
-            Close
-          </button>
+          <IconButton icon="close" word="Close" onClick={() => router.back()} />
         </div>
 
         <div className="scroll">

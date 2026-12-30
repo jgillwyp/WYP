@@ -213,6 +213,33 @@ from <code>app/globals.css</code>; if the two ever disagree, globals.css wins.</
   </div>
 </div>
 
+<style>
+.ib{display:inline-flex;align-items:center;gap:6px;min-height:48px;padding:0;border:0;background:none;font:inherit;font-size:13px;font-weight:700;color:var(--brand-blue);white-space:nowrap;cursor:pointer}
+.ib-i{display:flex;align-items:center;justify-content:center;width:34px;height:34px;box-sizing:border-box;border-radius:9px;color:#fff;background:var(--brand-blue);border:1.5px solid var(--brand-blue)}
+.ib-i svg{width:22px;height:22px;display:block}.ib-second .ib-i{color:var(--brand-blue);background:#fff}
+.ib:disabled{color:var(--ink-soft);cursor:not-allowed}.ib:disabled .ib-i{color:var(--locked-ink);background:var(--locked-border);border-color:var(--locked-ink)}
+</style>
+<h2>Icon buttons (&sect;6.52)</h2>
+<div class="card">
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(290px,1fr));">
+    <div class="cell">
+      <div style="background:var(--band);padding:2px 12px;border-radius:8px;display:flex;flex-wrap:wrap;gap:0 14px;"><button class="ib " type="button"><span class="ib-w">Save</span><span class="ib-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g stroke-width="2.2"><path d="M5.5 3.5H16l4.5 4.5v11a1.5 1.5 0 0 1-1.5 1.5H5.5a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2z"/><path d="M8 3.5v5h6.5v-5M7.5 20.5v-7h9v7"/></g></svg></span></button><button class="ib " type="button"><span class="ib-w">Send</span><span class="ib-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g stroke-width="2.4"><path d="M20.5 3.5l-10 10M20.5 3.5l-6.3 17-3.7-7-7-3.7z"/></g></svg></span></button><button class="ib " type="button"><span class="ib-w">Done</span><span class="ib-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.8l5 5L19.5 6.5"/></svg></span></button><button class="ib " type="button"><span class="ib-w">New</span><span class="ib-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.5v15M4.5 12h15"/></svg></span></button><button class="ib " type="button"><span class="ib-w">Close</span><span class="ib-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></span></button></div>
+      <p class="name">.ib &mdash; ready</p>
+      <p class="use">The word and the square are one button. In screen bands and beside fields only.</p>
+    </div>
+    <div class="cell">
+      <div style="background:var(--band);padding:2px 12px;border-radius:8px;display:flex;flex-wrap:wrap;gap:0 14px;"><button class="ib off" type="button" disabled><span class="ib-w">Send</span><span class="ib-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g stroke-width="2.4"><path d="M20.5 3.5l-10 10M20.5 3.5l-6.3 17-3.7-7-7-3.7z"/></g></svg></span></button><button class="ib " type="button"><span class="ib-w">Close</span><span class="ib-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></span></button></div>
+      <p class="name">.ib:disabled &mdash; not ready yet</p>
+      <p class="use">Nothing to send or save. Grey, because pale blue still looks clickable.</p>
+    </div>
+    <div class="cell">
+      <div style="background:var(--band);padding:2px 12px;border-radius:8px;display:flex;flex-wrap:wrap;gap:0 14px;"><button class="ib " type="button"><span class="ib-w">Send</span><span class="ib-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g stroke-width="2.4"><path d="M20.5 3.5l-10 10M20.5 3.5l-6.3 17-3.7-7-7-3.7z"/></g></svg></span></button><button class="ib ib-second" type="button"><span class="ib-w">Cancel</span><span class="ib-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></span></button></div>
+      <p class="name">.ib-second &mdash; Cancel</p>
+      <p class="use">White, so Save or Send beside it is the obvious next step.</p>
+    </div>
+  </div>
+</div>
+
 <h2>When a variant screen is warranted</h2>
 <div class="rulebox">
   <p><b>Control state &rarr; this page.</b> A button that is locked, a field that is read-only, a

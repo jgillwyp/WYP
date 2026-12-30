@@ -23,6 +23,7 @@ import { isDoneLate } from '@/lib/lateDone'
 import { printWithExpandedWindow } from '@/lib/platform'
 import { isKeyboardDevice, scrollLookupFieldToTop, scrollActiveLookupFieldToTop } from '@/lib/lookupField'
 import NativeCalendar from '@/lib/nativeCalendar'
+import IconButton from './IconButton'
 
 /**
  * ToDo Detail (§9.4) — converted from
@@ -1331,14 +1332,16 @@ export default function TodoDetailForm() {
 
         <div className="band">
           <BarnabyIcon state={barnabyState} itemType="ToDo" todoDatesEnabled={todoDatesEnabled} screen="item-detail" hasItem size={56} placement="right" />
-          <span className="glabel">ToDo Detail</span>
+          <span className="glabel">ToDo</span>
           <span className="bandcluster">
-            <button className="btn" type="submit" form="todo-detail-form" disabled={saving || (!hasChanges && !contentChanged)}>
-              {saving ? 'Saving…' : 'Save'}
-            </button>
-            <button className="btn-secondary" type="button" onClick={handleCancel} disabled={saving}>
-              {hasChanges ? 'Cancel' : 'Close'}
-            </button>
+            <IconButton
+              icon="save"
+              word={saving ? 'Saving…' : 'Save'}
+              type="submit"
+              form="todo-detail-form"
+              disabled={saving || (!hasChanges && !contentChanged)}
+            />
+            <IconButton icon="close" word={hasChanges ? 'Cancel' : 'Close'} onClick={handleCancel} disabled={saving} />
           </span>
         </div>
 
@@ -1621,9 +1624,7 @@ export default function TodoDetailForm() {
                     todoDatesEnabled: with Due/Done Dates off there's no Due
                     Date to calendar at all. */}
                 {todoDatesEnabled && (
-                  <button className="btn-secondary" type="button" onClick={handleAddToCalendar}>
-                    Add to Calendar
-                  </button>
+                  <IconButton icon="add" word="Calendar" label="Add to Calendar" onClick={handleAddToCalendar} />
                 )}
               </div>
             </div>
@@ -1644,19 +1645,17 @@ export default function TodoDetailForm() {
                 <div className="donerow">
                   <span className="donenote">
                     {form.doneDate.trim() === '' ? (
-                      <><b>Note:</b> To quickly complete this ToDo, click Done, Save.</>
+                      <><b>Note:</b> To quickly complete and save this ToDo, click Done.</>
                     ) : (
                       'This ToDo is now marked as Done.'
                     )}
                   </span>
-                  <button
-                    className="btn"
-                    type="button"
+                  <IconButton
+                    icon="done"
+                    word={saving ? 'Saving…' : 'Done'}
                     onClick={handleQuickDone}
                     disabled={form.doneDate.trim() !== '' || saving}
-                  >
-                    {saving ? 'Saving…' : 'Done, Save'}
-                  </button>
+                  />
                 </div>
 
                 {/* ToDo Reminders panel (migration 041, 2026-08-22) — shown
@@ -1830,15 +1829,13 @@ export default function TodoDetailForm() {
                       Private Category <span className="subnote">(optional)</span>
                     </label>
                   </span>
-                  <button className="btn" type="button" onClick={openAddCategory}>
-                    Add Category
-                  </button>
+                  <IconButton icon="add" word="Category" label="Add Category" onClick={openAddCategory} />
 
                   {showCategoryResults && (
                     <div className="lookup-results" role="listbox">
                       {filteredCategories.length === 0 ? (
                         <div className="lookup-empty">
-                          {categoryQueryEmpty ? 'No categories yet — use Add Category.' : 'No matching category — use Add Category.'}
+                          {categoryQueryEmpty ? 'No categories yet — use Category +.' : 'No matching category — use Category +.'}
                         </div>
                       ) : (
                         filteredCategories.map((c) => (
@@ -1906,16 +1903,12 @@ export default function TodoDetailForm() {
                   <span className="actlabel">
                     Questions, Answers, Comments <span className="subnote">(optional)</span>
                   </span>
-                  <button className="btn" type="button" onClick={openDialogModal}>
-                    Add Dialog
-                  </button>
+                  <IconButton icon="add" word="Dialog" label="Add Dialog" onClick={openDialogModal} />
                 </div>
               ) : (
                 <>
                   <div className="fieldact">
-                    <button className="btn" type="button" onClick={openDialogModal}>
-                      Add Dialog
-                    </button>
+                    <IconButton icon="add" word="Dialog" label="Add Dialog" onClick={openDialogModal} />
                   </div>
                   <div className="panel">
                     <div className="panelhead">Dialog (Questions, Answers, Comments)</div>
@@ -2212,7 +2205,7 @@ export default function TodoDetailForm() {
           rule rather than being gated by todoDatesEnabled. */}
       {showPrint && (
         <div className="print-report">
-          <div className="ptitle">ToDo Detail</div>
+          <div className="ptitle">ToDo</div>
           <div className={`pcolbar pdcols${todoDatesEnabled ? ' wide' : ''}`}>
             <span className="namecell">
               <span>Priority</span>

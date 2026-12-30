@@ -9,6 +9,7 @@ import BarnabyIcon from './BarnabyIcon'
 import { supabase, getCurrentUser } from '@/lib/supabaseClient'
 import { AccountStatusSection } from './SubscriptionPanels'
 import { markLocalChecklistUsage } from '@/lib/featureUsage'
+import IconButton from './IconButton'
 
 /**
  * Account (2026-08-13) — new, deliberately minimal. Every other time this
@@ -888,9 +889,7 @@ export default function AccountForm() {
             placement="right"
           />
           <span className="glabel">Account Options</span>
-          <button className="btn" type="button" onClick={handleClose}>
-            Close
-          </button>
+          <IconButton icon="close" word="Close" onClick={handleClose} />
         </div>
 
         <div className="scroll">
@@ -1098,7 +1097,7 @@ export default function AccountForm() {
                   <span className="checktext">
                     <span className="checkword">Reminders —</span> Show Reminders
                     <span className="checknote">
-                      Adds a Reminders until Done panel to Create Requests and Request Detail
+                      Adds a Reminders until Done panel to the Create Request and Request screens
                       and to your Recipients&rsquo; response screen with choices to set or
                       change (Day before / Day of / Day after) Reminders. Without regard to
                       whether Reminders are shown, Reminders are sent as indicated with
@@ -1391,7 +1390,7 @@ export default function AccountForm() {
                   <span className="checktext">
                     <span className="checkword">Reminders —</span> Show Reminders
                     <span className="checknote">
-                      Adds a Reminders until Done panel to Create ToDos and ToDo Detail to
+                      Adds a Reminders until Done panel to the Create ToDo and ToDo screens to
                       offer choices for setting or changing (Day before / Day of / Day
                       after) Reminders. Without regard to whether Reminders are shown,
                       Reminders are sent as indicated with Default (Day before / Day of /

@@ -9,6 +9,7 @@ import BarnabyIcon from './BarnabyIcon'
 import { supabase, getCurrentUser } from '@/lib/supabaseClient'
 import { detectBrowserTimeZone, getAllTimeZones } from '@/lib/timeZones'
 import { isKeyboardDevice, scrollLookupFieldToTop, scrollActiveLookupFieldToTop } from '@/lib/lookupField'
+import IconButton from './IconButton'
 
 /**
  * Contact Detail (2026-08-09) — converted from
@@ -689,14 +690,16 @@ export default function ContactDetailForm() {
             size={56}
             placement="right"
           />
-          <span className="glabel">Contact Detail</span>
+          <span className="glabel">Contact</span>
           <span className="bandcluster">
-            <button className="btn" type="submit" form="contact-detail-form" disabled={saving}>
-              {saving ? 'Saving…' : 'Save'}
-            </button>
-            <button className="btn-secondary" type="button" onClick={handleClose} disabled={saving}>
-              {hasChanges ? 'Cancel' : 'Close'}
-            </button>
+            <IconButton
+              icon="save"
+              word={saving ? 'Saving…' : 'Save'}
+              type="submit"
+              form="contact-detail-form"
+              disabled={saving}
+            />
+            <IconButton icon="close" word={hasChanges ? 'Cancel' : 'Close'} onClick={handleClose} disabled={saving} />
           </span>
         </div>
 

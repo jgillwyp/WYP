@@ -12896,3 +12896,17 @@ appending:**
   with white around it. When the page is long enough to scroll, the bottom one
   is a plain strip. `.scroll` becomes a flex column on this screen only
   (`.scroll-fill`) so the bottom strip can grow. §6.51 in `design/README.md`.
+- **Icon buttons, shorter titles, Counts list header (2026-12-30), no
+  migration.** From Jim's own mockup; Jim chose rounded squares, the disk for
+  Save, the paper plane for Send, and "New +" on list screens. New
+  `IconButton.tsx` replaces the text buttons for Save, Send, Done, Add and
+  Close/Cancel in screen bands and beside fields. Popup windows keep text
+  buttons. "Detail" is gone from the titles: Request, ToDo, Response, Contact
+  (also on print and in help). "Done, Save"/"Done, Send" became "Done"; the
+  note beside each says it saves or sends. Dialog and Attachments boxes are
+  the same length. In Counts' single-list view Print and Calendar moved to
+  the blue header, and "Sent"/"Received" now start the chip line. Archive:
+  only Close and the action button changed; the latter keeps its verb and
+  count ("Archive (49)" with a check) because every record starts selected.
+  §6.52 in `design/README.md`. Barnaby's tips kept in the database may still
+  name the old buttons; not checked.

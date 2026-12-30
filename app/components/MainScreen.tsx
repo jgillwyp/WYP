@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 
 import WypHeader from './WypHeader'
@@ -27,6 +26,7 @@ import {
 } from '@/lib/platform'
 import { type RepeatRule, describeRepeat } from '@/lib/repeatRule'
 import { unregisterThisDevice } from '@/lib/pushNotifications'
+import IconButton, { IconLink } from './IconButton'
 
 /**
  * Main Screen (§6.7) — converted from
@@ -1221,6 +1221,13 @@ function PrintIcon() {
     </svg>
   )
 }
+
+// What the blue header's Print/Calendar act on in Counts' single-list view.
+const DRILL = {
+  sent: { name: 'Sent', print: 'sent' },
+  received: { name: 'Received', print: 'received' },
+  todo: { name: 'ToDos', print: 'todos' },
+} as const
 
 function CalendarIcon() {
   return (
@@ -2877,10 +2884,44 @@ export default function MainScreen() {
   // all (2026-12-26, see its own band's header comment below) — it never
   // was "drilled into" the countsDrill way to begin with now.
 
+  // Single-list view: "Sent"/"Received" starts the chip row instead of
+  // taking its own line, now that the icons are in the header (Jim, 2026-12-30).
+  const titleWithChips = isDrilling && !isSearching
+  const drillFilter = { sent: sentFilter, received: receivedFilter, todo: todoFilter }
+
   return (
     <div className="frame-none">
       <div className="app no-print">
-        <WypHeader />
+        {/* Counts' single-list view: Print and Calendar sit in the blue
+            header, off the chip row (2026-12-30, Jim). Elsewhere each list
+            keeps its own pair, since several lists share the page. */}
+        <WypHeader
+          action={
+            isDrilling && countsDrill && (
+              <span className="hdracts">
+                <button
+                  className="iconbtn"
+                  type="button"
+                  aria-label={`Print ${DRILL[countsDrill].name}`}
+                  onClick={() => startPrint(DRILL[countsDrill].print)}
+                >
+                  <PrintIcon />
+                </button>
+                <button
+                  className="iconbtn"
+                  type="button"
+                  aria-label={`Calendar View: ${DRILL[countsDrill].name}`}
+                  onClick={() => {
+                    markCountsDrillRoundTrip()
+                    router.push(`/calendar?section=${countsDrill}&status=${drillFilter[countsDrill]}`)
+                  }}
+                >
+                  <CalendarIcon />
+                </button>
+              </span>
+            )
+          }
+        />
 
         <div
           className={`scroll${isDrilling ? '' : ' scroll-fill'}`}
@@ -2907,9 +2948,9 @@ export default function MainScreen() {
             />
             <span className="glabel">Requests</span>
             <div className="bandcluster">
-              <Link className="btn" href="/requests/new" onClick={markCountsDrillRoundTrip}>Create&nbsp;Request</Link>
+              <IconLink icon="add" word="New" label="New Request" href="/requests/new" onClick={markCountsDrillRoundTrip} />
               {isDrilling && (countsDrill === 'sent' || countsDrill === 'received') && (
-                <button className="btn-quiet" type="button" onClick={() => setCountsDrill(null)}>Close</button>
+                <IconButton icon="close" word="Close" onClick={() => setCountsDrill(null)} />
               )}
             </div>
           </div>
@@ -2935,13 +2976,15 @@ export default function MainScreen() {
                   inline as the chip row's own first item instead. Details
                   mode/searching/drilled keep this row unchanged, icons and
                   all. */}
-              {!sentShowingSummary && (
+              {!sentShowingSummary && !titleWithChips && (
               <div className="subhead-top">
                 <span className="subname">Sent</span>
+                {!isDrilling && (
                 <span className="subicons">
                   <button className="iconbtn" type="button" aria-label="Print Sent" onClick={() => startPrint('sent')}><PrintIcon /></button>
                   <button className="iconbtn" type="button" aria-label="Calendar View: Sent" onClick={() => { markCountsDrillRoundTrip(); router.push(`/calendar?section=sent&status=${sentFilter}`) }}><CalendarIcon /></button>
                 </span>
+                )}
               </div>
               )}
               {isSearching && searchScope !== 'advanced' ? (
@@ -2970,6 +3013,7 @@ export default function MainScreen() {
                 </div>
               ) : (
                 <div className="chips">
+                  {titleWithChips && <span className="subname">Sent</span>}
                   <button className={`chip all${sentFilter === 'all' ? ' sel' : ''}`} type="button" onClick={() => selectSentFilter('all')}>
                     All<span className={`ccount${sentCounts.all > 0 ? ' ccount-filled' : ''}`}>{sentCounts.all}</span>
                   </button>
@@ -3114,13 +3158,15 @@ export default function MainScreen() {
           <div className="subcard">
             <div className="subhead">
               {/* Same inline-title fix as Sent above, 2026-12-24. */}
-              {!receivedShowingSummary && (
+              {!receivedShowingSummary && !titleWithChips && (
               <div className="subhead-top">
                 <span className="subname">Received</span>
+                {!isDrilling && (
                 <span className="subicons">
                   <button className="iconbtn" type="button" aria-label="Print Received" onClick={() => startPrint('received')}><PrintIcon /></button>
                   <button className="iconbtn" type="button" aria-label="Calendar View: Received" onClick={() => { markCountsDrillRoundTrip(); router.push(`/calendar?section=received&status=${receivedFilter}`) }}><CalendarIcon /></button>
                 </span>
+                )}
               </div>
               )}
               {isSearching && searchScope !== 'advanced' ? (
@@ -3146,6 +3192,7 @@ export default function MainScreen() {
                 </div>
               ) : (
                 <div className="chips">
+                  {titleWithChips && <span className="subname">Received</span>}
                   <button className={`chip all${receivedFilter === 'all' ? ' sel' : ''}`} type="button" onClick={() => selectReceivedFilter('all')}>
                     All<span className={`ccount${receivedCounts.all > 0 ? ' ccount-filled' : ''}`}>{receivedCounts.all}</span>
                   </button>
@@ -3270,9 +3317,9 @@ export default function MainScreen() {
             />
             <span className="glabel">ToDos</span>
             <div className="bandcluster">
-              <Link className="btn" href="/todos/new" onClick={markCountsDrillRoundTrip}>Create&nbsp;ToDo</Link>
+              <IconLink icon="add" word="New" label="New ToDo" href="/todos/new" onClick={markCountsDrillRoundTrip} />
               {isDrilling && countsDrill === 'todo' && (
-                <button className="btn-quiet" type="button" onClick={() => setCountsDrill(null)}>Close</button>
+                <IconButton icon="close" word="Close" onClick={() => setCountsDrill(null)} />
               )}
             </div>
           </div>
@@ -3286,7 +3333,7 @@ export default function MainScreen() {
                   wrapped lines never actually avoided them at all. Visual
                   position is unaffected (float: right still pins it to the
                   strip's top-right corner regardless of source order). */}
-              {!todoShowingSummary && (
+              {!todoShowingSummary && !isDrilling && (
               <span className="subicons">
                 <button className="iconbtn" type="button" aria-label="Print ToDos" onClick={() => startPrint('todos')}><PrintIcon /></button>
                 <button className="iconbtn" type="button" aria-label="Calendar View: ToDos" onClick={() => { markCountsDrillRoundTrip(); router.push(`/calendar?section=todo&status=${todoFilter}`) }}><CalendarIcon /></button>

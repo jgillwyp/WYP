@@ -35,6 +35,7 @@ import {
   applyConversionContentCopy,
   type ConversionCarryPayload,
 } from '@/lib/conversionCarry'
+import IconButton from './IconButton'
 
 /**
  * Create ToDo (§9.4) — converted by hand from
@@ -1183,12 +1184,14 @@ export default function CreateTodoForm() {
           />
           <span className="glabel">Create ToDo</span>
           <span className="bandcluster">
-            <button className="btn" type="submit" form="create-todo-form" disabled={saving}>
-              {saving ? 'Saving…' : 'Save'}
-            </button>
-            <button className="btn-secondary" type="button" onClick={handleCancel} disabled={saving}>
-              Cancel
-            </button>
+            <IconButton
+              icon="save"
+              word={saving ? 'Saving…' : 'Save'}
+              type="submit"
+              form="create-todo-form"
+              disabled={saving}
+            />
+            <IconButton icon="close" word="Cancel" onClick={handleCancel} disabled={saving} />
           </span>
         </div>
 
@@ -1602,19 +1605,17 @@ export default function CreateTodoForm() {
                 <div className="donerow">
                   <span className="donenote">
                     {form.doneDate.trim() === '' ? (
-                      <><b>Note:</b> To quickly complete this ToDo, click Done, Save.</>
+                      <><b>Note:</b> To quickly complete and save this ToDo, click Done.</>
                     ) : (
                       'This ToDo is now marked as Done.'
                     )}
                   </span>
-                  <button
-                    className="btn"
-                    type="button"
+                  <IconButton
+                    icon="done"
+                    word={saving ? 'Saving…' : 'Done'}
                     onClick={handleQuickDone}
                     disabled={form.doneDate.trim() !== '' || saving}
-                  >
-                    {saving ? 'Saving…' : 'Done, Save'}
-                  </button>
+                  />
                 </div>
 
                 {/* ToDo Reminders panel (migration 041, 2026-08-22) — shown
@@ -1787,15 +1788,13 @@ export default function CreateTodoForm() {
                       Private Category <span className="subnote">(optional)</span>
                     </label>
                   </span>
-                  <button className="btn" type="button" onClick={openAddCategory}>
-                    Add Category
-                  </button>
+                  <IconButton icon="add" word="Category" label="Add Category" onClick={openAddCategory} />
 
                   {showCategoryResults && (
                     <div className="lookup-results" role="listbox">
                       {filteredCategories.length === 0 ? (
                         <div className="lookup-empty">
-                          {categoryQueryEmpty ? 'No categories yet — use Add Category.' : 'No matching category — use Add Category.'}
+                          {categoryQueryEmpty ? 'No categories yet — use Category +.' : 'No matching category — use Category +.'}
                         </div>
                       ) : (
                         filteredCategories.map((c) => (
@@ -1872,16 +1871,12 @@ export default function CreateTodoForm() {
                   <span className="actlabel">
                     Questions, Answers, Comments <span className="subnote">(optional)</span>
                   </span>
-                  <button className="btn" type="button" onClick={openDialogModal}>
-                    Add Dialog
-                  </button>
+                  <IconButton icon="add" word="Dialog" label="Add Dialog" onClick={openDialogModal} />
                 </div>
               ) : (
                 <>
                   <div className="fieldact">
-                    <button className="btn" type="button" onClick={openDialogModal}>
-                      Add Dialog
-                    </button>
+                    <IconButton icon="add" word="Dialog" label="Add Dialog" onClick={openDialogModal} />
                   </div>
                   <div className="dlgstaged">
                     {dialogEntries.map((entry, i) => (
@@ -1919,16 +1914,22 @@ export default function CreateTodoForm() {
                       (optional{tier !== 'subscriber' ? ', 100 MB total' : ''})
                     </span>
                   </span>
-                  <button className="btn" type="button" onClick={() => fileInputRef.current?.click()}>
-                    Add Attachment
-                  </button>
+                  <IconButton
+                    icon="add"
+                    word="Attachment"
+                    label="Add Attachment"
+                    onClick={() => fileInputRef.current?.click()}
+                  />
                 </div>
               ) : (
                 <>
                   <div className="fieldact">
-                    <button className="btn" type="button" onClick={() => fileInputRef.current?.click()}>
-                      Add Attachment
-                    </button>
+                    <IconButton
+                      icon="add"
+                      word="Attachment"
+                      label="Add Attachment"
+                      onClick={() => fileInputRef.current?.click()}
+                    />
                   </div>
                   <div className="dlgstaged">
                     {stagedFiles.map((f, i) => (

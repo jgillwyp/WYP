@@ -15,6 +15,7 @@ import {
   urlLocationHref,
   type AttachmentRow,
 } from '@/lib/attachments'
+import IconButton from './IconButton'
 
 const referenceNote = 'Locations are URLs or File paths.'
 
@@ -130,6 +131,7 @@ type Props = {
 
 const emptyLabel = { file: 'Attachments', reference: 'Locations' } as const
 const addLabel = { file: 'Add Attachment', reference: 'Add Location' } as const
+const addWords = { file: 'Attachment', reference: 'Location' } as const
 
 /**
  * Background signed-URL refresh (2026-08-27) — owner-reported: "I have seen
@@ -392,6 +394,7 @@ export default function AttachmentsPanel({
   const items = rows
   const label = emptyLabel[mode]
   const addText = addLabel[mode]
+  const addWord = addWords[mode]
 
   async function handleCopyLocation(id: string, value: string) {
     try {
@@ -450,13 +453,12 @@ export default function AttachmentsPanel({
                 referenceNote
               )}
             </span>
-            <button
-              className="btn"
-              type="button"
+            <IconButton
+              icon="add"
+              word={addWord}
+              label={addText}
               onClick={() => (mode === 'file' ? fileInputRef.current?.click() : setRefFormOpen(true))}
-            >
-              {addText}
-            </button>
+            />
           </div>
         ) : (
           <div className="donerow">
@@ -476,21 +478,18 @@ export default function AttachmentsPanel({
         <>
           {canAdd && mode === 'file' && (
             <div className="fieldact" style={rowPad}>
-              <button
-                className="btn"
-                type="button"
+              <IconButton
+                icon="add"
+                word={addWord}
+                label={addText}
                 disabled={uploading}
                 onClick={() => fileInputRef.current?.click()}
-              >
-                {addText}
-              </button>
+              />
             </div>
           )}
           {canAdd && mode === 'reference' && items.length > 0 && (
             <div className="fieldact" style={rowPad}>
-              <button className="btn" type="button" onClick={() => setRefFormOpen(true)}>
-                {addText}
-              </button>
+              <IconButton icon="add" word={addWord} label={addText} onClick={() => setRefFormOpen(true)} />
             </div>
           )}
           <div className="dlgstaged" style={cardMargin}>

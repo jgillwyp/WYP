@@ -8,6 +8,7 @@ import BarnabyIcon from './BarnabyIcon'
 import { supabase, getCurrentUser } from '@/lib/supabaseClient'
 import { detectBrowserTimeZone, getAllTimeZones } from '@/lib/timeZones'
 import { scrollLookupFieldToTop } from '@/lib/lookupField'
+import IconButton from './IconButton'
 
 /**
  * Create Free Account (first run) — converted by hand from
@@ -266,14 +267,13 @@ export default function CreateFreeAccountForm() {
           />
           <span className="glabel">Create Free Account</span>
           <span className="bandcluster">
-            <button
-              className="btn"
+            <IconButton
+              icon="save"
+              word={saving ? 'Saving…' : 'Save'}
               type="submit"
               form="create-free-account-form"
               disabled={saving}
-            >
-              {saving ? 'Saving…' : 'Save'}
-            </button>
+            />
           </span>
         </div>
 

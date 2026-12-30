@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import WypHeader from '../WypHeader'
 import AppFooter from '../AppFooter'
 import BarnabyIcon from '../BarnabyIcon'
+import IconButton from '../IconButton'
 
 /**
  * HelpTopicShell (2026-09-03) — shared frame for the four Help-chip topic
@@ -58,9 +59,7 @@ export default function HelpTopicShell({
             placement="right"
           />
           <span className="glabel">{title}</span>
-          <button className="btn" type="button" onClick={() => router.push('/')}>
-            Close
-          </button>
+          <IconButton icon="close" word="Close" onClick={() => router.push('/')} />
         </div>
 
         <div className="scroll">

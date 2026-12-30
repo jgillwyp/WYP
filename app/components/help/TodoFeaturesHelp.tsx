@@ -25,11 +25,11 @@ export default function TodoFeaturesHelp() {
       </p>
 
       <div className="panel help-shot">
-        <svg viewBox="0 0 400 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="ToDo Detail showing Priority, Status, Reminders, Repeat, and Attachments">
+        <svg viewBox="0 0 400 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="ToDo screen showing Priority, Status, Reminders, Repeat, and Attachments">
           <rect x="0.5" y="0.5" width="399" height="249" rx="10" fill="#fff" stroke="#E2E6EC" />
           <rect x="0.5" y="0.5" width="399" height="30" rx="10" fill="#2A5FC8" />
           <rect x="0.5" y="20" width="399" height="10.5" fill="#2A5FC8" />
-          <text x="200" y="20" fill="#fff" fontSize="12" fontWeight="700" textAnchor="middle" fontFamily="Arial, sans-serif">ToDo Detail</text>
+          <text x="200" y="20" fill="#fff" fontSize="12" fontWeight="700" textAnchor="middle" fontFamily="Arial, sans-serif">ToDo</text>
 
           <text x="16" y="46" fill="#5A6675" fontSize="9" fontFamily="Arial, sans-serif">Priority</text>
           <rect x="16" y="50" width="46" height="16" rx="8" fill="#2A5FC8" />
@@ -66,7 +66,7 @@ export default function TodoFeaturesHelp() {
           <rect x="16" y="210" width="368" height="20" rx="6" fill="#F6F7F9" stroke="#E2E6EC" />
           <text x="24" y="224" fill="#1F2933" fontSize="9" fontFamily="Arial, sans-serif">Attachments (optional, 100 MB total)</text>
         </svg>
-        <span className="help-shot-cap">ToDo Detail — Priority, Status, Reminders, Repeat, and Attachments</span>
+        <span className="help-shot-cap">ToDo — Priority, Status, Reminders, Repeat, and Attachments</span>
       </div>
 
       <h2>Simple by Default</h2>
@@ -107,7 +107,7 @@ export default function TodoFeaturesHelp() {
       <p>
         Already tracking something as a ToDo that really needs someone else&rsquo;s help? Use the{' '}
         <b>Create a Request from this ToDo</b>{' '}
-        banner at the bottom of ToDo Detail — it carries over the Description, Category, and Due
+        banner at the bottom of the ToDo screen — it carries over the Description, Category, and Due
         Date, and can optionally mark the ToDo Done and Archive it, and copy its Dialog and
         Attachments, all in one step. The same works the other direction from a
         Request&rsquo;s own Detail screen.

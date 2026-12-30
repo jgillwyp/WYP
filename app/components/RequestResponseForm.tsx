@@ -20,6 +20,7 @@ import { useSpeechDictation } from '@/lib/useSpeechDictation'
 import { isDoneLate } from '@/lib/lateDone'
 import { isAndroidDevice, isIOSDevice, printWithExpandedWindow } from '@/lib/platform'
 import NativeCalendar from '@/lib/nativeCalendar'
+import IconButton from './IconButton'
 
 /**
  * Request Response (§9.3) — converted from
@@ -1106,13 +1107,15 @@ export default function RequestResponseForm() {
           <span className="glabel">Request Response</span>
           <span className="bandcluster">
             {isSignedIn && !hasUnsentChanges && !sending ? (
-              <button className="btn" type="button" onClick={() => router.push('/')}>
-                Close
-              </button>
+              <IconButton icon="close" word="Close" onClick={() => router.push('/')} />
             ) : (
-              <button className="btn" type="submit" form="request-response-form" disabled={sending || !hasUnsentChanges}>
-                {sending ? 'Sending…' : remindersOnlyChanged ? 'Save' : 'Send'}
-              </button>
+              <IconButton
+                icon={remindersOnlyChanged ? 'save' : 'send'}
+                word={sending ? 'Sending…' : remindersOnlyChanged ? 'Save' : 'Send'}
+                type="submit"
+                form="request-response-form"
+                disabled={sending || !hasUnsentChanges}
+              />
             )}
           </span>
         </div>
@@ -1179,9 +1182,7 @@ export default function RequestResponseForm() {
                 {/* Was deliberately inert (Days 2-3 covered response
                     read/write only); .ics generation built 2026-08-10 — see
                     buildIcsContent/handleAddToCalendar above. */}
-                <button className="btn" type="button" onClick={handleAddToCalendar}>
-                  Add to Calendar
-                </button>
+                <IconButton icon="add" word="Calendar" label="Add to Calendar" onClick={handleAddToCalendar} />
               </div>
             )}
             <div className="meta">
@@ -1272,7 +1273,7 @@ export default function RequestResponseForm() {
                     pending-change messages applies: Done itself vs.
                     everything else (Dialog/Attachments/Reminders). */}
                 {doneDate.trim() === '' ? (
-                  <><b>Note:</b> For a quick response, click Done, Send.</>
+                  <><b>Note:</b> For a quick response, click Done. It sends right away.</>
                 ) : !hasUnsentChanges ? (
                   'This Request is reported as completed.'
                 ) : doneChangedSinceLastSend ? (
@@ -1281,14 +1282,12 @@ export default function RequestResponseForm() {
                   'Click Send to report changes.'
                 )}
               </span>
-              <button
-                className="btn"
-                type="button"
+              <IconButton
+                icon="done"
+                word={sending ? 'Sending…' : 'Done'}
                 onClick={handleQuickDone}
                 disabled={doneDate.trim() !== '' || sending}
-              >
-                {sending ? 'Sending…' : 'Done, Send'}
-              </button>
+              />
             </div>
 
             {/* This screen has no shared .form wrapper (matching the mockup's
@@ -1333,16 +1332,12 @@ export default function RequestResponseForm() {
                 <span className="actlabel">
                   Questions, Answers, Comments <span className="subnote">(optional)</span>
                 </span>
-                <button className="btn" type="button" onClick={openDialogModal}>
-                  Add Dialog
-                </button>
+                <IconButton icon="add" word="Dialog" label="Add Dialog" onClick={openDialogModal} />
               </div>
             ) : (
               <>
                 <div className="panelact">
-                  <button className="btn" type="button" onClick={openDialogModal}>
-                    Add Dialog
-                  </button>
+                  <IconButton icon="add" word="Dialog" label="Add Dialog" onClick={openDialogModal} />
                 </div>
                 <div className="panelfull">
                   <div className="panel">

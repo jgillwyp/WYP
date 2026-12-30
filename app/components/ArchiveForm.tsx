@@ -12,6 +12,7 @@ import { printWithExpandedWindow } from '@/lib/platform'
 import { isDoneLate } from '@/lib/lateDone'
 import { useShortLabelWhenTight } from '@/lib/useShortLabelWhenTight'
 import { isKeyboardDevice, scrollLookupFieldToTop, scrollActiveLookupFieldToTop } from '@/lib/lookupField'
+import IconButton from './IconButton'
 
 /**
  * Archive (2026-08-14) — live conversion of
@@ -607,9 +608,9 @@ const LIST_TITLE_UNARCHIVE: Record<RecordType, string> = {
   todos: 'ToDos (Archived)',
 }
 const DETAIL_LABEL: Record<RecordType, string> = {
-  sent: 'Request Detail',
-  received: 'Response Detail',
-  todos: 'ToDo Detail',
+  sent: 'Request',
+  received: 'Response',
+  todos: 'ToDo',
 }
 
 // State persistence (2026-08-14, owner-reported: "I was able to see the
@@ -1484,7 +1485,7 @@ export default function ArchiveForm() {
           }
         />
 
-        <div className="band">
+        <div className="band wrap-actions">
           <BarnabyIcon
             state="neutral"
             line1="Out of the way, not gone."
@@ -1495,9 +1496,12 @@ export default function ArchiveForm() {
           />
           <span className="glabel">Archive</span>
           <span className="bandcluster">
-            <button
-              className="btn"
-              type="button"
+            {/* The Done checkmark, but worded with the action and count
+                (Jim, 2026-12-30): every record starts out selected, so a
+                bare "Done" could be taken for "I'm finished here". */}
+            <IconButton
+              icon="done"
+              word={`${action === 'archive' ? 'Archive' : action === 'unarchive' ? 'UnArchive' : 'Delete'}${selectedCount > 0 ? ` (${selectedCount})` : ''}`}
               onClick={() => {
                 if (action === 'delete') {
                   if (selectedCount > 0) setDeleteConfirmOpen(true)
@@ -1506,15 +1510,8 @@ export default function ArchiveForm() {
                 handleActionSelected()
               }}
               disabled={archiving}
-            >
-              {(() => {
-                const verb = action === 'archive' ? 'Archive' : action === 'unarchive' ? 'UnArchive' : 'Delete'
-                return selectedCount > 0 ? `${verb} Selected (${selectedCount})` : `${verb} Selected`
-              })()}
-            </button>
-            <button className="btn-secondary" type="button" onClick={() => router.push('/')}>
-              Close
-            </button>
+            />
+            <IconButton icon="close" word="Close" onClick={() => router.push('/')} />
           </span>
         </div>
 

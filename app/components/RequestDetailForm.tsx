@@ -23,6 +23,7 @@ import { useSpeechDictation } from '@/lib/useSpeechDictation'
 import { isDoneLate } from '@/lib/lateDone'
 import { printWithExpandedWindow } from '@/lib/platform'
 import { isKeyboardDevice, scrollLookupFieldToTop, scrollActiveLookupFieldToTop } from '@/lib/lookupField'
+import IconButton from './IconButton'
 
 /**
  * Request Detail (§9.3) — converted from
@@ -1543,14 +1544,16 @@ export default function RequestDetailForm() {
 
         <div className="band">
           <BarnabyIcon state={barnabyState} itemType="Request" role="sent" screen="item-detail" hasItem size={56} placement="right" />
-          <span className="glabel">Request Detail</span>
+          <span className="glabel">Request</span>
           <span className="bandcluster">
-            <button className="btn" type="submit" form="request-detail-form" disabled={saving || (!hasChanges && !contentChanged)}>
-              {saving ? 'Sending…' : 'Send'}
-            </button>
-            <button className="btn-secondary" type="button" onClick={handleCancel} disabled={saving}>
-              {hasChanges ? 'Cancel' : 'Close'}
-            </button>
+            <IconButton
+              icon="send"
+              word={saving ? 'Sending…' : 'Send'}
+              type="submit"
+              form="request-detail-form"
+              disabled={saving || (!hasChanges && !contentChanged)}
+            />
+            <IconButton icon="close" word={hasChanges ? 'Cancel' : 'Close'} onClick={handleCancel} disabled={saving} />
           </span>
         </div>
 
@@ -1565,9 +1568,7 @@ export default function RequestDetailForm() {
                 Checked state comes from the account default OR this
                 Request's own data (see load()). */}
             <div className="fieldact">
-              <button className="btn" type="button" onClick={handleAddToCalendar}>
-                Add to Calendar
-              </button>
+              <IconButton icon="add" word="Calendar" label="Add to Calendar" onClick={handleAddToCalendar} />
             </div>
 
             <div className="featuresband">
@@ -1957,15 +1958,13 @@ export default function RequestDetailForm() {
                       Private Category <span className="subnote">(optional)</span>
                     </label>
                   </span>
-                  <button className="btn" type="button" onClick={openAddCategory}>
-                    Add Category
-                  </button>
+                  <IconButton icon="add" word="Category" label="Add Category" onClick={openAddCategory} />
 
                   {showCategoryResults && (
                     <div className="lookup-results" role="listbox">
                       {filteredCategories.length === 0 ? (
                         <div className="lookup-empty">
-                          {categoryQueryEmpty ? 'No categories yet — use Add Category.' : 'No matching category — use Add Category.'}
+                          {categoryQueryEmpty ? 'No categories yet — use Category +.' : 'No matching category — use Category +.'}
                         </div>
                       ) : (
                         filteredCategories.map((c) => (
@@ -2035,16 +2034,12 @@ export default function RequestDetailForm() {
                   <span className="actlabel">
                     Questions, Answers, Comments <span className="subnote">(optional)</span>
                   </span>
-                  <button className="btn" type="button" onClick={openDialogModal}>
-                    Add Dialog
-                  </button>
+                  <IconButton icon="add" word="Dialog" label="Add Dialog" onClick={openDialogModal} />
                 </div>
               ) : (
                 <>
                   <div className="fieldact">
-                    <button className="btn" type="button" onClick={openDialogModal}>
-                      Add Dialog
-                    </button>
+                    <IconButton icon="add" word="Dialog" label="Add Dialog" onClick={openDialogModal} />
                   </div>
                   <div className="panel">
                     <div className="panelhead">Dialog (Questions, Answers, Comments)</div>
@@ -2339,7 +2334,7 @@ export default function RequestDetailForm() {
           visible when printing, same mechanism as Main Screen. */}
       {showPrint && (
         <div className="print-report">
-          <div className="ptitle">Request Detail</div>
+          <div className="ptitle">Request</div>
           <div className="pcolbar detail3">
             <span className="namecell">
               <span className="c-nm">To</span>

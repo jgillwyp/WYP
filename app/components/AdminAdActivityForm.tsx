@@ -36,6 +36,7 @@ import {
   type Cohort,
   type Granularity,
 } from './AdminStatsShared'
+import IconButton from './IconButton'
 
 type Row = {
   period_start: string
@@ -153,9 +154,7 @@ export default function AdminAdActivityForm() {
             <button className="btn-secondary" type="button" onClick={handleExport} disabled={exporting || loading}>
               {exporting ? 'Exporting…' : 'Export .xlsx'}
             </button>
-            <button className="btn" type="button" onClick={() => router.back()}>
-              Close
-            </button>
+            <IconButton icon="close" word="Close" onClick={() => router.back()} />
           </span>
         </div>
 

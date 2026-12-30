@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import WypHeader from '../components/WypHeader'
 import BarnabyIcon from '../components/BarnabyIcon'
+import IconButton from '../components/IconButton'
 import './privacy.css'
 
 // Privacy Policy — new route, 2026-09-01. Jim asked for a data privacy
@@ -116,9 +117,7 @@ export default function PrivacyPolicyPage() {
         />
         <h1 className="glabel">Privacy Policy</h1>
         <span className="bandcluster">
-          <button className="btn-secondary" type="button" onClick={() => router.back()}>
-            Close
-          </button>
+          <IconButton icon="close" word="Close" onClick={() => router.back()} />
         </span>
       </div>
 

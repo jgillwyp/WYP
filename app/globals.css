@@ -576,6 +576,87 @@ body {
   cursor: not-allowed;
 }
 
+/* Icon button (§6.52, 2026-12-30, IconButton.tsx) — one word, then a white
+   icon in a rounded blue square; the pair is one button. 48px tall so the
+   touch area meets Android's 48 and Apple's 44, though the square is 34px.
+   Not ready yet = grey (pale blue still looked clickable). White square =
+   Cancel, so Save/Send beside it stands out. */
+.ib {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-height: 48px;
+  padding: 0;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--brand-blue);
+  background: none;
+  border: none;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.ib-i {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  color: #fff;
+  background: var(--brand-blue);
+  border: 1.5px solid var(--brand-blue);
+  border-radius: 9px;
+}
+
+.ib-i svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+}
+
+.ib-second .ib-i {
+  color: var(--brand-blue);
+  background: #fff;
+}
+
+.ib:active .ib-i {
+  color: #fff;
+  background: var(--blue-pressed);
+  border-color: var(--blue-pressed);
+}
+
+.ib:focus-visible {
+  outline: 2px solid var(--brand-blue);
+  outline-offset: 2px;
+  border-radius: 9px;
+}
+
+.ib:disabled {
+  color: var(--ink-soft);
+  cursor: not-allowed;
+}
+
+.ib:disabled .ib-i {
+  color: var(--locked-ink);
+  background: var(--locked-border);
+  border-color: var(--locked-ink);
+}
+
+.band > .ib {
+  margin-left: auto;
+}
+
+/* Dialog and Attachment sit in separate rows; one width for both buttons
+   keeps the two text boxes the same length. */
+.actlabel + .ib {
+  min-width: 120px;
+}
+
 /* Full-width action button — PROPOSED (§6.19, auth screens).
    Auth screens have no band cluster, so the primary action sits in the form. */
 .btn-block {
@@ -1733,6 +1814,35 @@ body {
 
 .hdr .iconbtn:focus-visible {
   outline-color: #fff;
+}
+
+.hdracts {
+  display: flex;
+  margin-left: auto;
+}
+
+/* Small phones: room for two header icons, and for a title plus two icon
+   buttons on one line (§6.52). */
+@media (max-width: 374px) {
+  .hdr {
+    gap: 9px;
+  }
+
+  .hdr .word {
+    font-size: 20px;
+  }
+
+  .hdracts .iconbtn {
+    width: 34px;
+  }
+
+  .band {
+    gap: 7px;
+  }
+
+  .band .bandcluster {
+    gap: 7px;
+  }
 }
 
 

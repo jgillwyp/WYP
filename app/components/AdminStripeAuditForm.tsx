@@ -22,6 +22,7 @@ import {
   monthToFromDate,
   monthToToDate,
 } from './AdminStatsShared'
+import IconButton from './IconButton'
 
 type AuditRow = {
   id: number
@@ -163,9 +164,7 @@ export default function AdminStripeAuditForm() {
             <button className="btn-secondary" type="button" onClick={handleExport} disabled={exporting || loading}>
               {exporting ? 'Exporting…' : 'Export .xlsx'}
             </button>
-            <button className="btn" type="button" onClick={handleClose}>
-              Close
-            </button>
+            <IconButton icon="close" word="Close" onClick={handleClose} />
           </span>
         </div>
 

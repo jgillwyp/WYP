@@ -8,6 +8,7 @@ import BarnabyIcon from './BarnabyIcon'
 import { supabase, getCurrentUser } from '@/lib/supabaseClient'
 import { AccountStatusSection } from './SubscriptionPanels'
 import { markLocalChecklistUsage } from '@/lib/featureUsage'
+import IconButton from './IconButton'
 
 /**
  * Account Status — the full-page click-through screen (2026-08-26, Jim's own
@@ -354,9 +355,7 @@ export default function SubscriptionForm() {
             placement="right"
           />
           <span className="glabel">Account Status</span>
-          <button className="btn" type="button" onClick={handleClose}>
-            Close
-          </button>
+          <IconButton icon="close" word="Close" onClick={handleClose} />
         </div>
 
         <div className="scroll">

@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 
 import WypHeader from './WypHeader'
@@ -9,6 +8,7 @@ import AppFooter from './AppFooter'
 import BarnabyIcon from './BarnabyIcon'
 import { supabase } from '@/lib/supabaseClient'
 import { printWithExpandedWindow } from '@/lib/platform'
+import IconButton, { IconLink } from './IconButton'
 
 /**
  * Contacts (2026-08-09, retitled from "My Contacts" same day) — converted
@@ -245,10 +245,8 @@ export default function ContactsList() {
           />
           <span className="glabel">Contacts</span>
           <span className="bandcluster">
-            <Link className="btn" href="/contacts/new">Add&nbsp;Contact</Link>
-            <button className="btn-secondary" type="button" onClick={() => router.push('/')}>
-              Close
-            </button>
+            <IconLink icon="add" word="New" label="New Contact" href="/contacts/new" />
+            <IconButton icon="close" word="Close" onClick={() => router.push('/')} />
           </span>
         </div>
 

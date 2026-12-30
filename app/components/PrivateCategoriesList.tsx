@@ -8,6 +8,7 @@ import AppFooter from './AppFooter'
 import BarnabyIcon from './BarnabyIcon'
 import { supabase, getCurrentUser } from '@/lib/supabaseClient'
 import { printWithExpandedWindow } from '@/lib/platform'
+import IconButton from './IconButton'
 
 /**
  * Private Categories (2026-09-28) — closes a real gap: Create Request/
@@ -289,12 +290,8 @@ export default function PrivateCategoriesList() {
           />
           <span className="glabel">Private Categories</span>
           <span className="bandcluster">
-            <button className="btn" type="button" onClick={openAdd}>
-              Add&nbsp;Category
-            </button>
-            <button className="btn-secondary" type="button" onClick={() => router.push('/')}>
-              Close
-            </button>
+            <IconButton icon="add" word="New" label="New Category" onClick={openAdd} />
+            <IconButton icon="close" word="Close" onClick={() => router.push('/')} />
           </span>
         </div>
 
@@ -310,7 +307,7 @@ export default function PrivateCategoriesList() {
             </div>
           )}
           {!loading && !loadError && categories.length === 0 && (
-            <div className="subempty">No Private Categories yet — use Add Category.</div>
+            <div className="subempty">No Private Categories yet — use New +.</div>
           )}
           {!loading && !loadError && categories.length > 0 && (
             <div className="hkrows">

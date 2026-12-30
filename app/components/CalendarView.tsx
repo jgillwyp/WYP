@@ -21,6 +21,7 @@ import {
   type CalendarItem,
   type StatusFilter,
 } from '@/lib/calendarData'
+import IconButton from './IconButton'
 
 /**
  * Calendar View (2026-09-16) — docs/WYP_Calendar_View_Plan.md. Plots Sent
@@ -350,7 +351,7 @@ export default function CalendarView() {
           />
           <span className="glabel">Calendar</span>
           <span className="bandcluster">
-            <button className="btn-secondary" type="button" onClick={() => router.back()}>Close</button>
+            <IconButton icon="close" word="Close" onClick={() => router.back()} />
           </span>
         </div>
 

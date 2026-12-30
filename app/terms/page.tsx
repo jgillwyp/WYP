@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import WypHeader from '../components/WypHeader'
 import BarnabyIcon from '../components/BarnabyIcon'
+import IconButton from '../components/IconButton'
 import '../privacy/privacy.css'
 
 // Terms of Service — new route, 2026-12-02. Twilio's A2P 10DLC campaign
@@ -36,9 +37,7 @@ export default function TermsOfServicePage() {
         />
         <h1 className="glabel">Terms of Service</h1>
         <span className="bandcluster">
-          <button className="btn-secondary" type="button" onClick={() => router.back()}>
-            Close
-          </button>
+          <IconButton icon="close" word="Close" onClick={() => router.back()} />
         </span>
       </div>
 

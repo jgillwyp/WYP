@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import Image from 'next/image'
 
 import WypHeader from '../components/WypHeader'
+import IconButton from '../components/IconButton'
 import './ad-landing.css'
 
 // Ad landing page — new route, 2026-11-15. The real destination for the
@@ -40,9 +41,7 @@ export default function AdLandingPage() {
         <div className="band">
           <span className="glabel">Ad Landing Page</span>
           <span className="bandcluster">
-            <button className="btn-secondary" type="button" onClick={() => router.back()}>
-              Close
-            </button>
+            <IconButton icon="close" word="Close" onClick={() => router.back()} />
           </span>
         </div>
 

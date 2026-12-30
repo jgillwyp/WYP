@@ -30,6 +30,7 @@ import {
   formatBytes,
   isBlockedFileType,
 } from '@/lib/attachments'
+import IconButton from './IconButton'
 
 /**
  * Create Request (§9.2) — converted by hand from
@@ -1438,12 +1439,14 @@ export default function CreateRequestForm() {
           />
           <span className="glabel">Create Request</span>
           <span className="bandcluster">
-            <button className="btn" type="submit" form="create-request-form" disabled={saving}>
-              {saving ? 'Sending…' : 'Send'}
-            </button>
-            <button className="btn-secondary" type="button" onClick={handleCancel} disabled={saving}>
-              Cancel
-            </button>
+            <IconButton
+              icon="send"
+              word={saving ? 'Sending…' : 'Send'}
+              type="submit"
+              form="create-request-form"
+              disabled={saving}
+            />
+            <IconButton icon="close" word="Cancel" onClick={handleCancel} disabled={saving} />
           </span>
         </div>
 
@@ -1809,9 +1812,10 @@ export default function CreateRequestForm() {
                     staged Attachments, which can't survive that round trip
                     as real File objects and are still lost, a known
                     remaining limitation. */}
-                <button
-                  className="btn"
-                  type="button"
+                <IconButton
+                  icon="add"
+                  word="Contact"
+                  label="Add Contact"
                   onClick={() => {
                     try {
                       const snapshot: CreateRequestRoundTrip = {
@@ -1834,15 +1838,13 @@ export default function CreateRequestForm() {
                     }
                     router.push('/contacts/new?from=create-request')
                   }}
-                >
-                  Add Contact
-                </button>
+                />
 
                 {showContactResults && (
                   <div className="lookup-results" role="listbox">
                     {filteredContacts.length === 0 ? (
                       <div className="lookup-empty">
-                        {contactQueryEmpty ? 'No contacts yet — use Add Contact.' : 'No matching contact — use Add Contact.'}
+                        {contactQueryEmpty ? 'No contacts yet — use Contact +.' : 'No matching contact — use Contact +.'}
                       </div>
                     ) : (
                       filteredContacts.map((c) => (
@@ -1865,7 +1867,7 @@ export default function CreateRequestForm() {
                 {selectedContact && `Will be sent by ${selectedContact.send_by === 'text' ? 'Text' : 'Email'}`}
               </div>
               {contactInvalid && (
-                <p className="ferror">Select a recipient from the list, or use Add Contact.</p>
+                <p className="ferror">Select a recipient from the list, or use Contact +.</p>
               )}
             </div>
 
@@ -1964,15 +1966,13 @@ export default function CreateRequestForm() {
                       Private Category <span className="subnote">(optional)</span>
                     </label>
                   </span>
-                  <button className="btn" type="button" onClick={openAddCategory}>
-                    Add Category
-                  </button>
+                  <IconButton icon="add" word="Category" label="Add Category" onClick={openAddCategory} />
 
                   {showCategoryResults && (
                     <div className="lookup-results" role="listbox">
                       {filteredCategories.length === 0 ? (
                         <div className="lookup-empty">
-                          {categoryQueryEmpty ? 'No categories yet — use Add Category.' : 'No matching category — use Add Category.'}
+                          {categoryQueryEmpty ? 'No categories yet — use Category +.' : 'No matching category — use Category +.'}
                         </div>
                       ) : (
                         filteredCategories.map((c) => (
@@ -2091,16 +2091,12 @@ export default function CreateRequestForm() {
                   <span className="actlabel">
                     Questions, Answers, Comments <span className="subnote">(optional)</span>
                   </span>
-                  <button className="btn" type="button" onClick={openDialogModal}>
-                    Add Dialog
-                  </button>
+                  <IconButton icon="add" word="Dialog" label="Add Dialog" onClick={openDialogModal} />
                 </div>
               ) : (
                 <>
                   <div className="fieldact">
-                    <button className="btn" type="button" onClick={openDialogModal}>
-                      Add Dialog
-                    </button>
+                    <IconButton icon="add" word="Dialog" label="Add Dialog" onClick={openDialogModal} />
                   </div>
                   <div className="dlgstaged">
                     {dialogEntries.map((entry, i) => (
@@ -2139,16 +2135,22 @@ export default function CreateRequestForm() {
                       (optional{tier !== 'subscriber' ? ', 100 MB total' : ''})
                     </span>
                   </span>
-                  <button className="btn" type="button" onClick={() => fileInputRef.current?.click()}>
-                    Add Attachment
-                  </button>
+                  <IconButton
+                    icon="add"
+                    word="Attachment"
+                    label="Add Attachment"
+                    onClick={() => fileInputRef.current?.click()}
+                  />
                 </div>
               ) : (
                 <>
                   <div className="fieldact">
-                    <button className="btn" type="button" onClick={() => fileInputRef.current?.click()}>
-                      Add Attachment
-                    </button>
+                    <IconButton
+                      icon="add"
+                      word="Attachment"
+                      label="Add Attachment"
+                      onClick={() => fileInputRef.current?.click()}
+                    />
                   </div>
                   <div className="dlgstaged">
                     {stagedFiles.map((f, i) => (

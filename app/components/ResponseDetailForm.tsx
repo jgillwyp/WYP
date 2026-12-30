@@ -20,6 +20,7 @@ import { useSpeechDictation } from '@/lib/useSpeechDictation'
 import { isDoneLate } from '@/lib/lateDone'
 import { printWithExpandedWindow } from '@/lib/platform'
 import NativeCalendar from '@/lib/nativeCalendar'
+import IconButton from './IconButton'
 
 /**
  * Response Detail (§6.28) — converted from
@@ -1197,21 +1198,28 @@ export default function ResponseDetailForm() {
 
         <div className="band">
           <BarnabyIcon state={barnabyState} itemType="Request" role="received" screen="item-detail" hasItem size={56} placement="right" />
-          <span className="glabel">Response Detail</span>
+          <span className="glabel">Response</span>
           <span className="bandcluster">
-            <button className="btn" type="submit" form="response-detail-form" disabled={sending || (!hasChanges && !contentChanged)}>
-              {sending ? 'Sending…' : remindersOnlyChanged ? 'Save' : 'Send'}
-            </button>
-            <button className="btn-secondary" type="button" onClick={handleCancel} disabled={sending}>
-              {/* Close once Send has succeeded (2026-08-23, owner-reported)
-                  — hasChanges alone doesn't reset after a successful Send
-                  (the dirty-check snapshot is taken once on load, not
-                  re-taken post-Send), so a Response that had, say, its Done
-                  Date changed before Send kept reading "Cancel" even once
-                  that change was already saved. There's nothing left to
-                  cancel at that point. */}
-              {sendConfirmed || !hasChanges ? 'Close' : 'Cancel'}
-            </button>
+            <IconButton
+              icon={remindersOnlyChanged ? 'save' : 'send'}
+              word={sending ? 'Sending…' : remindersOnlyChanged ? 'Save' : 'Send'}
+              type="submit"
+              form="response-detail-form"
+              disabled={sending || (!hasChanges && !contentChanged)}
+            />
+            {/* Close once Send has succeeded (2026-08-23, owner-reported)
+                — hasChanges alone doesn't reset after a successful Send
+                (the dirty-check snapshot is taken once on load, not
+                re-taken post-Send), so a Response that had, say, its Done
+                Date changed before Send kept reading "Cancel" even once
+                that change was already saved. There's nothing left to
+                cancel at that point. */}
+            <IconButton
+              icon="close"
+              word={sendConfirmed || !hasChanges ? 'Close' : 'Cancel'}
+              onClick={handleCancel}
+              disabled={sending}
+            />
           </span>
         </div>
 
@@ -1253,9 +1261,7 @@ export default function ResponseDetailForm() {
                 identical block and @/lib/ics's cameFromCalendarLink comment. */}
             {!cameFromCalendar && (
               <div className="panelact panelact-top">
-                <button className="btn" type="button" onClick={handleAddToCalendar}>
-                  Add to Calendar
-                </button>
+                <IconButton icon="add" word="Calendar" label="Add to Calendar" onClick={handleAddToCalendar} />
               </div>
             )}
             <div className="meta">
@@ -1313,7 +1319,7 @@ export default function ResponseDetailForm() {
                     (already gating Send's own disabled state above) instead
                     of a separate flag. */}
                 {doneDate.trim() === '' ? (
-                  <><b>Note:</b> For a quick response, click Done, Send.</>
+                  <><b>Note:</b> For a quick response, click Done. It sends right away.</>
                 ) : !hasChanges && !contentChanged ? (
                   'This Request is reported as completed.'
                 ) : doneChangedSinceLastSend ? (
@@ -1322,14 +1328,12 @@ export default function ResponseDetailForm() {
                   'Click Send to report changes.'
                 )}
               </span>
-              <button
-                className="btn"
-                type="button"
+              <IconButton
+                icon="done"
+                word={sending ? 'Sending…' : 'Done'}
                 onClick={handleQuickDone}
                 disabled={doneDate.trim() !== '' || sending}
-              >
-                {sending ? 'Sending…' : 'Done, Send'}
-              </button>
+              />
             </div>
 
             {/* Done Date/Done Time — redesigned 2026-10-08 (real iPhone
@@ -1377,16 +1381,12 @@ export default function ResponseDetailForm() {
                 <span className="actlabel">
                   Questions, Answers, Comments <span className="subnote">(optional)</span>
                 </span>
-                <button className="btn" type="button" onClick={openDialogModal}>
-                  Add Dialog
-                </button>
+                <IconButton icon="add" word="Dialog" label="Add Dialog" onClick={openDialogModal} />
               </div>
             ) : (
               <>
                 <div className="panelact">
-                  <button className="btn" type="button" onClick={openDialogModal}>
-                    Add Dialog
-                  </button>
+                  <IconButton icon="add" word="Dialog" label="Add Dialog" onClick={openDialogModal} />
                 </div>
                 <div className="panelfull">
                   <div className="panel">
@@ -1651,7 +1651,7 @@ export default function ResponseDetailForm() {
           as every other single-item print in this app. */}
       {showPrint && (
         <div className="print-report">
-          <div className="ptitle">Response Detail</div>
+          <div className="ptitle">Response</div>
           <div className="pcolbar detail3">
             <span className="namecell">
               <span className="c-nm">From</span>
