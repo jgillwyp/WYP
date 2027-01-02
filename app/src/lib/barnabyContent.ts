@@ -68,11 +68,24 @@ export function clearBarnabyMessagesCache() {
   inflight = null
 }
 
+// When several rows match, they take turns. They used to be picked at
+// random, so one could come up several times running and look like the only
+// one (Jim, 2027-01-02). The last one shown is remembered on the device.
+const TURNS_KEY = 'wyp.barnaby.turns'
+
+function readTurns(): Record<string, number> {
+  try {
+    return (JSON.parse(window.localStorage.getItem(TURNS_KEY) ?? '{}') ?? {}) as Record<string, number>
+  } catch {
+    return {}
+  }
+}
+
 /**
- * Picks the matching row's override, if any — randomly among ties (Jim's
- * own "rotate through various suggestions... select which to present
- * randomly"). Returns null when nothing matches, so the caller falls back
- * to its own built-in default for every field.
+ * The matching row whose turn is next, plus how many rows match. Returns
+ * null when nothing matches, so the caller falls back to its own built-in
+ * default for every field. `take` uses up the turn (the bubble is opening);
+ * without it this only looks.
  *
  * itemType/tier/role/todoDatesEnabled of null means "this screen has no
  * such dimension" — a row that cares about one of those can then never
@@ -88,11 +101,13 @@ export function resolveBarnabyOverride(
   itemType: 'request' | 'todo' | null,
   tier: 'free' | 'subscriber' | null,
   role: 'sent' | 'received' | null,
-  todoDatesEnabled: boolean | null
-): BarnabyOverride | null {
-  const matches = rows.filter((r) => {
+  todoDatesEnabled: boolean | null,
+  take: boolean
+): { override: BarnabyOverride; count: number } | null {
+  const matching = rows.filter((r) => {
     if (r.screen !== screen) return false
-    if ((r.section ?? null) !== (section ?? null)) return false
+    // "Search" typed in Admin means the same section as "search".
+    if ((r.section ?? '').trim().toLowerCase() !== (section ?? '').toLowerCase()) return false
     if (r.state !== state) return false
     if (r.item_type !== 'both') {
       if (itemType === null || r.item_type !== itemType) return false
@@ -111,14 +126,28 @@ export function resolveBarnabyOverride(
     }
     return true
   })
-  if (matches.length === 0) return null
+  if (matching.length === 0) return null
+  // Two rows with the same words would look like one that got stuck.
+  const words = (r: BarnabyMessageRow) =>
+    [r.preface, r.primary_text, r.clarifying_text].map((t) => (t ?? '').trim().replace(/\s+/g, ' ')).join('|')
+  const matches = matching.filter((r, i) => matching.findIndex((o) => words(o) === words(r)) === i)
 
-  const pick = matches[Math.floor(Math.random() * matches.length)]
+  matches.sort((a, b) => a.id - b.id)
+  const key = matches.map((m) => m.id).join('-')
+  const turns = readTurns()
+  const pick = matches[(matches.findIndex((m) => m.id === turns[key]) + 1) % matches.length]
+  if (take && matches.length > 1) {
+    try {
+      window.localStorage.setItem(TURNS_KEY, JSON.stringify({ ...turns, [key]: pick.id }))
+    } catch {
+      // Storage blocked: the first message simply comes up each time.
+    }
+  }
   const override: BarnabyOverride = {}
   if (pick.preface && pick.preface.trim() !== '') override.preface = pick.preface
   if (pick.primary_text && pick.primary_text.trim() !== '') override.primary = pick.primary_text
   if (pick.clarifying_text && pick.clarifying_text.trim() !== '') override.clarifying = pick.clarifying_text
-  return override
+  return { override, count: matches.length }
 }
 
 // --- "Name the pigeon" (migration 116) --------------------------------

@@ -208,7 +208,7 @@ const BARNABY_STATES: Record<BarnabyState, BarnabyStateConfig> = {
     color: 'var(--barnaby-state-neutral)',
     message: (itemType, _role, todoDatesEnabled) =>
       itemType === 'ToDo' && !todoDatesEnabled
-        ? { line1: 'Ready—choose a Priority.', line2: 'Add a description to start tracking.' }
+        ? { line1: 'Ready when you are.', line2: 'Add a description to start tracking.' }
         : { line1: 'Ready—no due date set yet.', line2: 'Add a due date anytime to start tracking.' },
   },
   repeating: {
@@ -274,10 +274,8 @@ export default function BarnabyIcon({
 }: Props) {
   const [isOpen, setIsOpen] = useState(false)
   const [dbOverride, setDbOverride] = useState<BarnabyOverride | null>(null)
-  // Raw active rows for this session (migration 115), kept so openBubble()
-  // below can re-roll a fresh random pick on every open — see that
-  // function's own comment for why the pick can't just be made once here,
-  // at mount, and left alone.
+  // Raw active rows for this session (migration 115), kept so showNext()
+  // below can move to the next message on every open.
   const [messageRows, setMessageRows] = useState<BarnabyMessageRow[] | null>(null)
   // "Name the pigeon" (migration 116) — the signed-in viewer's own chosen
   // name, substituted for every literal "Barnaby" below. A personal
@@ -285,6 +283,8 @@ export default function BarnabyIcon({
   // whether `screen` is set at all. 'Barnaby' (the real default) until the
   // fetch resolves, so there's nothing to flash past on first render.
   const [characterName, setCharacterName] = useState('Barnaby')
+  // Messages seen since the bubble opened, and how many there are in all.
+  const seenRef = useRef({ shown: 0, count: 1 })
   const containerRef = useRef<HTMLDivElement>(null)
   const isTouchRef = useRef(false)
   // Which edge the bubble is pinned to, so it never gets clipped by the top
@@ -315,12 +315,6 @@ export default function BarnabyIcon({
   // Decides valign/maxHeight/pointerOffset from the icon's own geometry
   // before the bubble ever opens, then opens it — a single state commit,
   // so the bubble's first-ever paint already reflects its final position.
-  //
-  // Also re-rolls the DB content pick (migration 115) here, every time the
-  // bubble opens — Jim's own "rotate through various suggestions... select
-  // which to present randomly" (2026-12-24, real-device report) means a
-  // fresh pick on each open, not one fixed pick made once at mount and
-  // left alone for the rest of the screen's session.
   function openBubble() {
     if (containerRef.current) {
       const position = computeBubblePosition(containerRef.current)
@@ -328,13 +322,36 @@ export default function BarnabyIcon({
       setMaxHeight(position.maxHeight)
       setPointerOffset(position.pointerOffset)
     }
-    if (screen && messageRows) {
-      const dbItemType = hasItem ? (itemType === 'ToDo' ? 'todo' : 'request') : null
-      const dbRole = hasItem ? role : null
-      const dbTodoDatesEnabled = hasItem ? todoDatesEnabled : null
-      setDbOverride(resolveBarnabyOverride(messageRows, screen, section, state, dbItemType, tier, dbRole, dbTodoDatesEnabled))
-    }
+    seenRef.current.shown = 0
+    showNext()
     setIsOpen(true)
+  }
+
+  // Each open shows the next message in turn.
+  function showNext() {
+    seenRef.current.shown += 1
+    if (!screen || !messageRows) return
+    const dbItemType = hasItem ? (itemType === 'ToDo' ? 'todo' : 'request') : null
+    const next = resolveBarnabyOverride(
+      messageRows, screen, section, state, dbItemType, tier, hasItem ? role : null, hasItem ? todoDatesEnabled : null, true
+    )
+    seenRef.current.count = next?.count ?? 1
+    setDbOverride(next?.override ?? null)
+  }
+
+  // A click while open goes on to any message not yet seen, then closes. On
+  // a PC the bubble is already open from hovering, so a click that only
+  // closed it hid the others.
+  function handleClick() {
+    if (!isOpen) {
+      // Partly behind the footer: bring Barnaby into view, or the bubble is cut off.
+      containerRef.current?.scrollIntoView({ block: 'nearest' })
+      openBubble()
+    } else if (seenRef.current.shown < seenRef.current.count) {
+      showNext()
+    } else {
+      setIsOpen(false)
+    }
   }
 
   const config = BARNABY_STATES[state] ?? BARNABY_STATES.neutral
@@ -362,9 +379,8 @@ export default function BarnabyIcon({
 
   // Fetch the active rows (migration 115) once per mount — screen-less
   // callers (there shouldn't be any; a future one that forgets the prop
-  // just behaves exactly as before) skip the fetch entirely. Also makes an
-  // initial pick here (for the aria-label, before the bubble is ever
-  // opened) — openBubble() above re-rolls a fresh one on every open.
+  // just behaves exactly as before) skip the fetch entirely. Also looks
+  // up the first message here, for the aria-label before the bubble opens.
   useEffect(() => {
     if (!screen) return
     let cancelled = false
@@ -374,7 +390,9 @@ export default function BarnabyIcon({
     loadBarnabyMessages().then((rows) => {
       if (cancelled) return
       setMessageRows(rows)
-      setDbOverride(resolveBarnabyOverride(rows, screen, section, state, dbItemType, tier, dbRole, dbTodoDatesEnabled))
+      setDbOverride(
+        resolveBarnabyOverride(rows, screen, section, state, dbItemType, tier, dbRole, dbTodoDatesEnabled, false)?.override ?? null
+      )
     })
     return () => {
       cancelled = true
@@ -412,7 +430,7 @@ export default function BarnabyIcon({
         onTouchStart={() => {
           isTouchRef.current = true
         }}
-        onClick={() => (isOpen ? setIsOpen(false) : openBubble())}
+        onClick={handleClick}
         aria-expanded={isOpen}
         aria-label={`${characterName}, ${config.label}: ${primaryText} ${line2}`}
       >

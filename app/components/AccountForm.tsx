@@ -234,6 +234,7 @@ export default function AccountForm() {
   const [requestRepeatEnabled, setRequestRepeatEnabled] = useState(false)
   const [todoRepeatEnabled, setTodoRepeatEnabled] = useState(false)
   const [todoDatesEnabled, setTodoDatesEnabled] = useState(false)
+  const [todoPriorityEnabled, setTodoPriorityEnabled] = useState(true)
   // profiles.todo_time_enabled (migration 067, 2026-09-16) — owner's own
   // request, mirroring request_time_enabled's identical role for Requests:
   // only meaningful, and only shown enabled, once todoDatesEnabled is also
@@ -481,7 +482,7 @@ export default function AccountForm() {
       const { data, error: fetchError } = await supabase
         .from('profiles')
         .select(
-          'request_category_enabled, todo_category_enabled, request_time_enabled, request_repeat_enabled, todo_repeat_enabled, todo_dates_enabled, todo_time_enabled, todo_reminders_enabled, reminder_digest_enabled, notify_owner_on_done, request_reminders_enabled, offer_receipt_confirmation, request_reminder_default_day_before, request_reminder_default_day_of, request_reminder_default_day_after, todo_reminder_default_day_before, todo_reminder_default_day_of, todo_reminder_default_day_after, request_reminder_default_minutes_before_enabled, request_reminder_default_minutes_before_value, todo_reminder_default_minutes_before_enabled, todo_reminder_default_minutes_before_value, tier, subscription_renewal_date, subscription_storage_gb, storage_limit_override_bytes, stripe_cancel_at_period_end, stripe_subscription_id, trial_subscriber_granted_at'
+          'request_category_enabled, todo_category_enabled, request_time_enabled, request_repeat_enabled, todo_repeat_enabled, todo_dates_enabled, todo_time_enabled, todo_priority_enabled, todo_reminders_enabled, reminder_digest_enabled, notify_owner_on_done, request_reminders_enabled, offer_receipt_confirmation, request_reminder_default_day_before, request_reminder_default_day_of, request_reminder_default_day_after, todo_reminder_default_day_before, todo_reminder_default_day_of, todo_reminder_default_day_after, request_reminder_default_minutes_before_enabled, request_reminder_default_minutes_before_value, todo_reminder_default_minutes_before_enabled, todo_reminder_default_minutes_before_value, tier, subscription_renewal_date, subscription_storage_gb, storage_limit_override_bytes, stripe_cancel_at_period_end, stripe_subscription_id, trial_subscriber_granted_at'
         )
         .eq('id', userData.user.id)
         .single()
@@ -501,6 +502,7 @@ export default function AccountForm() {
       setTodoRepeatEnabled(data?.todo_repeat_enabled ?? false)
       setTodoDatesEnabled(data?.todo_dates_enabled ?? false)
       setTodoTimeEnabled(data?.todo_time_enabled ?? false)
+      setTodoPriorityEnabled(data?.todo_priority_enabled ?? true)
       setTodoRemindersEnabled(data?.todo_reminders_enabled ?? false)
       setReminderDigestEnabled(data?.reminder_digest_enabled ?? false)
       setNotifyOwnerOnDone(data?.notify_owner_on_done ?? false)
@@ -562,6 +564,7 @@ export default function AccountForm() {
       | 'todo_repeat_enabled'
       | 'todo_dates_enabled'
       | 'todo_time_enabled'
+      | 'todo_priority_enabled'
       | 'todo_reminders_enabled'
       | 'reminder_digest_enabled'
       | 'notify_owner_on_done'
@@ -1323,6 +1326,25 @@ export default function AccountForm() {
                       Done Time next to a ToDo&apos;s Due Date and Done Date. Turn it on if
                       you want to optionally set the Due/Done Times for a ToDo. Off by
                       default.
+                    </span>
+                  </span>
+                </label>
+
+                <label className="checkrow">
+                  <input
+                    type="checkbox"
+                    checked={todoPriorityEnabled}
+                    disabled={saving}
+                    onChange={(e) =>
+                      handleToggle('todo_priority_enabled', e.target.checked, setTodoPriorityEnabled)
+                    }
+                  />
+                  <span className="checktext">
+                    <span className="checkword">Priority —</span> Show Priority
+                    <span className="checknote">
+                      Shows ASAP, SOON or LATER on your ToDos and in the ToDos lists. Turn it
+                      off if Due Dates already tell you what comes first. Priorities you have
+                      already set are kept. On by default.
                     </span>
                   </span>
                 </label>

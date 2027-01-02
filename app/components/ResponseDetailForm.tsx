@@ -1518,12 +1518,8 @@ export default function ResponseDetailForm() {
                   Add Dialog
                 </p>
                 <div className="modalacts">
-                  <button className="btn-secondary" type="button" onClick={() => setDialogModalOpen(false)} disabled={dialogSaving}>
-                    Cancel
-                  </button>
-                  <button className="btn" type="button" onClick={handleDialogModalSave} disabled={dialogSaving}>
-                    {dialogSaving ? 'Saving…' : 'Save'}
-                  </button>
+                  <IconButton icon="save" word={dialogSaving ? 'Saving…' : 'Save'} onClick={handleDialogModalSave} disabled={dialogSaving} />
+                  <IconButton icon="close" word="Cancel" onClick={() => setDialogModalOpen(false)} disabled={dialogSaving} />
                 </div>
               </div>
 

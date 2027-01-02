@@ -358,12 +358,8 @@ export default function PrivateCategoriesList() {
               </div>
               {addError && <p className="ferror" style={{ marginTop: -8 }}>{addError}</p>}
               <div className="modalacts">
-                <button className="btn-secondary" type="button" onClick={() => setAddOpen(false)} disabled={addSaving}>
-                  Cancel
-                </button>
-                <button className="btn" type="button" onClick={handleAddSave} disabled={addSaving}>
-                  {addSaving ? 'Saving…' : 'Save'}
-                </button>
+                <IconButton icon="save" word={addSaving ? 'Saving…' : 'Save'} onClick={handleAddSave} disabled={addSaving} />
+                <IconButton icon="close" word="Cancel" onClick={() => setAddOpen(false)} disabled={addSaving} />
               </div>
             </div>
           </>
@@ -425,12 +421,8 @@ export default function PrivateCategoriesList() {
               {editError && <p className="ferror" style={{ marginTop: 10 }}>{editError}</p>}
 
               <div className="modalacts" style={{ marginTop: 12 }}>
-                <button className="btn-secondary" type="button" onClick={closeEdit} disabled={editSaving || deleting}>
-                  Cancel
-                </button>
-                <button className="btn" type="button" onClick={handleEditSave} disabled={editSaving || deleting}>
-                  {editSaving ? 'Saving…' : 'Save'}
-                </button>
+                <IconButton icon="save" word={editSaving ? 'Saving…' : 'Save'} onClick={handleEditSave} disabled={editSaving || deleting} />
+                <IconButton icon="close" word="Cancel" onClick={closeEdit} disabled={editSaving || deleting} />
               </div>
             </div>
           </>

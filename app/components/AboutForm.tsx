@@ -302,14 +302,10 @@ export default function AboutForm() {
               )}
               {feedbackSent && <p className="noticeband">Thanks — your feedback was sent.</p>}
               <div className="modalacts" style={{ marginTop: 12 }}>
-                <button type="button" className="btn-secondary" onClick={() => setFeedbackDialogOpen(false)}>
-                  {feedbackSent ? 'Close' : 'Cancel'}
-                </button>
                 {!feedbackSent && (
-                  <button type="button" className="btn" onClick={handleSendFeedback} disabled={feedbackSending}>
-                    {feedbackSending ? 'Sending…' : 'Send'}
-                  </button>
+                  <IconButton icon="send" word={feedbackSending ? 'Sending…' : 'Send'} onClick={handleSendFeedback} disabled={feedbackSending} />
                 )}
+                <IconButton icon="close" word={feedbackSent ? 'Close' : 'Cancel'} onClick={() => setFeedbackDialogOpen(false)} />
               </div>
             </div>
           </>

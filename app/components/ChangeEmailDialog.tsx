@@ -3,6 +3,7 @@
 import { useState } from 'react'
 
 import { supabase } from '@/lib/supabaseClient'
+import IconButton from './IconButton'
 
 /**
  * ChangeEmailDialog — moves the signed-in account to a new email address
@@ -203,12 +204,8 @@ export default function ChangeEmailDialog({
             </div>
             {error && <p className="ferror" role="alert">{error}</p>}
             <div className="modalacts" style={{ marginTop: 14 }}>
-              <button className="btn-secondary" type="button" onClick={onClose} disabled={busy}>
-                Cancel
-              </button>
-              <button className="btn" type="submit" disabled={busy}>
-                {busy ? 'Sending…' : 'Send Code'}
-              </button>
+              <IconButton icon="send" word={busy ? 'Sending…' : 'Send'} label="Send Code" type="submit" disabled={busy} />
+              <IconButton icon="close" word="Cancel" onClick={onClose} disabled={busy} />
             </div>
           </form>
         )}
@@ -252,12 +249,8 @@ export default function ChangeEmailDialog({
               .
             </p>
             <div className="modalacts" style={{ marginTop: 14 }}>
-              <button className="btn-secondary" type="button" onClick={onClose} disabled={busy}>
-                Cancel
-              </button>
-              <button className="btn" type="submit" disabled={busy}>
-                {busy ? 'Confirming…' : 'Confirm'}
-              </button>
+              <IconButton icon="done" word={busy ? 'Confirming…' : 'Confirm'} type="submit" disabled={busy} />
+              <IconButton icon="close" word="Cancel" onClick={onClose} disabled={busy} />
             </div>
           </form>
         )}
@@ -293,9 +286,7 @@ export default function ChangeEmailDialog({
             </label>
             {error && <p className="ferror" role="alert">{error}</p>}
             <div className="modalacts" style={{ marginTop: 14 }}>
-              <button className="btn" type="button" onClick={() => void finish()} disabled={busy}>
-                {busy ? 'Saving…' : 'Done'}
-              </button>
+              <IconButton icon="done" word={busy ? 'Saving…' : 'Done'} onClick={() => void finish()} disabled={busy} />
             </div>
           </>
         )}

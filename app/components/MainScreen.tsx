@@ -389,6 +389,14 @@ function matchesStatusFilter(status: 'open' | 'overdue' | 'done', filter: Filter
   return status === filter
 }
 
+// A list row's color, matching its chip: red Overdue, grey Done, purple
+// Repeating, else black (Open). Overdue and Done win over Repeating. The
+// Repeating color goes on the same rows its chip counts.
+function rowTone(status: 'open' | 'overdue' | 'done', repeating: boolean): string {
+  if (status !== 'open') return ` ${status}`
+  return repeating ? ' repeating' : ''
+}
+
 // "Repeating" chip (2026-09-18, owner's own design; revised 2026-09-23) —
 // Sent/ToDos only. Originally showed only occurrence_index <= 1 ("the
 // initial Request for the repeat"), but that anchor turned out fragile:
@@ -1257,8 +1265,8 @@ function MicIcon() {
 function SearchIcon() {
   return (
     <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <circle cx="20" cy="20" r="14" stroke="currentColor" strokeWidth="2.5" />
-      <line x1="30" y1="30" x2="44" y2="44" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+      <circle cx="20" cy="20" r="14" stroke="currentColor" strokeWidth="5" />
+      <line x1="30" y1="30" x2="44" y2="44" stroke="currentColor" strokeWidth="5" strokeLinecap="round" />
     </svg>
   )
 }
@@ -1535,16 +1543,6 @@ export default function MainScreen() {
     if (housekeepingOpen) window.sessionStorage.setItem(MAIN_HK_OPEN_ROUNDTRIP_KEY, '1')
   }
 
-  // Leaves Advanced (abandoning whatever applied Advanced search there was)
-  // and returns to the plain Text field — the only other scope since Date
-  // Range was removed 2026-12-24, so there's no longer a second field-set
-  // to clear on arrival the way there was when this toggled between two
-  // non-Advanced scopes.
-  function selectTextScope() {
-    setSearchScope('all')
-    setAdvancedFilter(null)
-  }
-
   // Deliberately derived, not a separate "in search mode" boolean — the
   // owner's own instruction ("the text box emptying by hand should auto-exit
   // search mode immediately") falls out for free this way: there is no mode
@@ -1570,12 +1568,29 @@ export default function MainScreen() {
     }
   }
 
+  // Typing always means a text search, so it ends an Advanced one first.
+  function changeSearchText(value: string) {
+    if (searchScope === 'advanced') clearSearch()
+    setSearchText(value)
+  }
+
+  // Results appear while typing, so the Search button and Enter put the
+  // phone's keyboard away and go up to the first list with a match.
+  function showSearchResults() {
+    if (!isSearching) {
+      searchFieldRef.current?.focus()
+      return
+    }
+    searchFieldRef.current?.blur()
+    const hit = scrollRef.current?.querySelector('.subcard:has(.row)') ?? scrollRef.current?.firstElementChild
+    hit?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  }
+
   // Opens the Advanced Search Filters dialog — seeded from whatever's
   // already applied (so reopening it to tweak an active search starts from
   // the real current state), or the owner's own documented defaults
-  // otherwise. Clicking the chip itself never applies or clears anything by
-  // itself, unlike the Text chip's own selectTextScope — only a successful
-  // Search click inside the dialog does that (see handleAdvancedSearch).
+  // otherwise. Only a successful Search click
+  // inside the dialog applies anything (see handleAdvancedSearch).
   function openAdvancedSearch() {
     setAdvDraft(advancedFilter ?? ADVANCED_SEARCH_DEFAULT)
     setAdvError(null)
@@ -1812,6 +1827,9 @@ export default function MainScreen() {
   // the database (nothing is cleared by toggling this off), so a ToDo
   // switched back to All/Open/Done still sorts/filters correctly either way.
   const [todoDatesEnabled, setTodoDatesEnabled] = useState(false)
+  // Show Priority (migration 120). Off removes the column; Category, if
+  // shown, takes its place.
+  const [todoPriorityEnabled, setTodoPriorityEnabled] = useState(true)
 
   // Main Screen "Counts" vs "Details" presentation (migration 117,
   // 2026-12-24) — built from design/screens/WYP_main_screen_counts_palette1.html.
@@ -1843,27 +1861,14 @@ export default function MainScreen() {
   // disclosure elsewhere), restored only across the one round trip to a
   // Housekeeping row's own destination and back (readStoredHkOpen).
   const [housekeepingOpen, setHousekeepingOpen] = useState(readStoredHkOpen)
-  // Search's own collapsed/expanded state (2026-12-27, Jim's own real-
-  // phone report: "the Search can follow the same expand-to-use as
-  // Housekeeping"). No round-trip marker of its own, unlike
-  // housekeepingOpen above — the box also auto-opens whenever isSearching
-  // is true (see its own render site below), and isSearching is already
-  // correctly reconstructed the instant a round trip restores searchText/
-  // searchScope from MAIN_SEARCH_ROUNDTRIP_KEY, so there's nothing extra
-  // to persist here for that case; a genuinely fresh visit with no active
-  // search still always starts collapsed.
-  const [searchOpen, setSearchOpen] = useState(false)
   // Scroll-into-view target for the Housekeeping accordion's own expanded
   // body (2026-12-27, owner-reported real-phone bug) — see the effect below
   // that uses it.
   const housekeepingBodyRef = useRef<HTMLDivElement | null>(null)
-  // Same fix, Search's own accordion (2026-12-27, owner-reported, real
-  // Android phone: "The Search expands below the footer"). Search became a
-  // collapsed accordion the same day as Housekeeping's own fix above but
-  // never got the identical scroll correction — same root cause, the
-  // newly-revealed content isn't reliably reflected in scroll position on
-  // a first expansion without an explicit nudge.
-  const searchBodyRef = useRef<HTMLDivElement | null>(null)
+  // The lists above grow when a search starts, so the strip is scrolled back
+  // into view (see the effect below).
+  const searchStripRef = useRef<HTMLDivElement | null>(null)
+  const searchFieldRef = useRef<HTMLInputElement | null>(null)
   // "No details available for this choice." — a zero-count chip has
   // nothing to drill into; opening an empty list would read as broken,
   // not merely uninteresting.
@@ -1875,7 +1880,7 @@ export default function MainScreen() {
   const [receivedSort, setReceivedSort] = useState<{ key: ReqSortKey; dir: SortDir }>(() =>
     readStoredSort(RECEIVED_SORT_KEY, ['name', 'date', 'due', 'done'] as const, RECEIVED_SORT_LIST_DEFAULT)
   )
-  const [todoSort, setTodoSort] = useState<{ key: TodoSortKey; dir: SortDir }>(() =>
+  const [storedTodoSort, setTodoSort] = useState<{ key: TodoSortKey; dir: SortDir }>(() =>
     readStoredSort(TODO_SORT_KEY, ['priority', 'date', 'due', 'done', 'category'] as const, TODO_SORT_LIST_DEFAULT)
   )
 
@@ -1909,7 +1914,7 @@ export default function MainScreen() {
       const { data } = await supabase
         .from('profiles')
         .select(
-          'main_chip_prefs, request_category_enabled, todo_category_enabled, request_time_enabled, todo_dates_enabled, tier, is_admin, welcome_dialog_shown_at, main_screen_display'
+          'main_chip_prefs, request_category_enabled, todo_category_enabled, request_time_enabled, todo_dates_enabled, todo_priority_enabled, tier, is_admin, welcome_dialog_shown_at, main_screen_display'
         )
         .eq('id', uid)
         .single()
@@ -1940,6 +1945,7 @@ export default function MainScreen() {
       }
       const datesEnabled = data?.todo_dates_enabled ?? false
       setTodoDatesEnabled(datesEnabled)
+      setTodoPriorityEnabled(data?.todo_priority_enabled ?? true)
       // A stale sessionStorage/main_chip_prefs value of 'overdue' from
       // before this was turned off would otherwise silently show an empty
       // ToDos list with no visible way back to All — fall back to All
@@ -2024,17 +2030,9 @@ export default function MainScreen() {
         setHousekeepingOpen(false)
         return true
       }
-      // Search's own equivalent (2026-12-27) — only claims the press when
-      // closing searchOpen actually has a visible effect: while isSearching
-      // is true the box stays open regardless (see its render site below),
-      // so toggling searchOpen off there would silently do nothing visible.
-      if (searchOpen && !isSearching) {
-        setSearchOpen(false)
-        return true
-      }
       return false
     })
-  }, [mainDisplayMode, countsDrill, housekeepingOpen, searchOpen, isSearching])
+  }, [mainDisplayMode, countsDrill, housekeepingOpen])
 
   // Owner-reported, real phone (2026-12-27): expanding Housekeeping the
   // first time in a session only painted its new content behind AppFooter
@@ -2059,12 +2057,12 @@ export default function MainScreen() {
   }, [housekeepingOpen])
 
   useEffect(() => {
-    if (!(searchOpen || isSearching)) return
+    if (!isSearching) return
     const id = setTimeout(() => {
-      searchBodyRef.current?.scrollIntoView({ block: 'nearest', behavior: 'auto' })
+      searchStripRef.current?.scrollIntoView({ block: 'nearest', behavior: 'auto' })
     }, 50)
     return () => clearTimeout(id)
-  }, [searchOpen, isSearching])
+  }, [isSearching])
 
   useEffect(() => {
     writeStoredSort(SENT_SORT_KEY, sentSort)
@@ -2075,8 +2073,8 @@ export default function MainScreen() {
   }, [receivedSort])
 
   useEffect(() => {
-    writeStoredSort(TODO_SORT_KEY, todoSort)
-  }, [todoSort])
+    writeStoredSort(TODO_SORT_KEY, storedTodoSort)
+  }, [storedTodoSort])
 
   // Scroll-position restore for the .scroll div — see MAIN_SCROLL_KEY's own
   // comment above for why this can't just rely on the browser. Restored
@@ -2574,6 +2572,15 @@ export default function MainScreen() {
     return list
   }, [filteredReceived, receivedSort])
 
+  // A list can't stay sorted by a column that isn't shown.
+  const todoSort = useMemo<{ key: TodoSortKey; dir: SortDir }>(
+    () =>
+      !todoPriorityEnabled && storedTodoSort.key === 'priority'
+        ? { key: todoDatesEnabled ? 'due' : 'date', dir: 'desc' }
+        : storedTodoSort,
+    [storedTodoSort, todoPriorityEnabled, todoDatesEnabled]
+  )
+
   const sortedTodos = useMemo(() => {
     const list = [...filteredTodos]
     list.sort((a, b) => {
@@ -2636,7 +2643,7 @@ export default function MainScreen() {
   }
 
   function sortTodos(key: TodoSortKey) {
-    setTodoSort((s) => toggleSort(s, key, TODO_SORT_DEFAULT_DIR))
+    setTodoSort(toggleSort(todoSort, key, TODO_SORT_DEFAULT_DIR))
   }
 
   // Filter-chip selection also clears a stranded "done" sort (2026-11-08,
@@ -2924,7 +2931,7 @@ export default function MainScreen() {
         />
 
         <div
-          className={`scroll${isDrilling ? '' : ' scroll-fill'}`}
+          className="scroll"
           ref={scrollRef}
           onScroll={(e) => window.sessionStorage.setItem(MAIN_SCROLL_KEY, String(e.currentTarget.scrollTop))}
         >
@@ -3095,7 +3102,7 @@ export default function MainScreen() {
                   return (
                     <div
                       key={r.id}
-                      className={`row${status === 'overdue' ? ' overdue' : ''}${status === 'done' ? ' done' : ''}`}
+                      className={`row${rowTone(status, repeatingSentIds.has(r.id))}`}
                       role="button"
                       tabIndex={0}
                       onClick={() => openDetailRow(`/requests/${r.id}`)}
@@ -3399,7 +3406,9 @@ export default function MainScreen() {
             <div className="subbody">
               <div className={`colbar dcols${todoDatesEnabled ? ' wide' : ''}${todoCategoriesEnabled ? ' catcol' : ''}`}>
                 <span className="namecell">
-                  <ColSort className="c-pri" label="Priority" active={todoSort.key === 'priority'} dir={todoSort.dir} onClick={() => sortTodos('priority')} />
+                  {todoPriorityEnabled && (
+                    <ColSort className="c-pri" label="Priority" active={todoSort.key === 'priority'} dir={todoSort.dir} onClick={() => sortTodos('priority')} />
+                  )}
                   {/* Description -> Category, sortable, when Private
                       Category is on; removed entirely when off — 2026-08-24,
                       owner. Category was a plain static colbar heading here
@@ -3455,14 +3464,18 @@ export default function MainScreen() {
                   return (
                     <div
                       key={t.id}
-                      className={`row td${status === 'overdue' ? ' overdue' : ''}${status === 'done' ? ' done' : ''}`}
+                      className={`row td${rowTone(status, repeatingTodoIds.has(t.id))}`}
                       role="button"
                       tabIndex={0}
                       onClick={() => openDetailRow(`/todos/${t.id}`)}
                       onKeyDown={(e) => { if (e.key === 'Enter') openDetailRow(`/todos/${t.id}`) }}
                     >
                       <div className={`trd${todoDatesEnabled ? ' wide' : ''}`}>
-                        <span className="pri">{t.priority ? PRIORITY_LABEL[t.priority] : ''}</span>
+                        <span className="pri">
+                          {todoPriorityEnabled
+                            ? (t.priority ? PRIORITY_LABEL[t.priority] : '')
+                            : todoCategoriesEnabled ? (t.categories?.name ?? '—') : ''}
+                        </span>
                         <span className="dt">{formatMDYFromTimestamp(t.created_at)}</span>
                         {todoDatesEnabled && <span className="due">{formatMDY(t.due_date)}</span>}
                         <span className={`dn${todoDatesEnabled && isDoneLate(t.due_date, t.done_date) ? ' late' : ''}`}>
@@ -3475,7 +3488,7 @@ export default function MainScreen() {
                           <span className="ii"><DialogIcon /></span>
                         )}
                         <span className="desc">
-                          {todoCategoriesEnabled && (
+                          {todoPriorityEnabled && todoCategoriesEnabled && (
                             <>
                               <span className="cat">{t.categories?.name ?? '—'}</span>
                               {' — '}
@@ -3494,141 +3507,71 @@ export default function MainScreen() {
           </>
           )}
 
-          {/* ---------------------------------------------------------- Search
-              Relocated 2026-08-19 (owner: search is infrequently used, and a
-              fixed footer costs permanent scroll space on every visit; "I
-              prefer placing the Search as scrollable under the Housekeeping
-              section"). Was a fixed-footer sibling of .scroll (outside it,
-              alongside .subbanner/.adslot, which stay pinned there — owner's
-              explicit call: "subscription banner and ad stays pinned and
-              only Search itself relocates"); now its own band inside .scroll,
-              right after ToDos. Reordered ahead of Housekeeping (2026-12-26,
-              Jim's own mockup — "the modified presentation").
-              Collapsed-by-default disclosure, same shape as Housekeeping's
-              own below (2026-12-27, Jim, real phone: "I like the idea of
-              de-emphasizing all infrequently-used features. So, the Search
-              can follow the same expand-to-use as Housekeeping") —
-              supersedes the always-visible .band (Barnaby icon, "Search"
-              glabel, scope chips) + always-visible .searchbar with the same
-              plain bordered .featuresband-toggle Housekeeping uses. No
-              Barnaby here either, matching that same precedent and the
-              pasted mockup (which draws both Search and Housekeeping as
-              identical plain pills with no icon) — not literally
-              instructed, flagged in case Jim wants it kept; the Barnaby
-              content already seeded for screen="main" section="search"
-              (migrations 115/116) goes unread now, left in place rather
-              than deleted, same as Housekeeping's own now-orphaned seed.
-              Opens whenever searchOpen (the user's own manual toggle, no
-              persistence — see its own state comment above) OR isSearching
-              is true — the latter so an in-progress search's own field
-              stays reachable to change or clear, the one requirement this
-              band's own pre-accordion comment already called out, now
-              satisfied for free since isSearching is already correctly
-              restored by its own round-trip mechanism with no separate
-              open/closed marker needed.
-              The scope button is a real Text/Advanced picker. A Clear
-              Search control appears next to the field(s) whenever
-              isSearching (a second one also lives in each section's own
-              "Search Results" notice above, on the owner's own request —
-              "having Clear Search in both places is useful"); the text
-              field also gets its own inline × once it holds text. Clearing
-              the text field to empty by hand (backspace) exits
-              automatically, with no separate step — isSearching is
-              derived, not a stored mode flag, so there is nothing left to
-              reset once the field itself is empty. Hidden entirely while
-              drilled into any one list (Counts mode, Level 2) — see
-              isDrilling — so the drilled-in list really is the whole
-              visible page; Close/Enter return here. */}
-          {!isDrilling && <div className="bandstrip" aria-hidden="true" />}
+          {/* ------------------------------------------ Search + Housekeeping
+              One grey area, white below it (§6.51, Jim's mockups,
+              2027-01-02), replacing the fold-open Search panel and the two
+              grey strips. Search is always there; Advanced opens its own
+              dialog. Hidden while one list fills the page (isDrilling). */}
           {!isDrilling && (
-          <div className="featuresband search-featuresband">
-            <button
-              type="button"
-              className="featuresband-toggle"
-              aria-expanded={searchOpen || isSearching}
-              onClick={() => setSearchOpen((o) => !o)}
-            >
-              <span>Search</span>
-              <span className="featuresband-chevron" aria-hidden="true">
-                {(searchOpen || isSearching) ? '▲' : '▼'}
-              </span>
-            </button>
-            {(searchOpen || isSearching) && (
-            <div className="featuresband-body" ref={searchBodyRef}>
-              <div className="searchtop">
-              <div className="scopechips" role="group" aria-label="Search scope">
-                {/* "Text" (renamed from "All," same plain search field) and
-                    "Advanced" are the only two scopes now — a third, "Dates"
-                    (paired From/To Due Date fields), was removed 2026-12-24
-                    (Jim: "the same search can be done in Advanced"). */}
-                <button
-                  className={`chip${searchScope === 'all' ? ' sel' : ''}`}
-                  type="button"
-                  onClick={selectTextScope}
-                >
-                  Text
-                </button>
-                {/* Advanced Search Filters (2026-11-13, owner's own mockup) —
-                    reached through its own dialog rather than an inline
-                    field set: clicking the chip opens it (seeded from
-                    whatever's already applied), it never itself applies or
-                    clears a search the way the Text chip above does. */}
-                <button
-                  className={`chip${searchScope === 'advanced' ? ' sel' : ''}`}
-                  type="button"
-                  onClick={openAdvancedSearch}
-                >
-                  Advanced
-                </button>
+          <div className="mainfoot">
+          <div className="searchstrip" ref={searchStripRef}>
+            {/* Shown for Advanced searches too, where the sections above
+                keep their status chips and show no notice of their own. */}
+            {isSearching && (
+              <div className="searchresultsrow">
+                <span className="searchnotice">Search Results above</span>
+                <button className="btn-secondary" type="button" onClick={clearSearch}>Clear Search</button>
               </div>
-              {/* Shown for Advanced searches too, where the sections above
-                  keep their status chips and show no notice of their own. */}
-              {isSearching && (
-                <div className="searchresultsrow">
-                  <span className="searchnotice">Search Results above</span>
-                  <button className="btn-secondary" type="button" onClick={clearSearch}>Clear Search</button>
-                </div>
-              )}
-              </div>
-
-              <div className="searchbar sb">
-                {searchScope === 'advanced' ? (
-                  <div className="fieldwrap">
-                    <button className="btn-secondary" type="button" onClick={openAdvancedSearch}>
-                      Edit Advanced Filters
-                    </button>
-                  </div>
-                ) : (
-                  <div className="fieldwrap">
-                    <input
-                      className="field"
-                      type="text"
-                      placeholder="Search Would You Please"
-                      value={searchText}
-                      onChange={(e) => setSearchText(e.target.value)}
-                    />
-                    {searchText !== '' && (
-                      <button
-                        className="fclear"
-                        type="button"
-                        aria-label="Clear search text"
-                        onClick={() => setSearchText('')}
-                      >
-                        ×
-                      </button>
-                    )}
-                  </div>
-                )}
-
-                {/* Clear Search moved up beside the scope chips, 2026-12-27. */}
-                <span className="searchbar-actions">
-                  <span className="iconbtn" role="button" tabIndex={0} aria-label="Search"><SearchIcon /></span>
-                </span>
-              </div>
-            </div>
             )}
+            <div className="searchbar" role="search">
+              <BarnabyIcon
+                state="neutral"
+                line1="Find text in your Requests and ToDos."
+                line2="Archived records are included."
+                screen="main"
+                section="search"
+                tier={tier}
+                size={56}
+                placement="right"
+              />
+              <div className="fieldwrap">
+                <input
+                  className="field"
+                  type="text"
+                  ref={searchFieldRef}
+                  aria-label="Search Would You Please text"
+                  enterKeyHint="search"
+                  value={searchText}
+                  onChange={(e) => changeSearchText(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') showSearchResults() }}
+                />
+                {/* A placeholder can't be part bold. */}
+                {searchText === '' && (
+                  <span className="fieldhint" aria-hidden="true"><b>Search</b><span> Would You Please</span> <b>text</b></span>
+                )}
+                {searchText !== '' && (
+                  <button
+                    className="fclear"
+                    type="button"
+                    aria-label="Clear search text"
+                    onClick={() => setSearchText('')}
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+              <IconButton icon="search" word="" label="Search" onClick={showSearchResults} />
+              <button
+                className={searchScope === 'advanced' ? 'btn' : 'btn-secondary'}
+                type="button"
+                aria-label="Advanced Search"
+                aria-pressed={searchScope === 'advanced'}
+                onClick={openAdvancedSearch}
+              >
+                Advanced
+              </button>
+            </div>
           </div>
-          )}
 
           {/* ---------------------------------------------------------- Housekeeping
               Collapsed-by-default disclosure (2026-12-26, Jim's own mockup —
@@ -3673,7 +3616,7 @@ export default function MainScreen() {
               takes over the whole screen now — Housekeeping itself can
               never be "drilled into" the old way, so there's no more
               !isDrilling-or-countsDrill dance to do here). */}
-          {!isSearching && !isDrilling && (
+          {!isSearching && (
           <div className="featuresband hk-featuresband">
             <button
               type="button"
@@ -3774,9 +3717,10 @@ export default function MainScreen() {
           </div>
           )}
 
-          {isDrilling
-            ? <div className="scroll-pad" />
-            : <div className="bandstrip bandstrip-fill" aria-hidden="true" />}
+          </div>
+          )}
+
+          {isDrilling && <div className="scroll-pad" />}
         </div>
 
         <AppFooter tier={tier} />
@@ -3822,7 +3766,7 @@ export default function MainScreen() {
                   const status = sentStatus(r)
                   const detail = printDetail[r.id]
                   return (
-                    <div key={r.id} className={`prow${status === 'overdue' ? ' overdue' : ''}${status === 'done' ? ' done' : ''}`}>
+                    <div key={r.id} className={`prow${rowTone(status, repeatingSentIds.has(r.id))}`}>
                       <div className="pr1">
                         <span className="pnm">{r.contacts?.display_name ?? '—'}</span>
                         <span className="pdt">{formatMDYFromTimestamp(r.created_at)}</span>
@@ -3937,7 +3881,7 @@ export default function MainScreen() {
                   still uses that older shape unchanged, see CLAUDE.md. */}
               <div className={`pcolbar pdcols${todoDatesEnabled ? ' wide' : ''}`}>
                 <span className="namecell">
-                  <span>Priority{todoSort.key === 'priority' ? (todoSort.dir === 'asc' ? ' ▲' : ' ▼') : ''}</span>
+                  {todoPriorityEnabled && <span>Priority{todoSort.key === 'priority' ? (todoSort.dir === 'asc' ? ' ▲' : ' ▼') : ''}</span>}
                   {/* Same rule as Sent's print colbar above — Category when
                       shown, nothing at all when not — 2026-08-24. */}
                   {todoCategoriesEnabled && (
@@ -3956,9 +3900,9 @@ export default function MainScreen() {
                   const status = todoDatesEnabled ? todoStatus(t) : 'open'
                   const detail = printDetail[t.id]
                   return (
-                    <div key={t.id} className={`prow${status === 'overdue' ? ' overdue' : ''}${status === 'done' ? ' done' : ''}`}>
+                    <div key={t.id} className={`prow${rowTone(status, repeatingTodoIds.has(t.id))}`}>
                       <div className={`pr1 pdcols${todoDatesEnabled ? ' wide' : ''}`}>
-                        <span className="ppri">{t.priority ? PRIORITY_LABEL[t.priority] : ''}</span>
+                        <span className="ppri">{todoPriorityEnabled && t.priority ? PRIORITY_LABEL[t.priority] : ''}</span>
                         <span className="pdt">{formatMDYFromTimestamp(t.created_at)}</span>
                         {todoDatesEnabled && <span className="pdue">{formatMDY(t.due_date)}</span>}
                         <span className={`pdn${todoDatesEnabled && isDoneLate(t.due_date, t.done_date) ? ' late' : ''}`}>
@@ -4369,12 +4313,8 @@ export default function MainScreen() {
             {advError && <p className="ferror">{advError}</p>}
 
             <div className="modalacts" style={{ marginTop: 12 }}>
-              <button className="btn-secondary" type="button" onClick={closeAdvancedSearch}>
-                Cancel
-              </button>
-              <button className="btn" type="button" disabled={advSearching} onClick={handleAdvancedSearch}>
-                {advSearching ? 'Searching…' : 'Search'}
-              </button>
+              <IconButton icon="search" word={advSearching ? 'Searching…' : 'Search'} disabled={advSearching} onClick={handleAdvancedSearch} />
+              <IconButton icon="close" word="Cancel" onClick={closeAdvancedSearch} />
             </div>
           </div>
         </>
@@ -4405,9 +4345,7 @@ export default function MainScreen() {
             </div>
             <p className="subnote" style={{ marginTop: 10 }}>No details available for this choice.</p>
             <div className="modalacts" style={{ marginTop: 12 }}>
-              <button className="btn" type="button" onClick={() => setEmptyChoiceDialogOpen(false)}>
-                Close
-              </button>
+              <IconButton icon="close" word="Close" onClick={() => setEmptyChoiceDialogOpen(false)} />
             </div>
           </div>
         </>
@@ -4637,14 +4575,10 @@ export default function MainScreen() {
             )}
             {feedbackSent && <p className="noticeband">Thanks — your feedback was sent.</p>}
             <div className="modalacts" style={{ marginTop: 12 }}>
-              <button type="button" className="btn-secondary" onClick={() => setFeedbackDialogOpen(false)}>
-                {feedbackSent ? 'Close' : 'Cancel'}
-              </button>
               {!feedbackSent && (
-                <button type="button" className="btn" onClick={handleSendFeedback} disabled={feedbackSending}>
-                  {feedbackSending ? 'Sending…' : 'Send'}
-                </button>
+                <IconButton icon="send" word={feedbackSending ? 'Sending…' : 'Send'} onClick={handleSendFeedback} disabled={feedbackSending} />
               )}
+              <IconButton icon="close" word={feedbackSent ? 'Close' : 'Cancel'} onClick={() => setFeedbackDialogOpen(false)} />
             </div>
           </div>
         </>

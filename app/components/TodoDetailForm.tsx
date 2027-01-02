@@ -285,6 +285,14 @@ export default function TodoDetailForm() {
   // form.doneDate afterward, since when this is off the Due/Done Date
   // fields it would otherwise sync with aren't rendered at all.
   const [todoDatesEnabled, setTodoDatesEnabled] = useState(false)
+  // Priority (migration 120). Shown when the account shows it and this ToDo
+  // has one. priorityStart is what was loaded: with the account option off,
+  // saving leaves the stored Priority alone.
+  const [todoPriorityEnabled, setTodoPriorityEnabled] = useState(true)
+  const [priorityStart, setPriorityStart] = useState<{ stored: 1 | 2 | 3 | null; shown: boolean }>({
+    stored: null,
+    shown: true,
+  })
   // profiles.todo_time_enabled (migration 067, 2026-09-16) — see
   // AccountForm.tsx's identical gate.
   const [todoTimeEnabled, setTodoTimeEnabled] = useState(false)
@@ -440,7 +448,7 @@ export default function TodoDetailForm() {
   // Dialog/Attachments/Locations excluded — same reasoning as the other two
   // screens, both already write immediately and independently of Cancel.
   const initialFormRef = useRef<{
-    priority: 1 | 2 | 3
+    priority: 1 | 2 | 3 | null
     dueDate: string
     dueTime: string
     doneDate: string
@@ -455,9 +463,10 @@ export default function TodoDetailForm() {
     reminderMinutesBeforeEnabled: boolean
     reminderMinutesBeforeValue: number
   } | null>(null)
+  const effectivePriority = todoPriorityEnabled ? form.priority : priorityStart.shown ? null : priorityStart.stored
   const hasChanges =
     initialFormRef.current !== null &&
-    (form.priority !== initialFormRef.current.priority ||
+    (effectivePriority !== initialFormRef.current.priority ||
       form.dueDate !== initialFormRef.current.dueDate ||
       form.dueTime !== initialFormRef.current.dueTime ||
       form.doneDate !== initialFormRef.current.doneDate ||
@@ -796,7 +805,7 @@ export default function TodoDetailForm() {
         supabase.from('categories').select('id, name, is_active').order('name'),
         supabase
           .from('profiles')
-          .select('display_name, todo_category_enabled, todo_dates_enabled, todo_time_enabled, todo_repeat_enabled, todo_reminders_enabled, tier')
+          .select('display_name, todo_category_enabled, todo_priority_enabled, todo_dates_enabled, todo_time_enabled, todo_repeat_enabled, todo_reminders_enabled, tier')
           .single(),
         // Print (2026-08-15) — same reasoning as RequestDetailForm.tsx's
         // identical addition.
@@ -852,8 +861,12 @@ export default function TodoDetailForm() {
       }
       const row = todoRes.data as unknown as Row
 
+      const storedPriority = row.priority as 1 | 2 | 3 | null
+      const priorityShown = (ownerRes.data?.todo_priority_enabled ?? true) && storedPriority !== null
+      setTodoPriorityEnabled(priorityShown)
+      setPriorityStart({ stored: storedPriority, shown: priorityShown })
       setForm({
-        priority: (row.priority as 1 | 2 | 3) ?? 1,
+        priority: storedPriority ?? 2,
         dueDate: row.due_date ?? '',
         dueTime: row.due_time ?? '',
         doneDate: row.done_date ?? '',
@@ -901,7 +914,7 @@ export default function TodoDetailForm() {
       setRepeatOccurrenceIndex(row.repeat_occurrence_index)
       setRepeatSeriesId(row.repeat_series_id)
       initialFormRef.current = {
-        priority: (row.priority as 1 | 2 | 3) ?? 1,
+        priority: storedPriority,
         dueDate: row.due_date ?? '',
         dueTime: row.due_time ?? '',
         doneDate: row.done_date ?? '',
@@ -1121,7 +1134,7 @@ export default function TodoDetailForm() {
     if (!initialFormRef.current) return []
     const snap = initialFormRef.current
     const labels: string[] = []
-    if (form.priority !== snap.priority) labels.push('Priority')
+    if (effectivePriority !== snap.priority) labels.push('Priority')
     if (form.dueDate !== snap.dueDate) labels.push('Due Date')
     if (form.description !== snap.description) labels.push('Description')
     if ((selectedCategory?.id ?? null) !== snap.categoryId) labels.push('Category')
@@ -1161,7 +1174,7 @@ export default function TodoDetailForm() {
     const { error: updateError } = await supabase
       .from('requests')
       .update({
-        priority: form.priority,
+        priority: effectivePriority,
         due_date: form.dueDate.trim() === '' ? null : form.dueDate,
         // Due/Done Time (migration 067) — only ever written when the
         // account has both Due/Done Dates and Time on; same "hidden, not
@@ -1446,6 +1459,14 @@ export default function TodoDetailForm() {
                   />
                   <span>Time</span>
                 </label>
+                <label className="featurecheck">
+                  <input
+                    type="checkbox"
+                    checked={todoPriorityEnabled}
+                    onChange={(e) => setTodoPriorityEnabled(e.target.checked)}
+                  />
+                  <span>Priority</span>
+                </label>
                 <Link href="/account?open=todo" className="featuresband-link">Set Defaults</Link>
               </div>
               <div className="featuresband-row">
@@ -1587,9 +1608,11 @@ export default function TodoDetailForm() {
               </>
             )}
 
+            {(todoPriorityEnabled || todoDatesEnabled) && (
             <div className="fgroup">
-              <span className="flabel" id="pri-label">Priority</span>
-              <div className="frow" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+              {todoPriorityEnabled && <span className="flabel" id="pri-label">Priority</span>}
+              <div className="frow" style={{ justifyContent: todoPriorityEnabled ? 'space-between' : 'flex-end', alignItems: 'center' }}>
+                {todoPriorityEnabled && (
                 <div className="chippair" role="radiogroup" aria-labelledby="pri-label">
                   <button
                     className={`chip${form.priority === 1 ? ' selected' : ''}`}
@@ -1616,6 +1639,7 @@ export default function TodoDetailForm() {
                     LATER
                   </button>
                 </div>
+                )}
                 {/* Add to Calendar (2026-09-16) — see handleAddToCalendar's
                     own comment above. Placed here, beside Priority, for
                     visual consistency with Create ToDo's own checkbox in
@@ -1628,6 +1652,7 @@ export default function TodoDetailForm() {
                 )}
               </div>
             </div>
+            )}
 
             {todoDatesEnabled ? (
               <>
@@ -2028,22 +2053,8 @@ export default function TodoDetailForm() {
               </div>
               {categoryError && <p className="ferror" style={{ marginTop: -8 }}>{categoryError}</p>}
               <div className="modalacts">
-                <button
-                  className="btn-secondary"
-                  type="button"
-                  onClick={() => setAddCategoryOpen(false)}
-                  disabled={categorySaving}
-                >
-                  Cancel
-                </button>
-                <button
-                  className="btn"
-                  type="button"
-                  onClick={handleAddCategorySave}
-                  disabled={categorySaving}
-                >
-                  {categorySaving ? 'Saving…' : 'Save'}
-                </button>
+                <IconButton icon="save" word={categorySaving ? 'Saving…' : 'Save'} onClick={handleAddCategorySave} disabled={categorySaving} />
+                <IconButton icon="close" word="Cancel" onClick={() => setAddCategoryOpen(false)} disabled={categorySaving} />
               </div>
             </div>
           </>
@@ -2058,12 +2069,8 @@ export default function TodoDetailForm() {
                   Add Dialog
                 </p>
                 <div className="modalacts">
-                  <button className="btn-secondary" type="button" onClick={() => setDialogModalOpen(false)} disabled={dialogSaving}>
-                    Cancel
-                  </button>
-                  <button className="btn" type="button" onClick={handleDialogModalSave} disabled={dialogSaving}>
-                    {dialogSaving ? 'Saving…' : 'Save'}
-                  </button>
+                  <IconButton icon="save" word={dialogSaving ? 'Saving…' : 'Save'} onClick={handleDialogModalSave} disabled={dialogSaving} />
+                  <IconButton icon="close" word="Cancel" onClick={() => setDialogModalOpen(false)} disabled={dialogSaving} />
                 </div>
               </div>
 
@@ -2208,7 +2215,7 @@ export default function TodoDetailForm() {
           <div className="ptitle">ToDo</div>
           <div className={`pcolbar pdcols${todoDatesEnabled ? ' wide' : ''}`}>
             <span className="namecell">
-              <span>Priority</span>
+              {todoPriorityEnabled && <span>Priority</span>}
               <span className="c-desc">Description</span>
             </span>
             <span className="c-dt">Created</span>
@@ -2227,7 +2234,7 @@ export default function TodoDetailForm() {
               return (
                 <div className={`prow${status === 'overdue' ? ' overdue' : ''}${status === 'done' ? ' done' : ''}`}>
                   <div className={`pr1 pdcols${todoDatesEnabled ? ' wide' : ''}`}>
-                    <span className="ppri">{PRIORITY_LABEL[form.priority] ?? ''}</span>
+                    <span className="ppri">{todoPriorityEnabled ? (PRIORITY_LABEL[form.priority] ?? '') : ''}</span>
                     <span className="pdt">{formatMDY(createdAt)}</span>
                     {todoDatesEnabled && (
                       <span className="pdue">

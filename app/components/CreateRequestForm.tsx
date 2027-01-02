@@ -2222,22 +2222,8 @@ export default function CreateRequestForm() {
               </div>
               {categoryError && <p className="ferror" style={{ marginTop: -8 }}>{categoryError}</p>}
               <div className="modalacts">
-                <button
-                  className="btn-secondary"
-                  type="button"
-                  onClick={() => setAddCategoryOpen(false)}
-                  disabled={categorySaving}
-                >
-                  Cancel
-                </button>
-                <button
-                  className="btn"
-                  type="button"
-                  onClick={handleAddCategorySave}
-                  disabled={categorySaving}
-                >
-                  {categorySaving ? 'Saving…' : 'Save'}
-                </button>
+                <IconButton icon="save" word={categorySaving ? 'Saving…' : 'Save'} onClick={handleAddCategorySave} disabled={categorySaving} />
+                <IconButton icon="close" word="Cancel" onClick={() => setAddCategoryOpen(false)} disabled={categorySaving} />
               </div>
             </div>
           </>
@@ -2258,12 +2244,8 @@ export default function CreateRequestForm() {
                   Add Dialog
                 </p>
                 <div className="modalacts">
-                  <button className="btn-secondary" type="button" onClick={() => setDialogModalOpen(false)}>
-                    Cancel
-                  </button>
-                  <button className="btn" type="button" onClick={handleDialogModalSave}>
-                    Save
-                  </button>
+                  <IconButton icon="save" word="Save" onClick={handleDialogModalSave} />
+                  <IconButton icon="close" word="Cancel" onClick={() => setDialogModalOpen(false)} />
                 </div>
               </div>
 

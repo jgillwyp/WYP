@@ -743,6 +743,8 @@ export default function ArchiveForm() {
   // loadPrefs() pattern (this screen has no other reason yet to know the
   // signed-in user's id).
   const [todoDatesEnabled, setTodoDatesEnabled] = useState(false)
+  // Show Priority (migration 120); see MainScreen.tsx's identical handling.
+  const [todoPriorityEnabled, setTodoPriorityEnabled] = useState(true)
 
   // Show Private Category — split into independent Requests(sent)/ToDos
   // toggles, migration 073, 2026-09-30 (superseding the single shared
@@ -760,11 +762,12 @@ export default function ArchiveForm() {
       if (cancelled || !uid) return
       const { data } = await supabase
         .from('profiles')
-        .select('todo_dates_enabled, request_category_enabled, todo_category_enabled')
+        .select('todo_dates_enabled, todo_priority_enabled, request_category_enabled, todo_category_enabled')
         .eq('id', uid)
         .single()
       if (cancelled) return
       setTodoDatesEnabled(data?.todo_dates_enabled ?? false)
+      setTodoPriorityEnabled(data?.todo_priority_enabled ?? true)
       setSentCategoriesEnabled(data?.request_category_enabled ?? false)
       setTodoCategoriesEnabled(data?.todo_category_enabled ?? false)
     }
@@ -849,7 +852,7 @@ export default function ArchiveForm() {
   const [receivedSort, setReceivedSort] = useState<{ key: ReqSortKey; dir: SortDir }>(() =>
     readStoredSort(ARCHIVE_RECEIVED_SORT_KEY, ['name', 'date', 'due', 'done'] as const, { key: 'due', dir: 'desc' })
   )
-  const [todoSort, setTodoSort] = useState<{ key: TodoSortKey; dir: SortDir }>(() =>
+  const [storedTodoSort, setTodoSort] = useState<{ key: TodoSortKey; dir: SortDir }>(() =>
     readStoredSort(ARCHIVE_TODO_SORT_KEY, ['priority', 'date', 'due', 'done'] as const, { key: 'priority', dir: 'asc' })
   )
 
@@ -862,8 +865,8 @@ export default function ArchiveForm() {
   }, [receivedSort])
 
   useEffect(() => {
-    writeStoredSort(ARCHIVE_TODO_SORT_KEY, todoSort)
-  }, [todoSort])
+    writeStoredSort(ARCHIVE_TODO_SORT_KEY, storedTodoSort)
+  }, [storedTodoSort])
 
   const [archiving, setArchiving] = useState(false)
   const [archiveError, setArchiveError] = useState<string | null>(null)
@@ -1100,6 +1103,14 @@ export default function ArchiveForm() {
   // filtered matches — a second pass, same reasoning as MainScreen.tsx's own
   // sortedSent/sortedReceived/sortedTodos (filtering and ordering are
   // independent concerns).
+  const todoSort = useMemo<{ key: TodoSortKey; dir: SortDir }>(
+    () =>
+      !todoPriorityEnabled && storedTodoSort.key === 'priority'
+        ? { key: todoDatesEnabled ? 'due' : 'date', dir: 'desc' }
+        : storedTodoSort,
+    [storedTodoSort, todoPriorityEnabled, todoDatesEnabled]
+  )
+
   const sortedMatches = useMemo(() => {
     const list = [...matches]
     if (currentType === 'todos') {
@@ -1161,7 +1172,7 @@ export default function ArchiveForm() {
   }
 
   function sortTodoColumn(key: TodoSortKey) {
-    setTodoSort((s) => toggleSort(s, key, TODO_SORT_DEFAULT_DIR))
+    setTodoSort(toggleSort(todoSort, key, TODO_SORT_DEFAULT_DIR))
   }
 
   const currentReqSort = currentType === 'received' ? receivedSort : sentSort
@@ -1788,13 +1799,15 @@ export default function ArchiveForm() {
                 {currentType === 'todos' ? (
                   <div className={`colbar dcols${todoDatesEnabled ? ' wide' : ''}${todoCategoriesEnabled ? ' catcol' : ''}`}>
                     <span className="namecell">
-                      <ColSort
-                        className="c-pri"
-                        label="Priority"
-                        active={todoSort.key === 'priority'}
-                        dir={todoSort.dir}
-                        onClick={() => sortTodoColumn('priority')}
-                      />
+                      {todoPriorityEnabled && (
+                        <ColSort
+                          className="c-pri"
+                          label="Priority"
+                          active={todoSort.key === 'priority'}
+                          dir={todoSort.dir}
+                          onClick={() => sortTodoColumn('priority')}
+                        />
+                      )}
                       {/* Description -> Category, sortable, when Private
                           Category is on; removed entirely when off —
                           2026-08-24, matching MainScreen.tsx's own batch.
@@ -1927,7 +1940,9 @@ export default function ArchiveForm() {
                       {currentType === 'todos' ? (
                         <>
                           <div className={`trd${todoDatesEnabled ? ' wide' : ''}`}>
-                            <span className="pri">{r.priLabel}</span>
+                            <span className="pri">
+                              {todoPriorityEnabled ? r.priLabel : todoCategoriesEnabled ? (r.category ?? '—') : ''}
+                            </span>
                             <span className="dt">{r.date}</span>
                             {todoDatesEnabled && <span className="due">{r.due}</span>}
                             <span className={`dn${todoDatesEnabled && isDoneLate(r.dueISO, r.doneISO) ? ' late' : ''}`}>
@@ -1944,7 +1959,7 @@ export default function ArchiveForm() {
                                   (r.category ?? '—' em-dash fallback, not
                                   omitted, when the toggle is on but this
                                   particular ToDo has no Category set). */}
-                              {todoCategoriesEnabled && (
+                              {todoPriorityEnabled && todoCategoriesEnabled && (
                                 <>
                                   <span className="cat">{r.category ?? '—'}</span>
                                   {' — '}
@@ -2073,7 +2088,7 @@ export default function ArchiveForm() {
           {currentType === 'todos' ? (
             <div className={`pcolbar pdcols${todoDatesEnabled ? ' wide' : ''}`}>
               <span className="namecell">
-                <span>Priority{todoSort.key === 'priority' ? (todoSort.dir === 'asc' ? ' ▲' : ' ▼') : ''}</span>
+                {todoPriorityEnabled && <span>Priority{todoSort.key === 'priority' ? (todoSort.dir === 'asc' ? ' ▲' : ' ▼') : ''}</span>}
                 {/* Category when shown, nothing at all when not —
                     2026-08-24, matching MainScreen.tsx's own print colbar. */}
                 {todoCategoriesEnabled && (
@@ -2115,7 +2130,7 @@ export default function ArchiveForm() {
                     {currentType === 'todos' ? (
                       <>
                         <div className={`pr1 pdcols${todoDatesEnabled ? ' wide' : ''}`}>
-                          <span className="ppri">{r.priLabel}</span>
+                          <span className="ppri">{todoPriorityEnabled ? r.priLabel : ''}</span>
                           <span className="pdt">{r.date}</span>
                           {todoDatesEnabled && <span className="pdue">{r.due}</span>}
                           <span className={`pdn${todoDatesEnabled && isDoneLate(r.dueISO, r.doneISO) ? ' late' : ''}`}>

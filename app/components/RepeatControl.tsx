@@ -26,6 +26,7 @@
 
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabaseClient'
+import IconButton from './IconButton'
 import {
   type RepeatRule,
   type RepeatType,
@@ -262,9 +263,7 @@ export default function RepeatControl({ rule, dueDate, onSave, onRemove, disable
                 Active Repeats
               </p>
               <div className="modalacts">
-                <button className="btn-secondary" type="button" onClick={() => setReviewOpen(false)}>
-                  Close
-                </button>
+                <IconButton icon="close" word="Close" onClick={() => setReviewOpen(false)} />
               </div>
             </div>
             {(activeRepeats ?? []).map((row) => (
@@ -343,12 +342,8 @@ export default function RepeatControl({ rule, dueDate, onSave, onRemove, disable
                     Remove
                   </button>
                 )}
-                <button className="btn-secondary" type="button" onClick={() => setOpen(false)}>
-                  Cancel
-                </button>
-                <button className="btn" type="button" onClick={handleSave}>
-                  Save
-                </button>
+                <IconButton icon="save" word="Save" onClick={handleSave} />
+                <IconButton icon="close" word="Cancel" onClick={() => setOpen(false)} />
               </div>
             </div>
 

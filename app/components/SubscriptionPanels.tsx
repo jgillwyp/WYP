@@ -8,6 +8,7 @@ import { Browser } from '@capacitor/browser'
 
 import { supabase } from '@/lib/supabaseClient'
 import { FREE_TIER_STORAGE_LIMIT_BYTES } from '@/lib/attachments'
+import IconButton from './IconButton'
 import {
   ANNUAL_FIRST_YEAR_PRICE,
   ANNUAL_RENEWAL_PRICE,
@@ -1500,9 +1501,7 @@ function AttachmentStoragePanel({
                 : 'Modify Capacity is only available when the test-only credit card is used to subscribe. You can use the "Switch back to Free Account status" button above and then use the normal "Sign up" for a monthly or annual subscription to use this feature.'}
             </p>
             <div className="modalacts" style={{ marginTop: 12 }}>
-              <button className="btn" type="button" onClick={() => setShowDisabledInfo(false)}>
-                Close
-              </button>
+              <IconButton icon="close" word="Close" onClick={() => setShowDisabledInfo(false)} />
             </div>
           </div>
         </>

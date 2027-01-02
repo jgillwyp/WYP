@@ -623,12 +623,8 @@ export default function AttachmentsPanel({
                 Add Location
               </p>
               <div className="modalacts">
-                <button className="btn-secondary" type="button" onClick={closeRefForm}>
-                  Cancel
-                </button>
-                <button className="btn" type="button" disabled={refSaving} onClick={handleSaveReference}>
-                  {refSaving ? 'Saving…' : 'Save'}
-                </button>
+                <IconButton icon="save" word={refSaving ? 'Saving…' : 'Save'} disabled={refSaving} onClick={handleSaveReference} />
+                <IconButton icon="close" word="Cancel" onClick={closeRefForm} />
               </div>
             </div>
             <div className="fgroup ffloat">

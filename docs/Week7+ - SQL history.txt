@@ -4150,3 +4150,35 @@ update public.profiles
 --   Sign in with any account -- Main Screen should now open straight to
 --   the Counts summary unless that account later re-picks Details with
 --   counts from the Housekeeping accordion.
+
+
+-- ============================================================================
+-- Migration 120 (2027-01-02) -- profiles.todo_priority_enabled, the "Show
+-- Priority" option for ToDos.
+--
+-- Jim: "The Priority for ToDos should be optional (if a ToDo has a Due Date
+-- the Priority is somewhat redundant) and should be an Account Option for
+-- Show Priority as well as a Feature checkbox for ToDos."
+--
+-- Default true, so nothing changes for anyone until they turn it off.
+-- requests.priority already allows null, so a ToDo without one needs no
+-- change there. Turning the option off hides stored priorities; it does not
+-- clear them.
+--
+-- RUN THIS BEFORE deploying the code that reads the column: every profile
+-- query naming a missing column fails outright.
+-- ============================================================================
+
+alter table public.profiles
+  add column if not exists todo_priority_enabled boolean not null default true;
+
+grant update (todo_priority_enabled) on public.profiles to authenticated;
+
+-- Verify:
+--   select column_name, column_default from information_schema.columns
+--    where table_name = 'profiles' and column_name = 'todo_priority_enabled';
+--     -- expect 1 row, default true
+--   select grantee, privilege_type from information_schema.column_privileges
+--    where table_name = 'profiles' and column_name = 'todo_priority_enabled'
+--      and grantee = 'authenticated';
+--     -- expect UPDATE among the rows

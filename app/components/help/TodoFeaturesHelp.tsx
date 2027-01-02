@@ -71,7 +71,8 @@ export default function TodoFeaturesHelp() {
 
       <h2>Simple by Default</h2>
       <p>
-        Every ToDo has a Priority — ASAP, SOON, or LATER — and an optional Description. Turn on{' '}
+        A ToDo has a Description and, if you like, a Priority — ASAP, SOON, or LATER. If you don&rsquo;t
+        use Priority, turn off <b>Show Priority</b> in Account Options. Turn on{' '}
         <b>Show Private Category (ToDos)</b>{' '}
         in Account Options to add your own label (e.g. &ldquo;Personal Fin,&rdquo;
         &ldquo;Future Dev&rdquo;).

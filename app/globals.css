@@ -259,6 +259,37 @@ body {
   gap: 8px;
 }
 
+/* A second line under the buttons (Create ToDo's Add to Calendar). */
+.bandstack {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+}
+
+.bandstack-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bandcheck {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.bandcheck input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--brand-blue);
+}
+
 /* Counts mode's drilled-in section bands (Requests/ToDos/Housekeeping,
    MainScreen.tsx, 2026-12-24) each grew an extra Close button alongside
    their own Create Request/Create ToDo/Log Out button — owner-reported on
@@ -2420,45 +2451,31 @@ body {
   margin-top: 11px;
 }
 
-/* Search's own accordion (2026-12-27) — same gap-above treatment as
-   .hk-featuresband immediately above, now that Search is also a
-   collapsed-by-default disclosure rather than an always-visible .band. */
-.search-featuresband {
+/* Search and Housekeeping share one grey area below the ToDos, with white
+   under it, so they read as their own section (§6.51, Jim's mockups,
+   2027-01-02). */
+.mainfoot {
   margin-top: 11px;
-}
-
-/* Empty grey strips (§6.51) that set Search and Housekeeping apart from the
-   ToDos above them (2026-12-28, Jim's mockup). Same grey and rules as .band.
-   One sits above Search; the -fill one ends the page and takes up whatever
-   height is left, or shows as a plain strip when the page scrolls. */
-.bandstrip {
-  height: 19px;
-  margin-top: 11px;
+  padding: 14px 0 20px;
   background: var(--band);
   border-top: 1px solid var(--rule);
   border-bottom: 1px solid var(--rule);
 }
 
-.scroll-fill {
-  display: flex;
-  flex-direction: column;
+.searchstrip {
+  padding: 0 var(--pad) 14px;
 }
 
-.scroll-fill > * {
-  flex: 0 0 auto;
+.searchstrip .btn-secondary {
+  background: #fff;
 }
 
-.scroll-fill > .bandstrip-fill {
-  flex: 1 0 19px;
-  height: auto;
-  margin-top: 0;
-  border-bottom: none;
+.searchstrip .searchresultsrow {
+  margin-bottom: 12px;
 }
 
-/* Margins don't collapse in a flex column, so keep Search's own 14px gap
-   from becoming 25px. */
-.scroll-fill > .search-featuresband + .hk-featuresband {
-  margin-top: 0;
+.mainfoot > .hk-featuresband {
+  margin: 0;
 }
 
 /* Housekeeping's own top row (2026-12-27) — tab chips on the left, Log Out
@@ -3509,25 +3526,9 @@ body {
   margin-top: 5px;
 }
 
-/* All/Open now each get their own consistent color, same shape as
-   Done/Overdue/Repeating below (2026-12-28, owner: "When status chips are
-   selected, for All and Open, the text color and Outline changes from
-   black to blue. Done, Overdue, and Repeating follow their text colors...
-   Let's change Open to blue text and outline and have All be black text
-   and outline. Then all chips would have their own color patterns.").
-   Open was previously undistinguished from All — both fell through to
-   the plain .chip/.chip.sel defaults (black unselected, blue selected) —
-   now Open is blue at rest too, matching Overdue/Done/Repeating's own
-   "colored text whether selected or not" pattern; .chip.open.sel below is
-   numerically identical to the plain .chip.sel default (both brand-blue),
-   kept as its own explicit rule for symmetry with the other four rather
-   than left to fall through. All, by contrast, needs a real override — it
-   still falls through to the plain .chip default (ink) while unselected,
-   but .chip.all.sel below overrides the plain .chip.sel default (which
-   would otherwise turn it blue) back to ink, so All stays black
-   regardless of selection, the one color pattern in this set that never
-   changes. */
-.chips .chip.open {
+/* Each chip is the color of the rows it lists (Jim, 2027-01-02): Open black,
+   Overdue red, Done grey, Repeating purple. All, a mix, is blue. */
+.chips .chip.all {
   color: var(--brand-blue);
 }
 
@@ -3547,16 +3548,10 @@ body {
   box-shadow: 0 1px 2px rgba(42, 95, 200, .18);
 }
 
-.chips .chip.all.sel {
+.chips .chip.open.sel {
   border-color: var(--ink);
   color: var(--ink);
   box-shadow: 0 1px 2px rgba(31, 41, 51, .18);
-}
-
-.chips .chip.open.sel {
-  border-color: var(--brand-blue);
-  color: var(--brand-blue);
-  box-shadow: 0 1px 2px rgba(42, 95, 200, .18);
 }
 
 .chips .chip.over.sel {
@@ -3637,11 +3632,11 @@ body {
 }
 
 .chip.all .ccount-filled {
-  background: var(--ink);
+  background: var(--brand-blue);
 }
 
 .chip.open .ccount-filled {
-  background: var(--brand-blue);
+  background: var(--ink);
 }
 
 .chip.over .ccount-filled {
@@ -4026,7 +4021,19 @@ body {
   font-weight: 700;
 }
 
-/* ToDo rows: one flowing line — icons, Priority (blue), Category (bold),
+/* Repeating rows still open are purple, like their chip. */
+.row.repeating .nm,
+.row.repeating .pri,
+.row.repeating .cat,
+.row.repeating .dt,
+.row.repeating .due,
+.row.repeating .dn,
+.row.repeating .desc,
+.prow.repeating :is(.pnm, .ppri, .pdt, .pdue, .ptime, .pdn, .pdesc) {
+  color: var(--barnaby-state-repeating, #7C3AED);
+}
+
+/* ToDo rows: one flowing line — icons, Priority (bold), Category (bold),
    em-dash, description. */
 .row.td {
   padding-top: 8px;
@@ -4052,7 +4059,7 @@ body {
 
 .pri {
   font-weight: 700;
-  color: var(--brand-blue);
+  color: var(--ink);
 }
 
 .cat {
@@ -4351,26 +4358,6 @@ body {
   padding: 0;
 }
 
-.scopechips {
-  display: flex;
-  gap: 6px;
-  white-space: nowrap;
-  /* 2026-12-27: used to sit vertically centered beside Search's own .band
-     title (no margin needed there); now it's the first thing inside
-     Search's featuresband-body, so it needs its own breathing room above
-     the searchbar below it. The only usage of this class in the app, so
-     safe to add directly here rather than a scoped override. */
-  margin-bottom: 10px;
-}
-
-.scopechips .chip.sel {
-  background: #fff;
-  border: 1.5px solid var(--brand-blue);
-  color: var(--brand-blue);
-  font-weight: 700;
-  box-shadow: 0 1px 2px rgba(42, 95, 200, .18);
-}
-
 /* flex-basis of 60px (not auto) — 2026-08-19, owner: the magnifying glass
    was wrapping to its own line on a phone. With flex-basis: auto, a
    wrapping flex container decides line breaks using each item's
@@ -4413,6 +4400,36 @@ body {
 
 .fieldwrap .field {
   padding-right: 28px;
+}
+
+.fieldhint {
+  position: absolute;
+  left: 11px;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  overflow: hidden;
+  font-size: 14px;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.fieldhint b {
+  color: var(--ink);
+}
+
+/* Beside Barnaby a phone has room only for "Search text". */
+@media (max-width: 439px) {
+  .fieldhint span {
+    display: none;
+  }
+
+  .searchbar .barnaby-btn svg {
+    width: 44px;
+    height: 44px;
+  }
 }
 
 /* Date Range search fields — two equal-width fields side by side. Basis
@@ -4468,13 +4485,6 @@ body {
   outline: none;
 }
 
-.searchbar-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 0 0 auto;
-}
-
 /* "Search Results" notice + Clear Search button (§6.39). Replaces a section's
    status chips during a Text search, and sits beside the scope chips in the
    Search panel during any search. Redesigned 2026-12-27 from Jim's mockup: the
@@ -4500,10 +4510,6 @@ body {
   flex: 0 0 auto;
   width: 17px;
   height: 17px;
-}
-
-.searchnotice svg * {
-  stroke-width: 5; /* SearchIcon's own 2.5 is too faint at this size */
 }
 
 .searchresultsrow .btn-secondary {
@@ -4571,21 +4577,7 @@ body {
   }
 }
 
-/* Scope chips left, notice right; the notice takes its own line on a phone. */
-.searchtop {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 10px;
-  margin-bottom: 10px;
-}
-
-.searchtop .scopechips {
-  margin-bottom: 0;
-}
-
-.searchtop .searchnotice {
+.searchstrip .searchnotice {
   font-size: 14px;
 }
 
@@ -6557,6 +6549,12 @@ body {
 
 .barnaby-btn-open {
   transform: scale(1.05);
+}
+
+/* Room for the bubble, which hangs 4px past the icon, when a tap scrolls
+   Barnaby into view. */
+.barnaby {
+  scroll-margin: 8px;
 }
 
 .barnaby-bubble {

@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from 'react'
 
 import type { IcsAlarmOffset } from '@/lib/ics'
+import IconButton from './IconButton'
 
 /**
  * Calendar-reminder picker (2026-09-17, owner's own idea) — shown at the
@@ -120,8 +121,8 @@ export default function AddToCalendarAlarmsDialog({
         <div className="modalhead">
           <p className="modal-title" id="calendar-alarms-title">Calendar Reminder</p>
           <div className="modalacts">
-            <button className="btn-secondary" type="button" onClick={handleCancel}>Cancel</button>
-            <button className="btn" type="button" onClick={handleConfirm}>{confirmLabel}</button>
+            <IconButton icon="add" word="Add" label={confirmLabel} onClick={handleConfirm} />
+            <IconButton icon="close" word="Cancel" onClick={handleCancel} />
           </div>
         </div>
         {guidance && (

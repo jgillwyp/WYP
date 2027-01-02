@@ -8,12 +8,12 @@ import type { ComponentProps, ReactNode } from 'react'
  *
  * Only for Save, Send, Done, Add and Close/Cancel in a screen's band or
  * beside a field. Longer actions ("Copy to Create ToDo") and buttons inside
- * dialogs keep .btn/.btn-secondary.
+ * popups that say Continue or Delete keep .btn/.btn-secondary.
  *
  * `label` is the full name for screen readers when the word alone is too
  * short to stand by itself ("Dialog" → "Add Dialog"). It must contain the word.
  */
-const ICONS: Record<'save' | 'send' | 'done' | 'add' | 'close', ReactNode> = {
+const ICONS: Record<'save' | 'send' | 'done' | 'add' | 'close' | 'search', ReactNode> = {
   // A disk, not a down-arrow: the arrow reads as Download.
   save: (
     <g strokeWidth="2.2">
@@ -29,6 +29,7 @@ const ICONS: Record<'save' | 'send' | 'done' | 'add' | 'close', ReactNode> = {
   done: <path d="M4.5 12.8l5 5L19.5 6.5" />,
   add: <path d="M12 4.5v15M4.5 12h15" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
+  search: <path d="M15.6 15.6l5 5M17.5 10.5a7 7 0 1 1-14 0 7 7 0 0 1 14 0z" />,
 }
 
 type IconName = keyof typeof ICONS
@@ -37,7 +38,7 @@ type Own = { icon: IconName; word: string; label?: string }
 function Face({ icon, word }: Own) {
   return (
     <>
-      <span className="ib-w">{word}</span>
+      {word && <span className="ib-w">{word}</span>}
       <span className="ib-i">
         <svg
           viewBox="0 0 24 24"

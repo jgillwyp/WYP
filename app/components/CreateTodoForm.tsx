@@ -241,6 +241,9 @@ export default function CreateTodoForm() {
   const [featuresOpen, setFeaturesOpen] = useState(false)
   const [todoDatesEnabled, setTodoDatesEnabled] = useState(false)
   const [todoTimeEnabled, setTodoTimeEnabled] = useState(false)
+  // Priority (migration 120) starts true, its account default, so the chips
+  // don't pop in after the profile loads.
+  const [todoPriorityEnabled, setTodoPriorityEnabled] = useState(true)
   const [todoRepeatEnabled, setTodoRepeatEnabled] = useState(false)
   // Done Date's own lazy reveal (Stage 3, 2026-11-02) — owner: "The Done
   // information being available for entering finished ToDos is a nice,
@@ -401,12 +404,13 @@ export default function CreateTodoForm() {
     supabase
       .from('profiles')
       .select(
-        'display_name, todo_category_enabled, todo_dates_enabled, todo_time_enabled, todo_repeat_enabled, todo_reminders_enabled, tier, todo_reminder_default_day_before, todo_reminder_default_day_of, todo_reminder_default_day_after, todo_reminder_default_minutes_before_enabled, todo_reminder_default_minutes_before_value'
+        'display_name, todo_category_enabled, todo_priority_enabled, todo_dates_enabled, todo_time_enabled, todo_repeat_enabled, todo_reminders_enabled, tier, todo_reminder_default_day_before, todo_reminder_default_day_of, todo_reminder_default_day_after, todo_reminder_default_minutes_before_enabled, todo_reminder_default_minutes_before_value'
       )
       .single()
       .then(({ data }) => {
         setOwnerName(data?.display_name ?? null)
         setCategoriesEnabled(data?.todo_category_enabled ?? false)
+        setTodoPriorityEnabled(data?.todo_priority_enabled ?? true)
         const datesEnabled = data?.todo_dates_enabled ?? false
         setTodoDatesEnabled(datesEnabled)
         // Features band (Stage 3, 2026-11-02) — Time/Repeat/Reminders are
@@ -900,7 +904,7 @@ export default function CreateTodoForm() {
         contact_id: null,
         category_id: categoriesEnabled ? (selectedCategory?.id ?? null) : null,
         description: form.description.trim(),
-        priority: form.priority,
+        priority: todoPriorityEnabled ? form.priority : null,
         due_date: todoDatesEnabled && form.dueDate.trim() !== '' ? form.dueDate : null,
         // Due/Done Time (migration 067) — only ever written when the
         // account has both Due/Done Dates and Time on. See
@@ -1183,15 +1187,30 @@ export default function CreateTodoForm() {
             placement="right"
           />
           <span className="glabel">Create ToDo</span>
-          <span className="bandcluster">
-            <IconButton
-              icon="save"
-              word={saving ? 'Saving…' : 'Save'}
-              type="submit"
-              form="create-todo-form"
-              disabled={saving}
-            />
-            <IconButton icon="close" word="Cancel" onClick={handleCancel} disabled={saving} />
+          <span className="bandcluster bandstack">
+            <span className="bandstack-row">
+              <IconButton
+                icon="save"
+                word={saving ? 'Saving…' : 'Save'}
+                type="submit"
+                form="create-todo-form"
+                disabled={saving}
+              />
+              <IconButton icon="close" word="Cancel" onClick={handleCancel} disabled={saving} />
+            </span>
+            {/* Under Save because it happens on Save (Jim, 2027-01-02). A
+                checkbox, not ToDo's Calendar button: there is no ToDo to
+                link to until then. Needs a Due Date, so Date must be on. */}
+            {todoDatesEnabled && (
+              <label className="bandcheck">
+                <input
+                  type="checkbox"
+                  checked={addToCalendar}
+                  onChange={(e) => setAddToCalendar(e.target.checked)}
+                />
+                Add to Calendar
+              </label>
+            )}
           </span>
         </div>
 
@@ -1317,6 +1336,14 @@ export default function CreateTodoForm() {
                     }}
                   />
                   <span>Time</span>
+                </label>
+                <label className="featurecheck">
+                  <input
+                    type="checkbox"
+                    checked={todoPriorityEnabled}
+                    onChange={(e) => setTodoPriorityEnabled(e.target.checked)}
+                  />
+                  <span>Priority</span>
                 </label>
                 <Link href="/account?open=todo" className="featuresband-link">Set Defaults</Link>
               </div>
@@ -1522,10 +1549,11 @@ export default function CreateTodoForm() {
               </>
             )}
 
-            {/* Priority (§2.1 core object field — ToDo-only). */}
+            {/* Priority (§2.1 core object field — ToDo-only; optional since migration 120). */}
+            {todoPriorityEnabled && (
             <div className="fgroup">
               <span className="flabel" id="pri-label">Priority</span>
-              <div className="frow" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+              <div className="frow">
                 <div className="chippair" role="radiogroup" aria-labelledby="pri-label">
                   <button
                     className={`chip${form.priority === 1 ? ' selected' : ''}`}
@@ -1552,41 +1580,9 @@ export default function CreateTodoForm() {
                     LATER
                   </button>
                 </div>
-                {/* Add to Calendar (2026-09-16, owner's own request — "e.g.
-                    taking certain pills") — a checkbox here, not a button,
-                    since this screen has no real ToDo id yet: checking it
-                    just remembers the intent, and handleSubmit triggers the
-                    actual .ics download once Save produces a real id (same
-                    deferred-until-a-real-id-exists reasoning as staged
-                    Dialog/Attachments elsewhere on this screen). Text sized
-                    to match .checknote (12px, --ink-soft), per the owner's
-                    own note, rather than the heavier default label weight —
-                    this is a small aside next to Priority, not a primary
-                    field. Gated on todoDatesEnabled: with Due/Done Dates
-                    off there's no Due Date to calendar at all. */}
-                {todoDatesEnabled && (
-                  <label
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
-                      fontSize: 12,
-                      color: 'var(--ink-soft)',
-                      fontWeight: 400,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={addToCalendar}
-                      onChange={(e) => setAddToCalendar(e.target.checked)}
-                      style={{ accentColor: 'var(--brand-blue)' }}
-                    />
-                    Add to Calendar
-                  </label>
-                )}
               </div>
             </div>
+            )}
 
             {todoDatesEnabled ? (
               <>
@@ -1997,22 +1993,8 @@ export default function CreateTodoForm() {
               </div>
               {categoryError && <p className="ferror" style={{ marginTop: -8 }}>{categoryError}</p>}
               <div className="modalacts">
-                <button
-                  className="btn-secondary"
-                  type="button"
-                  onClick={() => setAddCategoryOpen(false)}
-                  disabled={categorySaving}
-                >
-                  Cancel
-                </button>
-                <button
-                  className="btn"
-                  type="button"
-                  onClick={handleAddCategorySave}
-                  disabled={categorySaving}
-                >
-                  {categorySaving ? 'Saving…' : 'Save'}
-                </button>
+                <IconButton icon="save" word={categorySaving ? 'Saving…' : 'Save'} onClick={handleAddCategorySave} disabled={categorySaving} />
+                <IconButton icon="close" word="Cancel" onClick={() => setAddCategoryOpen(false)} disabled={categorySaving} />
               </div>
             </div>
           </>
@@ -2027,12 +2009,8 @@ export default function CreateTodoForm() {
                   Add Dialog
                 </p>
                 <div className="modalacts">
-                  <button className="btn-secondary" type="button" onClick={() => setDialogModalOpen(false)}>
-                    Cancel
-                  </button>
-                  <button className="btn" type="button" onClick={handleDialogModalSave}>
-                    Save
-                  </button>
+                  <IconButton icon="save" word="Save" onClick={handleDialogModalSave} />
+                  <IconButton icon="close" word="Cancel" onClick={() => setDialogModalOpen(false)} />
                 </div>
               </div>
 

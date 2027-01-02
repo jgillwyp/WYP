@@ -12910,3 +12910,26 @@ appending:**
   count ("Archive (49)" with a check) because every record starts selected.
   §6.52 in `design/README.md`. Barnaby's tips kept in the database may still
   name the old buttons; not checked.
+- **Popup buttons, optional Priority, Search area, chip colors, Barnaby turns
+  (2027-01-02) — migration 120, confirmed run by Jim, 2027-01-02.** All asked for by Jim.
+  **Popups** whose main action is Save, Send, Add, Done or Search use the icon
+  buttons, main action first; Continue and Delete popups keep words. **Add to
+  Calendar** on Create ToDo moved under Save: Jim expected a "+" there, then
+  "realized it only applied when saved." **Priority** is optional: Show
+  Priority in Account Options (`profiles.todo_priority_enabled`, default on)
+  and a Features checkbox. Off hides the chips and the list column (Main Screen,
+  Archive, print); Category takes the column if shown, and a list sorted by
+  Priority sorts by Due instead. Turning the option off never clears a stored
+  Priority; unchecking the box on one ToDo does. **Chip colors** All and Open
+  swapped, and repeating rows are purple, so each chip matches its rows;
+  Overdue red and Done grey win over purple. Open ToDos' Priority is now black,
+  was blue. **Search** always shows (Jim's mockup); results still appear while
+  typing, and the button or Enter goes to the first list with a match.
+  **Barnaby**: several messages for one spot now take turns instead of a random
+  pick, which could repeat one; a click while the bubble is open shows the next
+  before closing. Barnaby also sits beside Search (Jim: "it could explain how
+  Archived records are included"). Section names now ignore capitals, so row 16
+  ("Search"), which says that, can show; repeated wording is skipped (row 1
+  copies row 9). Jim's second mockup ends the grey just below Housekeeping,
+  white to the footer, to make it "a separate 'section'." §6.51-6.54 in
+  `design/README.md`.

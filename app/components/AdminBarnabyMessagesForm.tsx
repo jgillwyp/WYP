@@ -278,7 +278,7 @@ export default function AdminBarnabyMessagesForm() {
           <p className="subnote" style={{ padding: '14px var(--pad) 0' }}>
             A screen&rsquo;s Barnaby shows this text only once at least one active row here
             matches its Screen/Section/State/Type/Subscribed — otherwise it keeps its own
-            built-in default. More than one active row for the same match is shown at random.
+            built-in default. When more than one active row matches, they take turns.
           </p>
 
           {loading && <div className="subempty">Loading…</div>}
@@ -521,7 +521,7 @@ export default function AdminBarnabyMessagesForm() {
               <span className="checktext">
                 Inactive
                 <span className="checknote">
-                  An Inactive message is kept but never shown or picked at random — use this to
+                  An Inactive message is kept but never shown — use this to
                   retire a variant without losing it.
                 </span>
               </span>
@@ -539,12 +539,8 @@ export default function AdminBarnabyMessagesForm() {
                   {deleting ? 'Deleting…' : 'Delete'}
                 </button>
               )}
-              <button className="btn-secondary" type="button" onClick={closeEdit} disabled={saving || deleting}>
-                Cancel
-              </button>
-              <button className="btn" type="button" onClick={handleSave} disabled={saving || deleting}>
-                {saving ? 'Saving…' : 'Save'}
-              </button>
+              <IconButton icon="save" word={saving ? 'Saving…' : 'Save'} onClick={handleSave} disabled={saving || deleting} />
+              <IconButton icon="close" word="Cancel" onClick={closeEdit} disabled={saving || deleting} />
             </div>
           </div>
         </>
